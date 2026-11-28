@@ -1,8 +1,10 @@
+import { oltreIlParadisoModule } from './oltreilparadiso/module';
+import { ddlItaliaModule } from './ddlitalia/module';
 import type { SearchProvider, SiteModule } from './contracts';
 import { laForestaModule } from './laforestaincantata/module';
 import { titanHdModule } from './titanhd/module';
 
-export const siteModules: readonly SiteModule[] = [titanHdModule, laForestaModule];
+export const siteModules: readonly SiteModule[] = [titanHdModule, laForestaModule, ddlItaliaModule, oltreIlParadisoModule];
 
 export function resolveArticleModule(
   url: string,

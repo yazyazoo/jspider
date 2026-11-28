@@ -33,9 +33,18 @@ src/sites/
     article.ts
   laforestaincantata/
     module.ts
+    urls.ts
     article.ts
-    technical.ts
     lficrypt.ts
+  ddlitalia/
+    module.ts
+    article.ts
+  oltreilparadiso/
+    module.ts
+    urls.ts
+    read.ts
+    discovery.ts
+    article.ts
 ```
 
 Il content script conosce soltanto il registro comune e il contratto
@@ -49,6 +58,12 @@ MultiSearch. Nessuno dei moduli attuali lo implementa: JSpider continua a
 lavorare soltanto sulla pagina supportata già aperta e la ricerca non condivide
 il percorso delle azioni articolo. Il content script gestisce inoltre l’overlay
 portabile usato dai browser Chromium.
+
+DDLItalia ha un adapter autonomo: scopre le altre versioni dai titoli e dalle immagini degli articoli collegati, senza interrogare l’indice globale. Verifica titolo, anno, tipo, stagione e gli eventuali ID IMDb prima di aggregare; legge al massimo 20 collegati con tre richieste contemporanee. Conferma il ringraziamento rileggendo l’articolo. Il parser testuale MediaInfo/AVInaptic è condiviso con Foresta in `src/domain/text-report.ts`; selettori ed endpoint rimangono nei rispettivi adapter. I contenitori Filecrypt sono segnalati come non supportati e non vengono trattati come URL di archivi.
+
+Oltre il Paradiso separa URL autorizzati, parsing della scheda e scoperta delle codifiche del titolo aperto. La ricerca interna rimane privata dell’adapter articolo; non espone un provider MultiSearch. [Dettagli e cambi di dominio](sites-oltreilparadiso.it.md).
+
+Foresta usa soltanto il dominio attuale `laforestaincantata.me`. Le origini sono definite nel catalogo; riconoscimento della scheda e apertura dall’icona condividono `laforestaincantata/urls.ts`. Letture, risoluzione LFiCrypt e ringraziamenti usano l’origine dell’articolo aperto.
 
 ## Livello sidebar
 

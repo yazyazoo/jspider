@@ -6,7 +6,7 @@ import { resolveLfiCrypt } from '../../src/sites/laforestaincantata/lficrypt';
 import { laForestaModule } from '../../src/sites/laforestaincantata/module';
 import allCodingsFixture from '../fixtures/sites/laforestaincantata/all-codings.html?raw';
 
-const rootUrl = 'https://laforestaincantata.org/index.php?newsid=503997';
+const rootUrl = 'https://laforestaincantata.me/index.php?newsid=503997';
 
 function versionCard(label: string, password: string, collector: string, report: string): string {
   return `<article data-film-version-card>
@@ -41,10 +41,10 @@ describe('La Foresta adapter', () => {
 
   it('matches only exact article identities and canonicalizes HTTP links', () => {
     expect(laForestaAdapter.matches(rootUrl)).toBe(true);
-    expect(laForestaAdapter.normalizeUrl('http://laforestaincantata.org/index.php?newsid=503997&utm=x#comments'))
+    expect(laForestaAdapter.normalizeUrl('http://laforestaincantata.me/index.php?newsid=503997&utm=x#comments'))
       .toBe(rootUrl);
-    expect(laForestaAdapter.matches('https://laforestaincantata.org/index.php?newsid=1&newsid=2')).toBe(false);
-    expect(laForestaAdapter.matches('https://laforestaincantata.org.evil.test/index.php?newsid=1')).toBe(false);
+    expect(laForestaAdapter.matches('https://laforestaincantata.me/index.php?newsid=1&newsid=2')).toBe(false);
+    expect(laForestaAdapter.matches('https://laforestaincantata.me.evil.test/index.php?newsid=1')).toBe(false);
   });
 
   it('reads independent cards, passwords, provenance, AVInaptic and unsupported Filecrypt', () => {
@@ -80,7 +80,7 @@ describe('La Foresta adapter', () => {
     const snapshot = await laForestaAdapter.loadPage?.(document, rootUrl);
     expect(snapshot?.variants).toHaveLength(3);
     expect(snapshot?.variants[2]).toMatchObject({
-      articleUrl: 'https://laforestaincantata.org/index.php?newsid=504000',
+      articleUrl: 'https://laforestaincantata.me/index.php?newsid=504000',
       password: 'SECOND', links: ['https://terabytez.org/b/film.rar'],
     });
     vi.unstubAllGlobals();
@@ -138,7 +138,7 @@ describe('La Foresta adapter', () => {
       'text/html',
     );
 
-    const snapshot = laForestaAdapter.readPage(unlockedDocument, 'https://laforestaincantata.org/index.php?newsid=471729');
+    const snapshot = laForestaAdapter.readPage(unlockedDocument, 'https://laforestaincantata.me/index.php?newsid=471729');
 
     expect(snapshot.thanksMode).toBe('selection');
     expect(snapshot.variants).toHaveLength(1);
@@ -155,7 +155,7 @@ describe('La Foresta adapter', () => {
 
     const result = await laForestaAdapter.thankSelected?.(
       unlockedDocument,
-      'https://laforestaincantata.org/index.php?newsid=471729',
+      'https://laforestaincantata.me/index.php?newsid=471729',
       [snapshot.variants[0]!.key],
     );
 
@@ -164,6 +164,31 @@ describe('La Foresta adapter', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.method).not.toBe('POST');
     vi.unstubAllGlobals();
   });
+});
+
+describe('Foresta active domain', () => {
+
+  it('rejects the retired Foresta domain', () => {
+    expect(laForestaAdapter.matches('https://laforestaincantata.org/index.php?newsid=505420')).toBe(false);
+    expect(() => laForestaAdapter.normalizeUrl('https://laforestaincantata.org/index.php?newsid=505420')).toThrow();
+  });
+
+  it('resolves LFiCrypt through the active Foresta origin', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      expect(new URL(url).origin).toBe('https://laforestaincantata.me');
+      expect(new URL(url).pathname).toBe('/engine/ajax/lficrypt_links.php');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, links: ['https://filestore.me/test-film.rar'] }) };
+    });
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const snapshot = await laForestaAdapter.loadPage!(document, rootUrl);
+      expect(snapshot.sourceUrl).toBe(rootUrl);
+      expect(snapshot.variants[0]?.articleUrl).toBe(rootUrl);
+      expect(snapshot.variants[0]?.links).toEqual(['https://filestore.me/test-film.rar']);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
 });
 
 describe('resolveLfiCrypt', () => {

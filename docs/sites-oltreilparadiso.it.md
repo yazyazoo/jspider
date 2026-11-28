@@ -1,0 +1,21 @@
+[English](sites-oltreilparadiso.md) | Italiano
+
+# Oltre il Paradiso
+
+JSpider supporta le singole schede sotto `/film/` e `/serie-tv/`. Le altre categorie e le pagine indice non aprono la sidebar.
+
+Apri l’articolo con l’account del sito già connesso e fai clic su JSpider. L’estensione legge i report MediaInfo/AVInaptic, anche con BBCode non interpretato e spoiler chiusi. Link diretti Filestore/Terabytez, password RAR e riferimenti IMDb vengono estratti soltanto dal corpo dell’articolo. Per le serie i dati tecnici si riferiscono a un episodio campione.
+
+JSpider usa la ricerca interna solo per il titolo aperto. Prima di includere una versione controlla alias del titolo o IMDb concordanti, anno, tipo e stagioni. Legge al massimo tre pagine di risultati e venti articoli candidati, con tre letture contemporanee. Se la ricerca fallisce, la versione corrente rimane utilizzabile e compare un avviso. Se la stagione TV non è identificabile, viene proposta solo la scheda corrente. Non è una ricerca globale o multisito.
+
+Nelle pagine verificate non serve ringraziare. **Conferma le versioni selezionate** valida localmente i link già leggibili. L’adapter esegue soltanto richieste GET.
+
+Alcune release espongono soltanto contenitori Filecrypt/Keeplinks. Sono segnalati come contenitori non supportati, senza confonderli con gli archivi. Quella versione non può essere inviata finché non sono disponibili link diretti di un host supportato. JSpider non risolve questi contenitori. I dati del report restano visibili per il confronto.
+
+Il parser riconosce anche le etichette italiane MediaInfo `Dimensione` e `Dimensione della traccia`, mantenendo separati file totale, video e audio. Nei report italiani i punti delle migliaia nelle quantità MiB/MB vengono interpretati correttamente, ad esempio `1.024MiB` = 1 GiB. Se il report DVD descrive un singolo VOB, dimensione e durata mostrate sono quelle di quel file, non dell’intero disco.
+
+## Cambi di dominio
+
+Origini esatte e pattern Chromium sono centralizzati nella voce `oltreilparadiso` di `src/sites/catalog.json`. Adapter e apertura dall’icona usano la stessa definizione; le chiavi delle versioni sono `oltreilparadiso:<id-articolo>`, indipendenti dal dominio.
+
+Quando il sito cambia indirizzo, aggiorna quella voce, esegui `npm run verify` e ricarica l’estensione. Le richieste usano l’origine autorizzata dell’articolo aperto. Nuove origini non vengono accettate automaticamente. Il bridge separato di sviluppo ha la propria configurazione `allowedOrigins`.

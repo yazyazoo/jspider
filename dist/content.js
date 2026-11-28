@@ -1,39 +1,5 @@
 "use strict";
 (() => {
-  // src/sites/catalog.json
-  var catalog_default = [
-    {
-      siteId: "titanhd",
-      siteName: "TitanHD",
-      origins: ["https://titanhd.space"],
-      articleMatches: ["https://titanhd.space/catalogo/*"],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "laforestaincantata",
-      siteName: "La Foresta Incantata",
-      origins: ["https://laforestaincantata.org"],
-      articleMatches: ["https://laforestaincantata.org/index.php*"],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    }
-  ];
-
-  // src/sites/catalog.ts
-  var siteDefinitions = catalog_default;
-  function requireSiteDefinition(siteId) {
-    const definition = siteDefinitions.find((candidate) => candidate.siteId === siteId);
-    if (!definition) throw new Error(`Unknown site definition: ${siteId}`);
-    return definition;
-  }
-
   // src/domain/archive-links.ts
   var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
   function normalizeArchiveUrl(value) {
@@ -50,29 +16,6 @@
     } catch {
       return null;
     }
-  }
-
-  // src/sites/laforestaincantata/lficrypt.ts
-  function normalizeLfiCryptUrl(value) {
-    if (typeof value !== "string") return null;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
-      return `https://lficrypt.org${url.pathname}`;
-    } catch {
-      return null;
-    }
-  }
-  async function resolveLfiCrypt(value, request) {
-    const collectorUrl = normalizeLfiCryptUrl(value);
-    if (!collectorUrl) throw new Error("Raccoglitore LFiCrypt non valido.");
-    const raw = await request(collectorUrl);
-    if (raw === null || typeof raw !== "object" || Array.isArray(raw) || raw.ok !== true || !Array.isArray(raw.links) || raw.links.length > 1e4) {
-      throw new Error("LFiCrypt non ha restituito una lista di link valida.");
-    }
-    const links = [...new Set(raw.links.map(normalizeArchiveUrl).filter((link) => link !== null))];
-    if (!links.length) throw new Error("Nessun link Filestore o Terabytez disponibile nel raccoglitore LFiCrypt.");
-    return links;
   }
 
   // src/domain/technical.ts
@@ -93,7 +36,7 @@
       (profile) => width <= profile.maxWidth && height <= profile.maxHeight
     )?.resolution ?? null;
   }
-  function parseQuantity(text, type) {
+  function parseQuantity(text, type, italianGrouping = false) {
     const match = String(text ?? "").match(
       /([\d][\d\s.,]*)\s*(kb\/s|Mb\/s|Gb\/s|b\/s|kbps|Mbps|Gbps|bps|GiB|MiB|GB|MB)\b/i
     );
@@ -101,7 +44,7 @@
     const unit = match[2].toLowerCase().replace(/^(k|m|g)?bps$/, (_all, prefix) => `${prefix || ""}b/s`);
     let digits = match[1].replace(/\s/g, "");
     if (digits.includes(",")) digits = digits.replace(/\./g, "").replace(",", ".");
-    else if (type === "bitrate" && ["kb/s", "b/s"].includes(unit) && /^\d{1,3}(?:\.\d{3})+$/.test(digits)) digits = digits.replace(/\./g, "");
+    else if ((type === "bitrate" && ["kb/s", "b/s"].includes(unit) || type === "bytes" && italianGrouping && ["mib", "mb"].includes(unit)) && /^\d{1,3}(?:\.\d{3})+$/.test(digits)) digits = digits.replace(/\./g, "");
     const value = Number(digits);
     const units = type === "bytes" ? { gib: 1024 ** 3, mib: 1024 ** 2, gb: 1e9, mb: 1e6 } : { "b/s": 1, "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9 };
     const multiplier = units[unit];
@@ -126,8 +69,10 @@
   function parseTechnicalReport(report, label = "", summary = "") {
     const sections = { general: {}, video: {} };
     let section = "general";
+    const italianReport = /^\s*Generale\s*$/im.test(String(report ?? ""));
     const aliases = {
       formato: "format",
+      dimensione: "file size",
       "dimensione file": "file size",
       durata: "duration",
       "bitrate totale": "overall bit rate",
@@ -137,6 +82,7 @@
       altezza: "height",
       "profondit\xE0 bit": "bit depth",
       "dimensione traccia": "stream size",
+      "dimensione della traccia": "stream size",
       "frequenza fotogrammi": "frame rate",
       "formato hdr": "hdr format"
     };
@@ -169,11 +115,11 @@
     const height = Number((video.height ?? "").replace(/\D/g, "")) || null;
     const namedResolution = Number(label.match(/\b(2160|1080|720|576|480)p\b/i)?.[1]);
     const resolution = resolutionFromDimensions(width, height) ?? namedResolution ?? (/\b4K\b/i.test(label) ? 2160 : null);
-    const videoBytes = parseQuantity(video["stream size"], "bytes");
+    const videoBytes = parseQuantity(video["stream size"], "bytes", italianReport);
     const duration = parseDuration(video.duration ?? general.duration);
     const explicitVideoBitrate = parseQuantity(video["bit rate"] ?? video["nominal bit rate"], "bitrate") ?? parseQuantity(summary, "bitrate");
     const videoBitrate = explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
-    const totalBytes = parseQuantity(general["file size"], "bytes");
+    const totalBytes = parseQuantity(general["file size"], "bytes", italianReport);
     const overallBitrate = parseQuantity(general["overall bit rate"], "bitrate") ?? (totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null);
     const hdrHint = [video["hdr format"], label, summary].filter(Boolean).join(" ");
     const hdr = [
@@ -205,7 +151,7 @@
     };
   }
 
-  // src/sites/laforestaincantata/technical.ts
+  // src/domain/text-report.ts
   function domText(node) {
     if (!node) return "";
     if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? "";
@@ -228,7 +174,7 @@ ${value}
     if (explicit?.[1]) return Number(explicit[1].replace(",", ".")) || null;
     return clock?.[1] && clock[2] && clock[3] ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3].replace(",", ".")) : null;
   }
-  function parseLfiTechnical(report, label) {
+  function parseTextReport(report, label) {
     const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
     const base = parseTechnicalReport(report, hint);
     if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
@@ -278,20 +224,640 @@ ${value}
     };
   }
 
-  // src/sites/laforestaincantata/article.ts
-  var ORIGIN = "https://laforestaincantata.org";
-  var siteDefinition = requireSiteDefinition("laforestaincantata");
-  var states = /* @__PURE__ */ new WeakMap();
+  // src/sites/catalog.json
+  var catalog_default = [
+    {
+      siteId: "titanhd",
+      siteName: "TitanHD",
+      origins: [
+        "https://titanhd.space"
+      ],
+      articleMatches: [
+        "https://titanhd.space/catalogo/*"
+      ],
+      searchMatches: [],
+      capabilities: {
+        article: true,
+        search: false
+      }
+    },
+    {
+      siteId: "laforestaincantata",
+      siteName: "La Foresta Incantata",
+      origins: [
+        "https://laforestaincantata.me"
+      ],
+      articleMatches: [
+        "https://laforestaincantata.me/index.php*"
+      ],
+      searchMatches: [],
+      capabilities: {
+        article: true,
+        search: false
+      }
+    },
+    {
+      siteId: "ddlitalia",
+      siteName: "DDLItalia",
+      origins: [
+        "https://www.ddlitalia.biz"
+      ],
+      articleMatches: [
+        "https://www.ddlitalia.biz/*.html"
+      ],
+      searchMatches: [],
+      capabilities: {
+        article: true,
+        search: false
+      }
+    },
+    {
+      siteId: "oltreilparadiso",
+      siteName: "Oltre il Paradiso",
+      origins: [
+        "https://oltreilparadiso.fans"
+      ],
+      articleMatches: [
+        "https://oltreilparadiso.fans/film/*",
+        "https://oltreilparadiso.fans/serie-tv/*"
+      ],
+      searchMatches: [],
+      capabilities: {
+        article: true,
+        search: false
+      }
+    }
+  ];
+
+  // src/sites/catalog.ts
+  var siteDefinitions = catalog_default;
+  function requireSiteDefinition(siteId) {
+    const definition4 = siteDefinitions.find((candidate) => candidate.siteId === siteId);
+    if (!definition4) throw new Error(`Unknown site definition: ${siteId}`);
+    return definition4;
+  }
+
+  // src/sites/oltreilparadiso/urls.ts
+  var definition = requireSiteDefinition("oltreilparadiso");
+  function normalizeArticleUrl(value) {
+    const url = new URL(value);
+    if (!definition.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+      throw new Error("Apri una scheda Film o Serie TV di Oltre il Paradiso.");
+    }
+    return url.origin + url.pathname;
+  }
+  function matchesArticleUrl(value) {
+    try {
+      return Boolean(normalizeArticleUrl(value));
+    } catch {
+      return false;
+    }
+  }
+  function articleId(value) {
+    return new URL(normalizeArticleUrl(value)).pathname.match(/\/(\d+)-[^/]+\.html$/)[1];
+  }
+
+  // src/sites/oltreilparadiso/read.ts
   var clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-  var normalized = (value) => clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  var normalize = (value) => clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  function plainText(node) {
+    return domText(node).replace(/\[\/?(?:b|i|u)\]/gi, "").replace(/\[\/?(?:center|code|quote|spoiler)(?:[=\s][^\]]*)?\]/gi, "\n");
+  }
+  function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
+    const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+    const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
+    const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+    let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+    if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
+      seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
+    }
+    seasons = [...new Set(seasons)].sort((a, b) => a - b);
+    const aliases = [title];
+    const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
+    for (const line of intro.split("\n")) {
+      const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
+      if (alias) aliases.push(alias);
+    }
+    return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
+  }
+  function sameScope(left, right) {
+    return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && left.seasons.join(",") === right.seasons.join(","));
+  }
+  function sameIdentity(left, right) {
+    if (!sameScope(left, right) || left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
+    return Boolean(left.imdbId && left.imdbId === right.imdbId) || left.aliases.some((alias) => right.aliases.includes(alias));
+  }
+  function potentialMatch(left, right) {
+    return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
+  }
+  function parseArticle(document2, value) {
+    const sourceUrl = normalizeArticleUrl(value);
+    const article = document2.querySelector("article.page");
+    const body = article?.querySelector(".page__text");
+    const label = clean(article?.querySelector(".page__header h1")?.textContent);
+    if (!body || !label) throw new Error("Scheda non leggibile: verifica l\u2019accesso a Oltre il Paradiso.");
+    const text = plainText(body);
+    const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
+    const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
+    const imdbId = urls2.flatMap((value2) => {
+      try {
+        const url = new URL(value2);
+        return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
+      } catch {
+        return [];
+      }
+    })[0] ?? "";
+    const mediaKind = new URL(sourceUrl).pathname.startsWith("/serie-tv/") ? "tv" : "movie";
+    const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
+    const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+    const collectors = urls2.filter((value2) => {
+      try {
+        return /(?:^|\.)filecrypt\.(?:cc|co|to)$|(?:^|\.)keeplinks\.(?:org|co)$/i.test(new URL(value2).hostname);
+      } catch {
+        return false;
+      }
+    });
+    const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].map(plainText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
+    const hasVideoSection = (value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2);
+    const report = reports[0] ?? (hasVideoSection(text) ? text : "");
+    const technical = parseTextReport(report, label);
+    if (!Number.isFinite(technical.resolution)) technical.resolution = null;
+    const warnings = [];
+    if (!report.trim() || technical.videoBitrate === null && technical.width === null) warnings.push("MediaInfo assente o incompleto per questa versione.");
+    if (reports.length > 1) warnings.push("Pi\xF9 report nello stesso articolo: dati tecnici della prima versione come riferimento.");
+    const id = articleId(sourceUrl);
+    const passwordLabel = [...body.querySelectorAll("b,strong")].find((node) => /^(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*$/i.test(clean(node.textContent)));
+    let labelledPassword = "";
+    for (let node = passwordLabel?.nextSibling; node; node = node.nextSibling) {
+      if (/^(?:BR|DIV|P)$/.test(node.nodeName)) break;
+      labelledPassword += plainText(node);
+    }
+    const password2 = clean(labelledPassword) || text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] || "";
+    const variant = {
+      key: definition.siteId + ":" + id,
+      articleId: id,
+      articleUrl: sourceUrl,
+      packageName: label,
+      password: clean(password2),
+      links,
+      linksLoaded: true,
+      technical,
+      unsupportedCollectors: collectors,
+      ...mediaKind === "tv" ? { technicalSample: true } : {},
+      ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
+      ...!links.length && collectors.length ? {
+        linkError: "Contenitore " + (collectors.some((url) => /keeplinks/i.test(url)) ? "Keeplinks" : "Filecrypt") + " non supportato: servono link diretti Filestore o Terabytez."
+      } : {}
+    };
+    return {
+      identity: identity3,
+      snapshot: {
+        siteId: definition.siteId,
+        siteName: definition.siteName,
+        sourceUrl,
+        title: identity3.title,
+        year: identity3.year,
+        mediaKind,
+        imdbId,
+        variants: [variant],
+        supportsThanks: false,
+        thanksMode: "validate-selection",
+        warnings,
+        thanksHint: "I link sono gi\xE0 leggibili. Questo pulsante conferma soltanto le versioni selezionate, senza scrivere sul sito."
+      }
+    };
+  }
+
+  // src/sites/oltreilparadiso/discovery.ts
+  var MAX_PAGES = 3;
+  var MAX_ARTICLES = 20;
+  var CONCURRENCY = 3;
+  function searchUrl(primary, page) {
+    const url = new URL("/index.php", primary.snapshot.sourceUrl);
+    const title = primary.identity.title;
+    url.search = new URLSearchParams({
+      do: "search",
+      subaction: "search",
+      story: title.length < 3 ? title + " " + primary.identity.year : title,
+      search_start: String(page),
+      full_search: "0"
+    }).toString();
+    return url.href;
+  }
+  async function discoverVersions(primary, read) {
+    const warnings = [], pages = [];
+    if (!primary.identity.year) return { pages, warnings: ["Ricerca delle altre codifiche saltata: anno dell\u2019articolo non identificato."] };
+    if (primary.identity.mediaKind === "tv" && !primary.identity.seasons.length) {
+      return { pages, warnings: ["Altre codifiche non aggregate: stagione non identificata nel titolo. La versione corrente resta disponibile."] };
+    }
+    const candidates = /* @__PURE__ */ new Map();
+    let pageCount = 1;
+    for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
+      try {
+        const document2 = await read(searchUrl(primary, page));
+        const anchors = [...document2.querySelectorAll("main .card__title a[href]")];
+        if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document2.querySelector("main")))) {
+          throw new Error("risultati non leggibili o ricerca temporaneamente limitata dal sito");
+        }
+        for (const anchor of anchors) {
+          try {
+            const url = normalizeArticleUrl(new URL(anchor.getAttribute("href") ?? "", primary.snapshot.sourceUrl).href);
+            if (new URL(url).origin !== new URL(primary.snapshot.sourceUrl).origin) continue;
+            const id = articleId(url);
+            if (id === primary.snapshot.variants[0].articleId) continue;
+            const kind = new URL(url).pathname.startsWith("/serie-tv/") ? "tv" : "movie";
+            if (potentialMatch(primary.identity, identityFromLabel(anchor.textContent ?? "", kind))) candidates.set(id, url);
+          } catch {
+          }
+        }
+        for (const element of document2.querySelectorAll("[onclick]")) {
+          const number = Number(element.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
+          if (Number.isInteger(number) && number > pageCount) pageCount = number;
+        }
+        if (candidates.size >= MAX_ARTICLES) break;
+      } catch (reason) {
+        warnings.push("Altre codifiche non disponibili: " + (reason instanceof Error ? reason.message : "errore di lettura"));
+        break;
+      }
+    }
+    if (pageCount > MAX_PAGES || candidates.size > MAX_ARTICLES) warnings.push("Ricerca limitata a 3 pagine e 20 articoli dello stesso titolo.");
+    const targets = [...candidates.values()].slice(0, MAX_ARTICLES);
+    const results = new Array(targets.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < targets.length) {
+        const index = next++;
+        try {
+          const target = targets[index];
+          const candidate = parseArticle(await read(target), target);
+          if (sameIdentity(primary.identity, candidate.identity)) results[index] = candidate;
+        } catch (reason) {
+          warnings.push("Codifica collegata non letta: " + (reason instanceof Error ? reason.message : "errore di lettura"));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
+    for (const result of results) if (result) pages.push(result);
+    return { pages, warnings };
+  }
+
+  // src/sites/oltreilparadiso/article.ts
+  var states = /* @__PURE__ */ new WeakMap();
+  var revisions = /* @__PURE__ */ new WeakMap();
+  var markup = (document2) => (document2.querySelector("article.page .page__header")?.innerHTML ?? "") + "\n" + (document2.querySelector("article.page .page__text")?.innerHTML ?? "");
+  function readPage(document2, value) {
+    const live = parseArticle(document2, value);
+    const state = states.get(document2);
+    if (!state || state.sourceUrl !== live.snapshot.sourceUrl || state.markup !== markup(document2) || !sameIdentity(state.primary.identity, live.identity)) return live.snapshot;
+    return {
+      ...live.snapshot,
+      variants: [live, ...state.pages].flatMap((page) => page.snapshot.variants),
+      warnings: [
+        ...live.snapshot.warnings ?? [],
+        ...state.warnings,
+        ...state.pages.flatMap((page) => page.snapshot.warnings ?? [])
+      ]
+    };
+  }
+  async function loadPage(document2, value) {
+    const primary = parseArticle(document2, value);
+    const originalMarkup = markup(document2);
+    const revision = (revisions.get(document2) ?? 0) + 1;
+    revisions.set(document2, revision);
+    const origin = new URL(primary.snapshot.sourceUrl).origin;
+    const fetcher = document2.defaultView?.fetch?.bind(document2.defaultView) ?? globalThis.fetch;
+    const parser = document2.defaultView?.DOMParser ?? globalThis.DOMParser;
+    const read = async (url) => {
+      if (new URL(url).origin !== origin) throw new Error("Origine del sito non autorizzata.");
+      const response = await fetcher(url, {
+        method: "GET",
+        credentials: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(3e4)
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return new parser().parseFromString(await response.text(), "text/html");
+    };
+    const found = await discoverVersions(primary, read);
+    if (revisions.get(document2) === revision && markup(document2) === originalMarkup) {
+      states.set(document2, {
+        sourceUrl: primary.snapshot.sourceUrl,
+        markup: originalMarkup,
+        primary,
+        pages: found.pages,
+        warnings: found.warnings
+      });
+    }
+    return readPage(document2, value);
+  }
+  var oltreIlParadisoAdapter = {
+    id: definition.siteId,
+    name: definition.siteName,
+    patterns: [...definition.articleMatches],
+    matches: matchesArticleUrl,
+    normalizeUrl: normalizeArticleUrl,
+    readPage,
+    loadPage
+  };
+
+  // src/sites/oltreilparadiso/module.ts
+  var oltreIlParadisoModule = { definition, article: oltreIlParadisoAdapter };
+
+  // src/sites/ddlitalia/article.ts
+  var definition2 = requireSiteDefinition("ddlitalia");
+  var ORIGIN = definition2.origins[0];
+  var MAX_RELATED = 20;
+  var states2 = /* @__PURE__ */ new WeakMap();
+  var clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+  var normalized = (value) => clean2(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function normalizeUrl(value) {
     const url = new URL(value);
-    if (!["https:", "http:"].includes(url.protocol) || url.hostname !== "laforestaincantata.org" || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
+    if (url.origin !== ORIGIN || url.username || url.password || url.port || !/^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+      throw new Error("Apri un articolo DDLItalia.");
+    }
+    return ORIGIN + url.pathname;
+  }
+  function identity(label, body = "") {
+    const seasonText = label.match(/\bstagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1] ?? label.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+    const seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+    const title = clean2(label.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+    const aliases = [title];
+    for (const line of body.split("\n")) {
+      const alias = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i)?.[1];
+      if (alias) aliases.push(alias);
+    }
+    return {
+      title,
+      year: label.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "",
+      mediaKind: seasons.length || /\bserie\s*tv\b/i.test(label) ? "tv" : "movie",
+      seasons,
+      aliases: aliases.map(normalized)
+    };
+  }
+  function sameTitle(left, right) {
+    if (left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
+    const a = identity(left.variants[0]?.packageName ?? "");
+    const b = identity(right.variants[0]?.packageName ?? "");
+    return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && normalized(left.title) === normalized(right.title) && a.seasons.join(",") === b.seasons.join(","));
+  }
+  function foundUrls(node) {
+    const values = [domText(node), ...[...node.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
+    return [...new Set(values.flatMap((value) => value.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value) => value.replace(/[),.;]+$/, "")))];
+  }
+  function readDocument(document2, value) {
+    const sourceUrl = normalizeUrl(value);
+    const story = document2.querySelector("#full-story");
+    const raw = clean2(document2.querySelector("#news-title")?.textContent);
+    if (!story || !raw) throw new Error("Articolo DDLItalia non leggibile: verifica accesso e pagina.");
+    const info = identity(raw, domText(story));
+    const urls2 = foundUrls(story);
+    const imdbId = urls2.flatMap((value2) => {
+      try {
+        const url = new URL(value2);
+        return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
+      } catch {
+        return [];
+      }
+    })[0] ?? "";
+    const locked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]')) || /necessario ringraziare per visualizzare/i.test(domText(story));
+    const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+    const unsupportedCollectors = urls2.filter((value2) => {
+      try {
+        return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(value2).hostname);
+      } catch {
+        return false;
+      }
+    });
+    const report = [...story.querySelectorAll(".text_spoiler,pre,code")].map(domText).filter((text) => /\b(?:Video|Traccia video|Video track)\b/i.test(text)).join("\n");
+    const hint = raw.replace(/\buntouche\b/gi, "untouched");
+    const password2 = domText(story).match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "";
+    const articleId2 = new URL(sourceUrl).pathname.match(/^\/(\d+)-/)[1];
+    const variant = {
+      key: "ddlitalia:" + articleId2,
+      packageName: raw,
+      articleUrl: sourceUrl,
+      articleId: articleId2,
+      password: clean2(password2),
+      links,
+      linksLoaded: !locked,
+      locked,
+      technical: parseTextReport(report, hint),
+      unsupportedCollectors,
+      ...unsupportedCollectors.length ? { linkError: "Filecrypt non \xE8 supportato da JSpider." } : {},
+      ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
+    };
+    return {
+      siteId: definition2.siteId,
+      siteName: definition2.siteName,
+      sourceUrl,
+      title: info.title,
+      year: info.year,
+      mediaKind: info.mediaKind,
+      imdbId,
+      variants: [variant],
+      supportsThanks: true,
+      thanksMode: "selection",
+      warnings: []
+    };
+  }
+  function markup2(document2) {
+    return document2.querySelector("#full-story")?.innerHTML ?? "";
+  }
+  function readPage2(document2, value) {
+    const live = readDocument(document2, value);
+    const state = states2.get(document2);
+    if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle(live, state.pages.get(live.sourceUrl))) return live;
+    if (state.markup !== markup2(document2)) {
+      state.pages.set(live.sourceUrl, live);
+      state.markup = markup2(document2);
+    }
+    return { ...state.pages.get(live.sourceUrl), variants: [...state.pages.values()].flatMap((page) => page.variants), warnings: [...state.warnings] };
+  }
+  function client(document2) {
+    const fetcher = document2.defaultView?.fetch?.bind(document2.defaultView) ?? globalThis.fetch;
+    const request = async (url, init = {}) => {
+      if (new URL(url).origin !== ORIGIN) throw new Error("Destinazione DDLItalia non autorizzata.");
+      const response = await fetcher(url, {
+        ...init,
+        credentials: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(3e4)
+      });
+      if (!response.ok) throw new Error("DDLItalia non disponibile (" + response.status + ").");
+      return response.text();
+    };
+    const page = async (url) => {
+      const parser = document2.defaultView?.DOMParser ?? globalThis.DOMParser;
+      const target = normalizeUrl(url);
+      const d = new parser().parseFromString(await request(target), "text/html");
+      return { document: d, snapshot: readDocument(d, target) };
+    };
+    return { request, page };
+  }
+  function related(document2, primary) {
+    const reference = identity(primary.variants[0].packageName, domText(document2.querySelector("#full-story")));
+    return [...new Set([...document2.querySelectorAll(".relate2 a[href],a.small_news[href],#full-story a[href]")].flatMap((anchor) => {
+      try {
+        const target = normalizeUrl(new URL(anchor.getAttribute("href") ?? "", primary.sourceUrl).href);
+        if (target === primary.sourceUrl) return [];
+        const label = clean2(anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent);
+        const candidate = identity(label);
+        return candidate.year === reference.year && candidate.mediaKind === reference.mediaKind && candidate.seasons.join(",") === reference.seasons.join(",") && reference.aliases.includes(normalized(candidate.title)) ? [target] : [];
+      } catch {
+        return [];
+      }
+    }))];
+  }
+  async function loadPage2(document2, value) {
+    const live = readDocument(document2, value);
+    const previous = states2.get(document2);
+    const primary = previous?.sourceUrl === live.sourceUrl && previous.markup === markup2(document2) && sameTitle(live, previous.pages.get(live.sourceUrl)) ? previous.pages.get(live.sourceUrl) : live;
+    const state = { sourceUrl: primary.sourceUrl, markup: markup2(document2), pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]), warnings: [] };
+    const targets = related(document2, primary);
+    if (targets.length > MAX_RELATED) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
+    const network = client(document2);
+    let next = 0;
+    const results = new Array(Math.min(targets.length, MAX_RELATED));
+    const reader = async () => {
+      while (next < results.length) {
+        const index = next++;
+        try {
+          const fresh = await network.page(targets[index]);
+          if (sameTitle(primary, fresh.snapshot)) results[index] = fresh.snapshot;
+        } catch (reason) {
+          state.warnings.push("Articolo collegato non letto: " + (reason instanceof Error ? reason.message : "errore sconosciuto"));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, results.length) }, reader));
+    for (const page of results) if (page) state.pages.set(page.sourceUrl, page);
+    if (markup2(document2) !== state.markup) return readPage2(document2, value);
+    const latest = states2.get(document2);
+    if (latest?.sourceUrl === state.sourceUrl && latest.markup === state.markup && sameTitle(primary, latest.pages.get(state.sourceUrl))) {
+      for (const [target, page] of latest.pages) {
+        const captured = state.pages.get(target);
+        const requested = target === state.sourceUrl || targets.slice(0, MAX_RELATED).includes(target);
+        if (requested && (!captured || captured.variants.some((variant) => variant.locked)) && !page.variants.some((variant) => variant.locked) && sameTitle(primary, page)) {
+          state.pages.set(target, page);
+        }
+      }
+    }
+    states2.set(document2, state);
+    return readPage2(document2, value);
+  }
+  async function thankSelected(document2, value, variantKeys) {
+    const current = readPage2(document2, value);
+    const keys = [...new Set(variantKeys)];
+    if (!keys.length || keys.some((key) => !current.variants.some((variant) => variant.key === key))) {
+      throw new Error("Seleziona versioni disponibili prima di ringraziare.");
+    }
+    const existing = states2.get(document2);
+    const state = existing?.sourceUrl === current.sourceUrl && sameTitle(current, existing.pages.get(current.sourceUrl)) ? existing : {
+      sourceUrl: current.sourceUrl,
+      markup: markup2(document2),
+      pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
+      warnings: []
+    };
+    const network = client(document2);
+    const thanked = [], already = [];
+    const failed = [];
+    for (const key of keys) {
+      const variant = current.variants.find((item) => item.key === key);
+      try {
+        let fresh = (await network.page(variant.articleUrl)).snapshot;
+        if (!sameTitle(current, fresh)) throw new Error("Titolo, anno o stagione cambiati. Aggiorna il pannello.");
+        const wasLocked = fresh.variants[0].locked;
+        if (wasLocked) {
+          let postError;
+          try {
+            await network.request(ORIGIN + "/engine/ajax/thankspro.php", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+              body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
+            });
+          } catch (reason) {
+            postError = reason;
+          }
+          fresh = (await network.page(variant.articleUrl)).snapshot;
+          if (!sameTitle(current, fresh) || fresh.variants[0].locked) {
+            throw postError ?? new Error("Ringraziamento non confermato da DDLItalia.");
+          }
+        }
+        state.pages.set(fresh.sourceUrl, fresh);
+        (wasLocked ? thanked : already).push(key);
+      } catch (reason) {
+        failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
+      }
+    }
+    states2.set(document2, state);
+    return { context: readPage2(document2, value), thanks: { thanked, already, failed } };
+  }
+  var ddlItaliaAdapter = {
+    id: definition2.siteId,
+    name: definition2.siteName,
+    patterns: [...definition2.articleMatches],
+    matches(value) {
+      try {
+        return Boolean(normalizeUrl(value));
+      } catch {
+        return false;
+      }
+    },
+    normalizeUrl,
+    readPage: readPage2,
+    loadPage: loadPage2,
+    thankSelected
+  };
+
+  // src/sites/ddlitalia/module.ts
+  var ddlItaliaModule = {
+    definition: requireSiteDefinition("ddlitalia"),
+    article: ddlItaliaAdapter
+  };
+
+  // src/sites/laforestaincantata/lficrypt.ts
+  function normalizeLfiCryptUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
+      return `https://lficrypt.org${url.pathname}`;
+    } catch {
+      return null;
+    }
+  }
+  async function resolveLfiCrypt(value, request) {
+    const collectorUrl = normalizeLfiCryptUrl(value);
+    if (!collectorUrl) throw new Error("Raccoglitore LFiCrypt non valido.");
+    const raw = await request(collectorUrl);
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw) || raw.ok !== true || !Array.isArray(raw.links) || raw.links.length > 1e4) {
+      throw new Error("LFiCrypt non ha restituito una lista di link valida.");
+    }
+    const links = [...new Set(raw.links.map(normalizeArchiveUrl).filter((link) => link !== null))];
+    if (!links.length) throw new Error("Nessun link Filestore o Terabytez disponibile nel raccoglitore LFiCrypt.");
+    return links;
+  }
+
+  // src/sites/laforestaincantata/urls.ts
+  var definition3 = requireSiteDefinition("laforestaincantata");
+  function normalizeUrl2(value) {
+    const url = new URL(value);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
       throw new Error("Apri un articolo della Foresta Incantata.");
     }
-    return `${ORIGIN}/index.php?newsid=${url.searchParams.get("newsid")}`;
+    url.protocol = "https:";
+    if (!definition3.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
+    return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
   }
-  function identity(raw, body = "") {
+
+  // src/sites/laforestaincantata/article.ts
+  var siteDefinition = requireSiteDefinition("laforestaincantata");
+  var states3 = /* @__PURE__ */ new WeakMap();
+  var clean3 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+  var normalized2 = (value) => clean3(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  function identity2(raw, body = "") {
     const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? "";
     const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
     let seasons = seasonText ? [...new Set((seasonText.match(/\d+/g) ?? []).map(Number))] : [];
@@ -299,16 +865,16 @@ ${value}
       seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, index) => seasons[0] + index);
     }
     const episodic = /\b(?:S\d{1,2}E?\d*|serie\s*tv|stagion[ei])\b/i.test(raw);
-    const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+    const title = clean3(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
     const aliases = [title];
     for (const line of body.split("\n")) {
       const match = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i);
-      if (match?.[1]) aliases.push(clean(match[1]));
+      if (match?.[1]) aliases.push(clean3(match[1]));
     }
     const mediaKind = episodic ? "tv" : /\b(?:web[ .-]?dl|blu[ .-]?ray|b[dr]rip|untouched|1080p|2160p|720p|4k|full\s*hd)\b/i.test(raw) ? "movie" : "";
-    return { title, year, seasons, aliases: aliases.map(normalized).filter(Boolean), mediaKind };
+    return { title, year, seasons, aliases: aliases.map(normalized2).filter(Boolean), mediaKind };
   }
-  function sameTitle(left, right) {
+  function sameTitle2(left, right) {
     return Boolean(left.title && right.title && left.mediaKind && left.mediaKind === right.mediaKind && left.year && left.year === right.year && left.seasons.join(",") === right.seasons.join(",") && left.aliases.some((alias) => right.aliases.includes(alias)));
   }
   function urls(node) {
@@ -318,18 +884,18 @@ ${value}
   }
   function password(node) {
     const explicit = [...node.querySelectorAll('input[name="passwords"],textarea[name="passwords"]')].map((element) => element.value).find(Boolean);
-    if (explicit) return clean(explicit);
+    if (explicit) return clean3(explicit);
     const found = domText(node).match(/^\s*(?:password(?:\s+(?:archivio|rar|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im);
-    return found?.[1] ? clean(found[1]) : "";
+    return found?.[1] ? clean3(found[1]) : "";
   }
-  function readDocument(document2, value) {
-    const sourceUrl = normalizeUrl(value);
-    const articleId = new URL(sourceUrl).searchParams.get("newsid") ?? "";
+  function readDocument2(document2, value) {
+    const sourceUrl = normalizeUrl2(value);
+    const articleId2 = new URL(sourceUrl).searchParams.get("newsid") ?? "";
     const story = document2.querySelector("#full-story");
     if (!story) throw new Error("Articolo non leggibile: verifica di essere connesso alla Foresta.");
-    const raw = clean(document2.querySelector('meta[property="og:title"]')?.content ?? document2.querySelector("#dle-content .title")?.textContent ?? document2.title.split(" \xBB ")[0]);
+    const raw = clean3(document2.querySelector('meta[property="og:title"]')?.content ?? document2.querySelector("#dle-content .title")?.textContent ?? document2.title.split(" \xBB ")[0]);
     if (!raw) throw new Error("Titolo articolo non disponibile.");
-    const info = identity(raw, domText(story));
+    const info = identity2(raw, domText(story));
     const cards = [...story.querySelectorAll("[data-film-version-card]")];
     const articleLocked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]'));
     const allCodings = /\btutte\s+le\s+codifiche(?:\s+disponibili)?\b/i.test(raw);
@@ -338,29 +904,29 @@ ${value}
     const commonPassword = password(outsideCards);
     const seen = /* @__PURE__ */ new Map();
     const variants = (cards.length ? cards : [story]).map((card) => {
-      const label = clean(card.querySelector(".film-version-card-read__badge,.film-version-card-read__title,.film-version-name,.film-version-title,.film-version-card__title")?.textContent ?? card.querySelector("[data-report-panel] .film-version-report__title")?.textContent?.replace(/^Report\s*-\s*/i, "") ?? (cards.length ? domText(card).trim().split("\n").find((line) => clean(line)) : ""));
-      const foundUrls = urls(card);
-      const directLinks = foundUrls.map(normalizeArchiveUrl).filter((link) => link !== null);
-      const collectors = foundUrls.map(normalizeLfiCryptUrl).filter((link) => link !== null);
-      const unsupportedCollectors = foundUrls.filter((url) => {
+      const label = clean3(card.querySelector(".film-version-card-read__badge,.film-version-card-read__title,.film-version-name,.film-version-title,.film-version-card__title")?.textContent ?? card.querySelector("[data-report-panel] .film-version-report__title")?.textContent?.replace(/^Report\s*-\s*/i, "") ?? (cards.length ? domText(card).trim().split("\n").find((line) => clean3(line)) : ""));
+      const foundUrls2 = urls(card);
+      const directLinks = foundUrls2.map(normalizeArchiveUrl).filter((link) => link !== null);
+      const collectors = foundUrls2.map(normalizeLfiCryptUrl).filter((link) => link !== null);
+      const unsupportedCollectors = foundUrls2.filter((url) => {
         try {
           return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(url).hostname);
         } catch {
           return false;
         }
       });
-      const slug = cards.length ? normalized(label || "versione").replace(/ /g, "-") : "article";
+      const slug = cards.length ? normalized2(label || "versione").replace(/ /g, "-") : "article";
       const count = (seen.get(slug) ?? 0) + 1;
       seen.set(slug, count);
-      const key = `foresta:${articleId}:${slug}${count > 1 ? `-${count}` : ""}`;
+      const key = `foresta:${articleId2}:${slug}${count > 1 ? `-${count}` : ""}`;
       const reportNodes = cards.length ? [...card.querySelectorAll("[data-report-panel]")] : [...card.querySelectorAll(".text_spoiler,pre")];
       const report = reportNodes.map(domText).filter((text) => /\b(?:Video|Traccia video|Video track|Codec ID|Format|Formato)\b/i.test(text)).join("\n");
-      const technical = parseLfiTechnical(report, cards.length ? `${label} ${raw}` : raw);
+      const technical = parseTextReport(report, cards.length ? `${label} ${raw}` : raw);
       return {
         key,
         packageName: cards.length ? `${info.title}${info.year ? ` (${info.year})` : ""} \u2014 ${label}` : raw,
         articleUrl: sourceUrl,
-        articleId,
+        articleId: articleId2,
         password: password(card) || commonPassword,
         links: [...new Set(directLinks)],
         collectors: [...new Set(collectors)],
@@ -396,17 +962,17 @@ ${value}
     };
   }
   function snapshotIdentity(snapshot) {
-    return identity(`${snapshot.title} (${snapshot.year}) ${snapshot.mediaKind === "tv" ? "serie tv" : "WEB-DL"}`);
+    return identity2(`${snapshot.title} (${snapshot.year}) ${snapshot.mediaKind === "tv" ? "serie tv" : "WEB-DL"}`);
   }
-  function markup(document2) {
+  function markup3(document2) {
     return document2.querySelector("#full-story")?.innerHTML;
   }
-  function readPage(document2, value) {
-    const live = readDocument(document2, value);
-    const state = states.get(document2);
-    if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle(state.identity, snapshotIdentity(live))) return live;
-    if (state.liveMarkup !== markup(document2)) {
-      state.liveMarkup = markup(document2);
+  function readPage3(document2, value) {
+    const live = readDocument2(document2, value);
+    const state = states3.get(document2);
+    if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle2(state.identity, snapshotIdentity(live))) return live;
+    if (state.liveMarkup !== markup3(document2)) {
+      state.liveMarkup = markup3(document2);
       state.pages.set(live.sourceUrl, live);
     }
     const primary = state.pages.get(live.sourceUrl) ?? live;
@@ -416,11 +982,12 @@ ${value}
       warnings: [...state.warnings]
     };
   }
-  function client(document2) {
+  function client2(document2, sourceUrl) {
+    const origin = new URL(normalizeUrl2(sourceUrl)).origin;
     const fetcher = document2.defaultView?.fetch?.bind(document2.defaultView) ?? globalThis.fetch;
     if (typeof fetcher !== "function") throw new Error("Connessione al sito non disponibile.");
     const request = async (url, init = {}) => {
-      if (new URL(url).origin !== ORIGIN) throw new Error("Destinazione non autorizzata.");
+      if (new URL(url).origin !== origin) throw new Error("Destinazione non autorizzata.");
       const response = await fetcher(url, {
         method: "GET",
         ...init,
@@ -432,9 +999,9 @@ ${value}
       return response.text();
     };
     const page = async (url) => {
-      const target = normalizeUrl(url);
+      const target = normalizeUrl2(url);
       const parser = document2.defaultView?.DOMParser ?? globalThis.DOMParser;
-      return readDocument(new parser().parseFromString(await request(target), "text/html"), target);
+      return readDocument2(new parser().parseFromString(await request(target), "text/html"), target);
     };
     const resolve = async (context) => {
       for (const variant of context.variants) {
@@ -444,7 +1011,7 @@ ${value}
         for (const collector of variant.collectors ?? []) {
           try {
             links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request(
-              `${ORIGIN}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`
+              `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`
             ))));
           } catch (reason) {
             errors.push(reason instanceof Error ? reason.message : "errore sconosciuto");
@@ -460,29 +1027,29 @@ ${value}
     };
     return { request, page, resolve };
   }
-  function related(document2, sourceUrl) {
+  function related2(document2, sourceUrl) {
     const anchors = [...document2.querySelectorAll("#lfi-similar-section a[href],#ajax-articolisimili a[href],#full-story a[href]")];
     return [...new Set(anchors.flatMap((anchor) => {
       try {
-        const url = normalizeUrl(new URL(anchor.getAttribute("href") ?? "", sourceUrl).href);
+        const url = normalizeUrl2(new URL(anchor.getAttribute("href") ?? "", sourceUrl).href);
         return url === sourceUrl ? [] : [url];
       } catch {
         return [];
       }
     }))];
   }
-  async function loadPage(document2, value) {
-    const live = readDocument(document2, value);
-    const network = client(document2);
+  async function loadPage3(document2, value) {
+    const live = readDocument2(document2, value);
+    const network = client2(document2, value);
     const primary = await network.resolve(live);
     const state = {
       sourceUrl: primary.sourceUrl,
       identity: snapshotIdentity(primary),
-      liveMarkup: markup(document2),
+      liveMarkup: markup3(document2),
       pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]),
       warnings: []
     };
-    const candidates = related(document2, primary.sourceUrl);
+    const candidates = related2(document2, primary.sourceUrl);
     if (candidates.length > 20) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
     const targets = candidates.slice(0, 20);
     const results = new Array(targets.length);
@@ -494,7 +1061,7 @@ ${value}
         if (!target) continue;
         try {
           const page = await network.page(target);
-          if (sameTitle(state.identity, snapshotIdentity(page))) {
+          if (sameTitle2(state.identity, snapshotIdentity(page))) {
             results[index] = { target, page: await network.resolve(page) };
           } else results[index] = { target };
         } catch (reason) {
@@ -510,24 +1077,24 @@ ${value}
       if (result?.page) state.pages.set(result.target, result.page);
       if (result?.error) state.warnings.push(result.error);
     }
-    states.set(document2, state);
-    return readPage(document2, value);
+    states3.set(document2, state);
+    return readPage3(document2, value);
   }
-  async function thankSelected(document2, value, variantKeys) {
-    const current = readPage(document2, value);
+  async function thankSelected2(document2, value, variantKeys) {
+    const current = readPage3(document2, value);
     const selection = [...new Set(variantKeys)];
     if (!selection.length || selection.some((key) => !current.variants.some((variant) => variant.key === key))) {
       throw new Error("Seleziona versioni disponibili prima di ringraziare.");
     }
-    const existing = states.get(document2);
+    const existing = states3.get(document2);
     const state = existing && existing.sourceUrl === current.sourceUrl ? existing : {
       sourceUrl: current.sourceUrl,
       identity: snapshotIdentity(current),
-      liveMarkup: markup(document2),
+      liveMarkup: markup3(document2),
       pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
       warnings: []
     };
-    const network = client(document2);
+    const network = client2(document2, value);
     const thanked = [];
     const already = [];
     const failed = [];
@@ -543,7 +1110,7 @@ ${value}
     for (const [target, selectedKeys] of groups) {
       try {
         let fresh = await network.page(target);
-        if (!sameTitle(snapshotIdentity(current), snapshotIdentity(fresh))) {
+        if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh))) {
           throw new Error("Titolo, anno o stagione dell\u2019articolo sono cambiati. Aggiorna il pannello.");
         }
         const wasLocked = fresh.variants.some((variant) => variant.locked);
@@ -555,7 +1122,7 @@ ${value}
           try {
             const newsId = new URL(target).searchParams.get("newsid") ?? "";
             const body = new URLSearchParams({ thanks: "tanksForNews", news_id: newsId }).toString();
-            const responseText = await network.request(`${ORIGIN}/engine/ajax/thanks.php`, {
+            const responseText = await network.request(new URL("/engine/ajax/thanks.php", target).href, {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
               body
@@ -567,7 +1134,7 @@ ${value}
             postError = reason instanceof Error ? reason : new Error("Ringraziamento non riuscito.");
           }
           fresh = await network.page(target);
-          if (!sameTitle(snapshotIdentity(current), snapshotIdentity(fresh)) || fresh.variants.some((variant) => variant.locked)) {
+          if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh)) || fresh.variants.some((variant) => variant.locked)) {
             throw postError ?? new Error("Ringraziamento non confermato dal sito.");
           }
         }
@@ -583,7 +1150,7 @@ ${value}
           const widget = document2.querySelector("#thx");
           if (widget) {
             widget.replaceChildren(document2.createTextNode("Articolo ringraziato \xB7 link aggiornati nel pannello JSpider"));
-            state.liveMarkup = markup(document2);
+            state.liveMarkup = markup3(document2);
           }
         }
       } catch (reason) {
@@ -591,8 +1158,8 @@ ${value}
         failed.push(...selectedKeys.map((key) => ({ key, error })));
       }
     }
-    states.set(document2, state);
-    return { context: readPage(document2, value), thanks: { thanked, already, failed, replacements } };
+    states3.set(document2, state);
+    return { context: readPage3(document2, value), thanks: { thanked, already, failed, replacements } };
   }
   var laForestaAdapter = {
     id: siteDefinition.siteId,
@@ -600,15 +1167,15 @@ ${value}
     patterns: [...siteDefinition.articleMatches],
     matches(value) {
       try {
-        return new URL(value).protocol === "https:" && Boolean(normalizeUrl(value));
+        return new URL(value).protocol === "https:" && Boolean(normalizeUrl2(value));
       } catch {
         return false;
       }
     },
-    normalizeUrl,
-    readPage,
-    loadPage,
-    thankSelected
+    normalizeUrl: normalizeUrl2,
+    readPage: readPage3,
+    loadPage: loadPage3,
+    thankSelected: thankSelected2
   };
 
   // src/sites/laforestaincantata/module.ts
@@ -675,7 +1242,7 @@ ${value}
       return values.some((value) => value === "Movie" || value === "TVSeries");
     }) ?? {};
   }
-  function readDocument2(document2, value) {
+  function readDocument3(document2, value) {
     const sourceUrl = pageUrl(value);
     const media = structuredMedia(document2);
     const types = Array.isArray(media["@type"]) ? media["@type"] : [media["@type"]];
@@ -729,8 +1296,8 @@ ${value}
       variants
     };
   }
-  function readPage2(document2, value) {
-    const current = readDocument2(document2, value);
+  function readPage4(document2, value) {
+    const current = readDocument3(document2, value);
     const refreshed = refreshedPages.get(document2);
     if (!refreshed || refreshed.sourceUrl !== current.sourceUrl) return current;
     const known = new Map(refreshed.variants.map((variant) => [variant.key, variant]));
@@ -740,7 +1307,7 @@ ${value}
     });
     return current;
   }
-  async function thankSelected2(document2, value, variantKeys) {
+  async function thankSelected3(document2, value, variantKeys) {
     const sourceUrl = pageUrl(value);
     const knownEntries = new Map(entries(document2).map((entry) => [entry.key, entry]));
     const keys = [...new Set(variantKeys)];
@@ -772,7 +1339,7 @@ ${value}
       if (snapshotDocument.querySelector(".rel-picker[data-media-id]")?.getAttribute("data-media-id") !== mediaId) {
         throw new Error("Pagina del titolo non disponibile. Accedi al sito e riprova.");
       }
-      const context = readDocument2(snapshotDocument, sourceUrl);
+      const context = readDocument3(snapshotDocument, sourceUrl);
       if (keys.some((key) => !context.variants.some((variant) => variant.key === key))) {
         throw new Error("Versioni cambiate. Aggiorna il pannello e riprova.");
       }
@@ -835,8 +1402,8 @@ ${value}
       }
     },
     normalizeUrl: pageUrl,
-    readPage: readPage2,
-    thankSelected: thankSelected2
+    readPage: readPage4,
+    thankSelected: thankSelected3
   };
 
   // src/sites/titanhd/module.ts
@@ -846,7 +1413,7 @@ ${value}
   };
 
   // src/sites/registry.ts
-  var siteModules = [titanHdModule, laForestaModule];
+  var siteModules = [titanHdModule, laForestaModule, ddlItaliaModule, oltreIlParadisoModule];
   function resolveArticleModule(url, modules = siteModules) {
     const matches = modules.filter((module) => {
       try {

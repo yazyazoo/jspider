@@ -2,8 +2,12 @@
   {
     "siteId": "titanhd",
     "siteName": "TitanHD",
-    "origins": ["https://titanhd.space"],
-    "articleMatches": ["https://titanhd.space/catalogo/*"],
+    "origins": [
+      "https://titanhd.space"
+    ],
+    "articleMatches": [
+      "https://titanhd.space/catalogo/*"
+    ],
     "searchMatches": [],
     "capabilities": {
       "article": true,
@@ -13,8 +17,43 @@
   {
     "siteId": "laforestaincantata",
     "siteName": "La Foresta Incantata",
-    "origins": ["https://laforestaincantata.org"],
-    "articleMatches": ["https://laforestaincantata.org/index.php*"],
+    "origins": [
+      "https://laforestaincantata.me"
+    ],
+    "articleMatches": [
+      "https://laforestaincantata.me/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
+  },
+  {
+    "siteId": "ddlitalia",
+    "siteName": "DDLItalia",
+    "origins": [
+      "https://www.ddlitalia.biz"
+    ],
+    "articleMatches": [
+      "https://www.ddlitalia.biz/*.html"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
+  },
+  {
+    "siteId": "oltreilparadiso",
+    "siteName": "Oltre il Paradiso",
+    "origins": [
+      "https://oltreilparadiso.fans"
+    ],
+    "articleMatches": [
+      "https://oltreilparadiso.fans/film/*",
+      "https://oltreilparadiso.fans/serie-tv/*"
+    ],
     "searchMatches": [],
     "capabilities": {
       "article": true,

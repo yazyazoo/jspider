@@ -19,7 +19,7 @@ export function resolutionFromDimensions(width: number | null, height: number | 
   )?.resolution ?? null;
 }
 
-export function parseQuantity(text: unknown, type: 'bytes' | 'bitrate'): number | null {
+export function parseQuantity(text: unknown, type: 'bytes' | 'bitrate', italianGrouping = false): number | null {
   const match = String(text ?? '').match(
     /([\d][\d\s.,]*)\s*(kb\/s|Mb\/s|Gb\/s|b\/s|kbps|Mbps|Gbps|bps|GiB|MiB|GB|MB)\b/i,
   );
@@ -27,7 +27,8 @@ export function parseQuantity(text: unknown, type: 'bytes' | 'bitrate'): number 
   const unit = match[2].toLowerCase().replace(/^(k|m|g)?bps$/, (_all, prefix: string) => `${prefix || ''}b/s`);
   let digits = match[1].replace(/\s/g, '');
   if (digits.includes(',')) digits = digits.replace(/\./g, '').replace(',', '.');
-  else if (type === 'bitrate' && ['kb/s', 'b/s'].includes(unit)
+  else if (((type === 'bitrate' && ['kb/s', 'b/s'].includes(unit))
+    || (type === 'bytes' && italianGrouping && ['mib', 'mb'].includes(unit)))
     && /^\d{1,3}(?:\.\d{3})+$/.test(digits)) digits = digits.replace(/\./g, '');
   const value = Number(digits);
   const units = type === 'bytes'
@@ -58,11 +59,13 @@ function classifySource(label: string): SourceCategory {
 export function parseTechnicalReport(report: unknown, label = '', summary = ''): TechnicalInfo {
   const sections: Record<'general' | 'video', Record<string, string>> = { general: {}, video: {} };
   let section: 'general' | 'video' | 'other' = 'general';
+  const italianReport = /^\s*Generale\s*$/im.test(String(report ?? ''));
   const aliases: Record<string, string> = {
-    formato: 'format', 'dimensione file': 'file size', durata: 'duration',
+    formato: 'format', dimensione: 'file size', 'dimensione file': 'file size', durata: 'duration',
     'bitrate totale': 'overall bit rate', bitrate: 'bit rate',
     'bitrate nominale': 'nominal bit rate', larghezza: 'width', altezza: 'height',
     'profondità bit': 'bit depth', 'dimensione traccia': 'stream size',
+    'dimensione della traccia': 'stream size',
     'frequenza fotogrammi': 'frame rate', 'formato hdr': 'hdr format',
   };
   for (const line of String(report ?? '').split(/\r?\n/)) {
@@ -92,13 +95,13 @@ export function parseTechnicalReport(report: unknown, label = '', summary = ''):
   const resolution = resolutionFromDimensions(width, height)
     ?? namedResolution
     ?? (/\b4K\b/i.test(label) ? 2160 : null);
-  const videoBytes = parseQuantity(video['stream size'], 'bytes');
+  const videoBytes = parseQuantity(video['stream size'], 'bytes', italianReport);
   const duration = parseDuration(video.duration ?? general.duration);
   const explicitVideoBitrate = parseQuantity(video['bit rate'] ?? video['nominal bit rate'], 'bitrate')
     ?? parseQuantity(summary, 'bitrate');
   const videoBitrate = explicitVideoBitrate
     ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
-  const totalBytes = parseQuantity(general['file size'], 'bytes');
+  const totalBytes = parseQuantity(general['file size'], 'bytes', italianReport);
   const overallBitrate = parseQuantity(general['overall bit rate'], 'bitrate')
     ?? (totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null);
   const hdrHint = [video['hdr format'], label, summary].filter(Boolean).join(' ');

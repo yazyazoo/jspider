@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTechnicalReport } from '../../src/domain/technical';
+import { parseQuantity, parseTechnicalReport } from '../../src/domain/technical';
 import { recommendVersions } from '../../src/domain/recommendations';
 import type { ReleaseVariant } from '../../src/domain/models';
 
@@ -152,3 +152,32 @@ describe('recommendVersions', () => {
   });
 });
 
+
+describe('Italian MediaInfo size labels', () => {
+  it.each([
+    ['16,3 GiB','14,9 GiB',16.3,14.9],
+    ['5,18 GiB','3,74 GiB',5.18,3.74],
+  ])('reads file %s and video %s independently of audio', (fileSize,videoSize,totalGiB,videoGiB) => {
+    const parsed=parseTechnicalReport([
+      'Generale','Dimensione : '+fileSize,'Durata : 2 o 0 min','Bitrate totale : 19,3 Mb/s',
+      'Video','Formato : HEVC','Bitrate : 17,6 Mb/s','Larghezza : 3.840 pixel','Altezza : 2.076 pixel',
+      'Dimensione della traccia : '+videoSize+' (91%)',
+      'Audio #1','Dimensione della traccia : 1,27 GiB (8%)',
+    ].join('\n'),'2160p HEVC');
+    expect(parsed).toMatchObject({totalBytes:totalGiB*1024**3,videoBytes:videoGiB*1024**3,duration:7200,overallBitrate:19300000,videoBitrate:17600000});
+  });
+  it('reads grouped MiB sizes for the individual DVD VOB file',()=>{
+    const parsed=parseTechnicalReport([
+      'Generale','Dimensione : 1.024MiB','Durata : 18min','Bitrate totale : 7.710 kb/s',
+      'Video','Formato : MPEG Video','Bitrate : 7.140 kb/s','Larghezza : 720 pixel','Altezza : 576 pixel',
+      'Dimensione della traccia : 948MiB (93%)','Audio #1','Dimensione della traccia : 25,5MiB (2%)',
+    ].join('\n'),'DVD9');
+    expect(parsed).toMatchObject({totalBytes:1024**3,videoBytes:948*1024**2,duration:1080,overallBitrate:7710000,videoBitrate:7140000});
+  });
+  it('preserves GiB decimal precision while interpreting grouped MiB',()=>{
+    expect(parseQuantity('1.024 GiB','bytes')).toBe(1.024*1024**3);
+    expect(parseQuantity('1.024MiB','bytes',true)).toBe(1024**3);
+    expect(parseQuantity('1.024MiB','bytes')).toBe(1.024*1024**2);
+    expect(parseQuantity('1.024 GiB','bytes',true)).toBe(1.024*1024**3);
+  });
+});

@@ -1,0 +1,21 @@
+English | [Italiano](sites-oltreilparadiso.it.md)
+
+# Oltre il Paradiso
+
+JSpider supports single articles under `/film/` and `/serie-tv/`. Other categories and index pages do not open the sidebar.
+
+Open the article while logged in and click JSpider. The extension reads the article's MediaInfo/AVInaptic report, including raw BBCode and closed spoilers. Direct Filestore/Terabytez links, RAR passwords and IMDb references are extracted only from the article body. TV technical data describe a sample episode.
+
+JSpider uses the site's internal search for the current title only. It checks title aliases or matching IMDb IDs, year, media kind and seasons before including another version. It reads at most three result pages and twenty candidate articles, with three concurrent article requests. Failed discovery keeps the current article usable and shows a warning. If a TV season cannot be identified, only the current article is offered. This is not a global or multisite search.
+
+On the inspected pages no thanks operation is required. **Conferma le versioni selezionate** validates already readable links locally. The adapter performs GET requests only.
+
+Some releases provide only Filecrypt/Keeplinks containers. These are identified as unsupported containers; they are not archive links. Such a version cannot be submitted until direct links for a supported host are available. JSpider does not resolve those containers. Report data remain visible for comparison.
+
+The parser recognizes Italian MediaInfo labels `Dimensione` and `Dimensione della traccia`, keeping file, video and audio sizes separate. Italian dot thousands separators in MiB/MB quantities are supported, for example `1.024MiB` = 1 GiB. When a DVD report describes a single VOB, the displayed size and duration belong to that file, not to the whole disc.
+
+## Domain changes
+
+The exact allowed origins and Chromium match patterns are centralized in the `oltreilparadiso` entry of `src/sites/catalog.json`. The adapter and toolbar routing use the same definition; article keys use `oltreilparadiso:<article-id>`, independently of the hostname.
+
+When the site moves, update that catalog entry, run `npm run verify`, and reload the extension. Requests use the article's current allowed origin. New origins are not trusted automatically. The separate development bridge has its own `allowedOrigins` configuration.

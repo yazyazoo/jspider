@@ -3,9 +3,9 @@ import type { MediaKind, PageSnapshot, ReleaseVariant } from '../../domain/model
 import { requireSiteDefinition } from '../catalog';
 import type { ArticleAdapter, ThanksFailure, ThanksResult } from '../contracts';
 import { normalizeLfiCryptUrl, resolveLfiCrypt } from './lficrypt';
-import { domText, parseLfiTechnical } from './technical';
+import { domText, parseTextReport } from '../../domain/text-report';
 
-const ORIGIN = 'https://laforestaincantata.org';
+import { matchesUrl, normalizeUrl } from './urls';
 const siteDefinition = requireSiteDefinition('laforestaincantata');
 
 interface Identity {
@@ -28,17 +28,6 @@ const states = new WeakMap<Document, ForestaState>();
 const clean = (value: unknown) => String(value ?? '').replace(/[\t \u00a0]+/g, ' ').trim();
 const normalized = (value: unknown) => clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-function normalizeUrl(value: string): string {
-  const url = new URL(value);
-  if (!['https:', 'http:'].includes(url.protocol) || url.hostname !== 'laforestaincantata.org'
-    || url.username || url.password || url.port || url.pathname !== '/index.php'
-    || url.searchParams.getAll('newsid').length !== 1
-    || !/^[1-9]\d*$/.test(url.searchParams.get('newsid') ?? '')) {
-    throw new Error('Apri un articolo della Foresta Incantata.');
-  }
-  return `${ORIGIN}/index.php?newsid=${url.searchParams.get('newsid')}`;
-}
 
 function identity(raw: string, body = ''): Identity {
   const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? '';
@@ -120,7 +109,7 @@ function readDocument(document: Document, value: string): PageSnapshot {
       : [...card.querySelectorAll('.text_spoiler,pre')];
     const report = reportNodes.map(domText)
       .filter((text) => /\b(?:Video|Traccia video|Video track|Codec ID|Format|Formato)\b/i.test(text)).join('\n');
-    const technical = parseLfiTechnical(report, cards.length ? `${label} ${raw}` : raw);
+    const technical = parseTextReport(report, cards.length ? `${label} ${raw}` : raw);
     return {
       key, packageName: cards.length ? `${info.title}${info.year ? ` (${info.year})` : ''} — ${label}` : raw,
       articleUrl: sourceUrl, articleId, password: password(card) || commonPassword,
@@ -177,11 +166,12 @@ function readPage(document: Document, value: string): PageSnapshot {
   };
 }
 
-function client(document: Document) {
+function client(document: Document, sourceUrl: string) {
+  const origin = new URL(normalizeUrl(sourceUrl)).origin;
   const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
   if (typeof fetcher !== 'function') throw new Error('Connessione al sito non disponibile.');
   const request = async (url: string, init: RequestInit = {}): Promise<string> => {
-    if (new URL(url).origin !== ORIGIN) throw new Error('Destinazione non autorizzata.');
+    if (new URL(url).origin !== origin) throw new Error('Destinazione non autorizzata.');
     const response = await fetcher(url, {
       method: 'GET', ...init, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
     });
@@ -201,7 +191,7 @@ function client(document: Document) {
       for (const collector of variant.collectors ?? []) {
         try {
           links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request(
-            `${ORIGIN}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`,
+            `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`,
           ))));
         } catch (reason) { errors.push(reason instanceof Error ? reason.message : 'errore sconosciuto'); }
       }
@@ -228,7 +218,7 @@ function related(document: Document, sourceUrl: string): string[] {
 
 async function loadPage(document: Document, value: string): Promise<PageSnapshot> {
   const live = readDocument(document, value);
-  const network = client(document);
+  const network = client(document, value);
   const primary = await network.resolve(live);
   const state: ForestaState = {
     sourceUrl: primary.sourceUrl, identity: snapshotIdentity(primary),
@@ -283,7 +273,7 @@ async function thankSelected(
       sourceUrl: current.sourceUrl, identity: snapshotIdentity(current),
       liveMarkup: markup(document), pages: new Map([[current.sourceUrl, current]]), warnings: [],
     };
-  const network = client(document);
+  const network = client(document, value);
   const thanked: string[] = [];
   const already: string[] = [];
   const failed: ThanksFailure[] = [];
@@ -312,7 +302,7 @@ async function thankSelected(
         try {
           const newsId = new URL(target).searchParams.get('newsid') ?? '';
           const body = new URLSearchParams({ thanks: 'tanksForNews', news_id: newsId }).toString();
-          const responseText = await network.request(`${ORIGIN}/engine/ajax/thanks.php`, {
+          const responseText = await network.request(new URL('/engine/ajax/thanks.php', target).href, {
             method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body,
           });
           if (responseText.startsWith('LFI_DOBLONI_ERROR:')) {

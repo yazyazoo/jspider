@@ -4,9 +4,14 @@ import { handleActionClick, isSupportedOverlayUrl } from '../../src/background/s
 describe('JSpider action routing', () => {
   it('recognizes only exact supported title and article URLs', () => {
     expect(isSupportedOverlayUrl('https://titanhd.space/catalogo/14481')).toBe(true);
-    expect(isSupportedOverlayUrl('https://laforestaincantata.org/index.php?newsid=77')).toBe(true);
+    expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/webdl-1080/123-film.html')).toBe(true);
+    expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/')).toBe(false);
+    expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/libreria/123-libro.html')).toBe(false);
+    expect(isSupportedOverlayUrl('https://www.ddlitalia.biz/330655-kokuho.html')).toBe(true);
+    expect(isSupportedOverlayUrl('https://www.ddlitalia.biz/indice-degli-articoli.html')).toBe(false);
+    expect(isSupportedOverlayUrl('https://laforestaincantata.me/index.php?newsid=77')).toBe(true);
     expect(isSupportedOverlayUrl('https://titanhd.space/catalogo/')).toBe(false);
-    expect(isSupportedOverlayUrl('https://laforestaincantata.org/index.php')).toBe(false);
+    expect(isSupportedOverlayUrl('https://laforestaincantata.me/index.php')).toBe(false);
     expect(isSupportedOverlayUrl('https://example.com/catalogo/14481')).toBe(false);
   });
 

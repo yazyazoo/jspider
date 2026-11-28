@@ -34,6 +34,8 @@ Alternatively, clone the repository and load the already compiled
 `dist/config.local.json` from the included example before use; that local file
 is ignored by Git.
 
+Current article support: TitanHD, La Foresta Incantata, DDLItalia, and Oltre il Paradiso. DDLItalia reads MediaInfo from the open article and linked versions of the same title/season; archive links are unlocked by thanking the selected articles. The general article index is not queried.
+
 ## Development
 
 Requirements: Node.js 22+ and a Chromium 120+ browser.
@@ -74,6 +76,7 @@ The archive is written under `release/` with `manifest.json` at its root.
 - [Development](docs/development.md)
 - [Architecture](docs/architecture.md)
 - [Operator manual](docs/operator-manual.md)
+- [Oltre il Paradiso and domain changes](docs/sites-oltreilparadiso.md)
 
 ## Main workflow
 

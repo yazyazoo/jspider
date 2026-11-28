@@ -23,7 +23,7 @@ directly and provides no package deletion or rollback command.
 
 ## Before opening the sidebar
 
-1. Open a supported single-title page on TitanHD or La Foresta Incantata.
+1. Open a supported single-title page on TitanHD, La Foresta Incantata, DDLItalia, or Oltre il Paradiso.
 2. Confirm that TaskFlow and TMDB are configured. MDBList is optional and adds
    ratings and awards. Emby is optional and requires
    `embyBaseUrl` and `embyToken` in `config.local.json`.
@@ -147,6 +147,8 @@ selection open. This is the only source-site write performed by the sidebar.
 Under **Host da inviare**, select at least one host that has links for every
 selected version. The counters show the currently available links per host.
 Only links for checked hosts are included in submission.
+
+On Oltre il Paradiso, **Conferma le versioni selezionate** locally confirms readable links without sending thanks. Other versions are looked up only for the open title and filtered by year and season. Cards identify Filecrypt/Keeplinks containers that lack direct links. [Details](sites-oltreilparadiso.md).
 
 ### RAR password
 

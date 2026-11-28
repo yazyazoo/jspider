@@ -96,7 +96,13 @@ describe('sidebar fallback action', () => {
     const manifest = createExtensionManifest(baseManifest, catalog);
     expect(manifest.host_permissions).toContain('https://api.mdblist.com/*');
     expect(manifest.host_permissions).toContain('https://titanhd.space/*');
-    expect(manifest.host_permissions).toContain('https://laforestaincantata.org/*');
+    expect(manifest.host_permissions).toContain('https://laforestaincantata.me/*');
+    expect(manifest.host_permissions).not.toContain('https://laforestaincantata.org/*');
+    expect(manifest.host_permissions).toContain('https://www.ddlitalia.biz/*');
+    expect(manifest.host_permissions).toContain('https://oltreilparadiso.fans/*');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/film/*');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/serie-tv/*');
+    expect(manifest.content_scripts[0].matches).toContain('https://www.ddlitalia.biz/*.html');
     expect(manifest.host_permissions).not.toContain('https://www.rottentomatoes.com/*');
   });
 

@@ -24,7 +24,7 @@ package.
 
 ## Prima di aprire la sidebar
 
-1. Apri la pagina del singolo titolo su TitanHD o La Foresta Incantata.
+1. Apri la pagina del singolo titolo su TitanHD, La Foresta Incantata, DDLItalia o Oltre il Paradiso.
 2. Verifica che TaskFlow e TMDB siano configurati. MDBList è facoltativo e
    aggiunge rating e premi. Emby è facoltativo e richiede
    `embyBaseUrl` ed `embyToken` in `config.local.json`.
@@ -150,6 +150,8 @@ salta quelle già sbloccate, rilegge i link e mantiene sidebar e selezione apert
 In **Host da inviare**, seleziona almeno un host che disponga di link per ogni
 versione scelta. I contatori mostrano i link attualmente disponibili. La
 submission include soltanto i link degli host spuntati.
+
+Su Oltre il Paradiso i link già leggibili si confermano con **Conferma le versioni selezionate**, senza ringraziamenti. Le altre codifiche vengono cercate soltanto per il titolo aperto e filtrate per anno e stagione. Per contenitori Filecrypt/Keeplinks senza link diretti, la scheda indica il limite. [Dettagli](sites-oltreilparadiso.it.md).
 
 ### Password RAR
 

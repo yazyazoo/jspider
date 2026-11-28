@@ -1794,7 +1794,7 @@ function renderVersions() {
     container.append(card);
   }
   element("recommendation-notes").textContent = proposal.notes.join(" ");
-  selectionThanksButton.disabled = !snapshot?.supportsThanks || !selectedKeys.length;
+  selectionThanksButton.disabled = !snapshot?.supportsThanks && snapshot?.thanksMode !== "validate-selection" || !selectedKeys.length;
   const links = selectedVariants().flatMap((variant) => variant.links);
   element("filestore-count").textContent = `\xB7 ${links.filter((link) => new URL(link).hostname === "filestore.me").length}`;
   element("terabytez-count").textContent = `\xB7 ${links.filter((link) => new URL(link).hostname === "terabytez.org").length}`;

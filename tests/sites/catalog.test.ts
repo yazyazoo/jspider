@@ -3,10 +3,12 @@ import { requireSiteDefinition, siteDefinitions } from '../../src/sites/catalog'
 import { siteModules } from '../../src/sites/registry';
 
 describe('site catalog', () => {
-  it('declares the two current article-only sites', () => {
+  it('declares the current article-only sites', () => {
     expect(siteDefinitions.map(({ siteId }) => siteId)).toEqual([
       'titanhd',
       'laforestaincantata',
+      'ddlitalia',
+      'oltreilparadiso',
     ]);
 
     for (const definition of siteDefinitions) {

@@ -37,6 +37,8 @@ In alternativa, clona la repository e carica la cartella già compilata
 crea `dist/config.local.json` dall’esempio incluso; il file locale rimane
 escluso da Git.
 
+Siti supportati: TitanHD, La Foresta Incantata, DDLItalia e Oltre il Paradiso. Su DDLItalia vengono letti i MediaInfo della scheda aperta e delle versioni collegate dello stesso titolo/stagione; il ringraziamento sblocca i link dei soli articoli selezionati. Non viene interrogato l’indice generale.
+
 ## Sviluppo
 
 Requisiti: Node.js 22+ e un browser Chromium 120+.
@@ -79,6 +81,7 @@ L’archivio viene scritto in `release/` con `manifest.json` alla radice.
 - [Sviluppo](docs/development.it.md)
 - [Architettura](docs/architecture.it.md)
 - [Manuale operativo](docs/operator-manual.it.md)
+- [Oltre il Paradiso e cambi di dominio](docs/sites-oltreilparadiso.it.md)
 
 ## Flusso principale
 

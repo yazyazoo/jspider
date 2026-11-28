@@ -1760,6 +1760,115 @@ async function handle(message, sender) {
   throw new Error("Azione background non supportata.");
 }
 
+// src/sites/catalog.json
+var catalog_default = [
+  {
+    siteId: "titanhd",
+    siteName: "TitanHD",
+    origins: [
+      "https://titanhd.space"
+    ],
+    articleMatches: [
+      "https://titanhd.space/catalogo/*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "laforestaincantata",
+    siteName: "La Foresta Incantata",
+    origins: [
+      "https://laforestaincantata.me"
+    ],
+    articleMatches: [
+      "https://laforestaincantata.me/index.php*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "ddlitalia",
+    siteName: "DDLItalia",
+    origins: [
+      "https://www.ddlitalia.biz"
+    ],
+    articleMatches: [
+      "https://www.ddlitalia.biz/*.html"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "oltreilparadiso",
+    siteName: "Oltre il Paradiso",
+    origins: [
+      "https://oltreilparadiso.fans"
+    ],
+    articleMatches: [
+      "https://oltreilparadiso.fans/film/*",
+      "https://oltreilparadiso.fans/serie-tv/*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  }
+];
+
+// src/sites/catalog.ts
+var siteDefinitions = catalog_default;
+function requireSiteDefinition(siteId) {
+  const definition3 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
+  if (!definition3) throw new Error(`Unknown site definition: ${siteId}`);
+  return definition3;
+}
+
+// src/sites/laforestaincantata/urls.ts
+var definition = requireSiteDefinition("laforestaincantata");
+function normalizeUrl(value) {
+  const url = new URL(value);
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
+    throw new Error("Apri un articolo della Foresta Incantata.");
+  }
+  url.protocol = "https:";
+  if (!definition.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
+  return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
+}
+function matchesUrl(value) {
+  try {
+    return new URL(value).protocol === "https:" && Boolean(normalizeUrl(value));
+  } catch {
+    return false;
+  }
+}
+
+// src/sites/oltreilparadiso/urls.ts
+var definition2 = requireSiteDefinition("oltreilparadiso");
+function normalizeArticleUrl(value) {
+  const url = new URL(value);
+  if (!definition2.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+    throw new Error("Apri una scheda Film o Serie TV di Oltre il Paradiso.");
+  }
+  return url.origin + url.pathname;
+}
+function matchesArticleUrl(value) {
+  try {
+    return Boolean(normalizeArticleUrl(value));
+  } catch {
+    return false;
+  }
+}
+
 // src/background/sidepanel.ts
 function isRecord8(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1768,8 +1877,10 @@ function isSupportedOverlayUrl(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+    if (matchesArticleUrl(value)) return true;
     if (url.hostname === "titanhd.space") return /^\/catalogo\/\d+\/?$/.test(url.pathname);
-    return url.hostname === "laforestaincantata.org" && url.pathname === "/index.php" && url.searchParams.getAll("newsid").length === 1 && /^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "");
+    if (url.hostname === "www.ddlitalia.biz") return /^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname);
+    return matchesUrl(value);
   } catch {
     return false;
   }

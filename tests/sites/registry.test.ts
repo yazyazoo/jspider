@@ -10,9 +10,9 @@ describe('site registry', () => {
   it('routes supported title pages to one exact module and rejects unrelated pages', () => {
     expect(resolveArticleModule('https://titanhd.space/catalogo/14481')?.definition.siteId)
       .toBe('titanhd');
-    expect(resolveArticleModule('https://laforestaincantata.org/index.php?newsid=503997')
+    expect(resolveArticleModule('https://laforestaincantata.me/index.php?newsid=503997')
       ?.definition.siteId).toBe('laforestaincantata');
-    expect(resolveArticleModule('https://laforestaincantata.org/')).toBeNull();
+    expect(resolveArticleModule('https://laforestaincantata.me/')).toBeNull();
     expect(resolveArticleModule('https://example.com/catalogo/14481')).toBeNull();
   });
 

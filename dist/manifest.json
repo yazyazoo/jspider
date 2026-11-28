@@ -15,7 +15,9 @@
     "https://www.omdbapi.com/*",
     "https://taskflow.redprimrose.mov/*",
     "https://titanhd.space/*",
-    "https://laforestaincantata.org/*"
+    "https://laforestaincantata.me/*",
+    "https://www.ddlitalia.biz/*",
+    "https://oltreilparadiso.fans/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -33,7 +35,10 @@
     {
       "matches": [
         "https://titanhd.space/catalogo/*",
-        "https://laforestaincantata.org/index.php*"
+        "https://laforestaincantata.me/index.php*",
+        "https://www.ddlitalia.biz/*.html",
+        "https://oltreilparadiso.fans/film/*",
+        "https://oltreilparadiso.fans/serie-tv/*"
       ],
       "js": [
         "content.js"
@@ -51,7 +56,9 @@
       ],
       "matches": [
         "https://titanhd.space/*",
-        "https://laforestaincantata.org/*"
+        "https://laforestaincantata.me/*",
+        "https://www.ddlitalia.biz/*",
+        "https://oltreilparadiso.fans/*"
       ]
     }
   ]

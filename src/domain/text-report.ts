@@ -1,5 +1,5 @@
-import type { TechnicalInfo } from '../../domain/models';
-import { parseQuantity, parseTechnicalReport, resolutionFromDimensions } from '../../domain/technical';
+import type { TechnicalInfo } from './models';
+import { parseQuantity, parseTechnicalReport, resolutionFromDimensions } from './technical';
 
 export function domText(node: Node | null): string {
   if (!node) return '';
@@ -27,7 +27,7 @@ function seconds(value: unknown): number | null {
     : null;
 }
 
-export function parseLfiTechnical(report: string, label: string): TechnicalInfo {
+export function parseTextReport(report: string, label: string): TechnicalInfo {
   const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
   const base = parseTechnicalReport(report, hint);
   if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {

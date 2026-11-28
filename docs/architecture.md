@@ -33,9 +33,18 @@ src/sites/
     article.ts
   laforestaincantata/
     module.ts
+    urls.ts
     article.ts
-    technical.ts
     lficrypt.ts
+  ddlitalia/
+    module.ts
+    article.ts
+  oltreilparadiso/
+    module.ts
+    urls.ts
+    read.ts
+    discovery.ts
+    article.ts
 ```
 
 The content script knows only the common registry and `ArticleAdapter`
@@ -45,10 +54,16 @@ registry rejects zero or ambiguous matches instead of selecting an adapter by
 order. Exact origin checks remain inside each adapter as a second boundary.
 
 `SearchProvider` is an optional contract reserved for a future MultiSearch
-frontend. Neither current module implements it: JSpider still works only on the
+frontend. No current module implements it: JSpider still works only on the
 supported page already open, and search never shares the article action path.
 The content script also owns the portable in-page overlay used by Chromium
 browsers.
+
+DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Filecrypt containers are reported as unsupported, never passed off as archive URLs.
+
+Oltre il Paradiso separates allowed URLs, article parsing and current-title version discovery. Internal search remains private to the article adapter and exposes no MultiSearch provider. [Details and domain changes](sites-oltreilparadiso.md).
+
+Foresta uses only the current `laforestaincantata.me` domain. Origins come from the site catalog; article recognition and toolbar routing share `laforestaincantata/urls.ts`. Reads, LFiCrypt resolution and thanks use the open article’s origin.
 
 ## Sidebar layer
 
