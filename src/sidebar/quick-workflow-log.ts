@@ -47,6 +47,16 @@ export function renderQuickWorkflowLog(
   view.state.textContent = log.entries.length
     ? `Ultima esecuzione: ${new Date(log.startedAt).toLocaleString('it-IT')}`
     : 'Quick Workflow avviato; in attesa del primo JSON.';
+  if (log.followRun) {
+    const details = document.createElement('details');
+    details.className = 'quick-log-entry';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Segui · episodi e impostazioni';
+    const json = document.createElement('pre');
+    json.textContent = JSON.stringify({ follow: log.follow, followRun: log.followRun }, null, 2);
+    details.append(summary, json);
+    view.entries.append(details);
+  }
   for (const entry of log.entries) {
     const details = document.createElement('details');
     details.className = 'quick-log-entry';

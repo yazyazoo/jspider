@@ -1,0 +1,426 @@
+{
+  "runId": "EXAMPLE-NOT-EXECUTED",
+  "workflowName": "La_famiglia_Panini_S01",
+  "sourceUrl": "https://laforestaincantata.me/index.php?newsid=505040",
+  "follow": {
+    "mediaKind": "tv",
+    "tmdbId": 12345,
+    "season": 1,
+    "title": "La famiglia Panini",
+    "sourceUrl": "https://laforestaincantata.me/index.php?newsid=505040",
+    "hosts": [
+      "terabytez.org"
+    ]
+  },
+  "followRun": {
+    "schemaVersion": 1,
+    "sourceSite": {
+      "id": "laforestaincantata",
+      "name": "La Foresta Incantata"
+    },
+    "preferences": {
+      "workflowName": "La_famiglia_Panini_S01",
+      "preset": "default-with-cleanup",
+      "metadata": {
+        "mode": "validated",
+        "id": 12345,
+        "mediaKind": "tv"
+      },
+      "password": "",
+      "cleanupOnSuccess": true,
+      "autodownload": true,
+      "protectedExecution": true,
+      "recommendationProfile": "4k1080",
+      "maxOverallBitrateMbps": null
+    },
+    "season": {
+      "number": 1,
+      "status": "active",
+      "expectedEpisodeCount": null,
+      "nextOnAirDate": null,
+      "completedAt": null
+    },
+    "versions": [
+      {
+        "key": "example:1080p",
+        "packageName": "La famiglia Panini - Stagione 1 (2026) WEB-DL 1080p",
+        "password": "",
+        "articleUrl": "https://laforestaincantata.me/index.php?newsid=505040",
+        "articleId": "505040",
+        "season": 1,
+        "technical": null,
+        "groups": [
+          {
+            "archiveName": "LafamigliaPaniniS01E01",
+            "host": "terabytez.org",
+            "season": 1,
+            "episodes": [
+              {
+                "number": 1,
+                "onAirDate": null
+              }
+            ],
+            "identifiedBy": "filename",
+            "files": [
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part01.rar",
+                "fileName": "LafamigliaPaniniS01E01.part01.rar",
+                "kind": "rar",
+                "part": 1,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part02.rar",
+                "fileName": "LafamigliaPaniniS01E01.part02.rar",
+                "kind": "rar",
+                "part": 2,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part03.rar",
+                "fileName": "LafamigliaPaniniS01E01.part03.rar",
+                "kind": "rar",
+                "part": 3,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part04.rar",
+                "fileName": "LafamigliaPaniniS01E01.part04.rar",
+                "kind": "rar",
+                "part": 4,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part05.rar",
+                "fileName": "LafamigliaPaniniS01E01.part05.rar",
+                "kind": "rar",
+                "part": 5,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part06.rar",
+                "fileName": "LafamigliaPaniniS01E01.part06.rar",
+                "kind": "rar",
+                "part": 6,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part07.rar",
+                "fileName": "LafamigliaPaniniS01E01.part07.rar",
+                "kind": "rar",
+                "part": 7,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part08.rar",
+                "fileName": "LafamigliaPaniniS01E01.part08.rar",
+                "kind": "rar",
+                "part": 8,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part09.rar",
+                "fileName": "LafamigliaPaniniS01E01.part09.rar",
+                "kind": "rar",
+                "part": 9,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part01.rev",
+                "fileName": "LafamigliaPaniniS01E01.part01.rev",
+                "kind": "rev",
+                "part": 1,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part02.rev",
+                "fileName": "LafamigliaPaniniS01E01.part02.rev",
+                "kind": "rev",
+                "part": 2,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part03.rev",
+                "fileName": "LafamigliaPaniniS01E01.part03.rev",
+                "kind": "rev",
+                "part": 3,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part04.rev",
+                "fileName": "LafamigliaPaniniS01E01.part04.rev",
+                "kind": "rev",
+                "part": 4,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part05.rev",
+                "fileName": "LafamigliaPaniniS01E01.part05.rev",
+                "kind": "rev",
+                "part": 5,
+                "inCurrentSubmission": true
+              }
+            ]
+          },
+          {
+            "archiveName": "LafamigliaPaniniS01E02",
+            "host": "terabytez.org",
+            "season": 1,
+            "episodes": [
+              {
+                "number": 2,
+                "onAirDate": null
+              }
+            ],
+            "identifiedBy": "filename",
+            "files": [
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part1.rar",
+                "fileName": "LafamigliaPaniniS01E02.part1.rar",
+                "kind": "rar",
+                "part": 1,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part2.rar",
+                "fileName": "LafamigliaPaniniS01E02.part2.rar",
+                "kind": "rar",
+                "part": 2,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part3.rar",
+                "fileName": "LafamigliaPaniniS01E02.part3.rar",
+                "kind": "rar",
+                "part": 3,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part4.rar",
+                "fileName": "LafamigliaPaniniS01E02.part4.rar",
+                "kind": "rar",
+                "part": 4,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part5.rar",
+                "fileName": "LafamigliaPaniniS01E02.part5.rar",
+                "kind": "rar",
+                "part": 5,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part6.rar",
+                "fileName": "LafamigliaPaniniS01E02.part6.rar",
+                "kind": "rar",
+                "part": 6,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part7.rar",
+                "fileName": "LafamigliaPaniniS01E02.part7.rar",
+                "kind": "rar",
+                "part": 7,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part8.rar",
+                "fileName": "LafamigliaPaniniS01E02.part8.rar",
+                "kind": "rar",
+                "part": 8,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part1.rev",
+                "fileName": "LafamigliaPaniniS01E02.part1.rev",
+                "kind": "rev",
+                "part": 1,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part2.rev",
+                "fileName": "LafamigliaPaniniS01E02.part2.rev",
+                "kind": "rev",
+                "part": 2,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part3.rev",
+                "fileName": "LafamigliaPaniniS01E02.part3.rev",
+                "kind": "rev",
+                "part": 3,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part4.rev",
+                "fileName": "LafamigliaPaniniS01E02.part4.rev",
+                "kind": "rev",
+                "part": 4,
+                "inCurrentSubmission": true
+              },
+              {
+                "url": "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part5.rev",
+                "fileName": "LafamigliaPaniniS01E02.part5.rev",
+                "kind": "rev",
+                "part": 5,
+                "inCurrentSubmission": true
+              }
+            ]
+          }
+        ],
+        "unresolvedFiles": []
+      }
+    ],
+    "counts": {
+      "availableLinks": 27,
+      "submittedLinks": 27,
+      "skippedLinks": 0,
+      "submittedEpisodes": 2,
+      "submittedEpisodeVersions": 2,
+      "unresolvedFiles": 0
+    },
+    "progress": {
+      "phase": "start",
+      "status": "succeeded",
+      "workflowId": "example-workflow-id",
+      "processedAt": "2026-11-29T19:00:06.000Z",
+      "processedEpisodes": [
+        {
+          "versionKey": "example:1080p",
+          "season": 1,
+          "episode": 1
+        },
+        {
+          "versionKey": "example:1080p",
+          "season": 1,
+          "episode": 2
+        }
+      ]
+    }
+  },
+  "fileName": "EXAMPLE-NOT-EXECUTED.json",
+  "startedAt": "2026-11-29T19:00:00.000Z",
+  "updatedAt": "2026-11-29T19:00:06.000Z",
+  "entries": [
+    {
+      "timestamp": "2026-11-29T19:00:01.000Z",
+      "phase": "submission",
+      "kind": "request",
+      "payload": {
+        "autodownload": true,
+        "packages": [
+          {
+            "name": "La famiglia Panini - Stagione 1 (2026) WEB-DL 1080p",
+            "links": [
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part01.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part02.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part03.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part04.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part05.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part06.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part07.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part08.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part09.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part01.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part02.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part03.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part04.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E01.part05.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part1.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part2.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part3.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part4.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part5.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part6.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part7.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part8.rar",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part1.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part2.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part3.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part4.rev",
+              "https://terabytez.org/aaaaaaaaaaaa/LafamigliaPaniniS01E02.part5.rev"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    },
+    {
+      "timestamp": "2026-11-29T19:00:02.000Z",
+      "phase": "submission",
+      "kind": "response",
+      "payload": [
+        {
+          "name": "La famiglia Panini - Stagione 1 (2026) WEB-DL 1080p",
+          "jd_id": "example-jd-package",
+          "taskflow_id": "example-taskflow-package"
+        }
+      ],
+      "metadata": {
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    },
+    {
+      "timestamp": "2026-11-29T19:00:03.000Z",
+      "phase": "create",
+      "kind": "request",
+      "payload": {
+        "workflow_name": "La_famiglia_Panini_S01",
+        "packages": [
+          "example-taskflow-package"
+        ],
+        "preset": "default-with-cleanup",
+        "media_kind": "tv",
+        "cleanup_on_success": true,
+        "tmdb": {
+          "tmdb_id": 12345
+        }
+      },
+      "metadata": {
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    },
+    {
+      "timestamp": "2026-11-29T19:00:04.000Z",
+      "phase": "create",
+      "kind": "response",
+      "payload": {
+        "id": "example-workflow-id",
+        "status": "created"
+      },
+      "metadata": {
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    },
+    {
+      "timestamp": "2026-11-29T19:00:05.000Z",
+      "phase": "start",
+      "kind": "request",
+      "payload": null,
+      "metadata": {
+        "workflowId": "example-workflow-id",
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    },
+    {
+      "timestamp": "2026-11-29T19:00:06.000Z",
+      "phase": "start",
+      "kind": "response",
+      "payload": {
+        "id": "example-workflow-id",
+        "status": "waiting_packages"
+      },
+      "metadata": {
+        "taskflowBaseUrl": "https://taskflow.example",
+        "integrationId": "example-integration"
+      }
+    }
+  ]
+}

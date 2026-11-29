@@ -1,3 +1,4 @@
+import { createFollowRunLog } from '../../src/domain/follow-run-log';
 import { describe, expect, it } from 'vitest';
 import {
   handleQuickWorkflowLogAction,
@@ -21,6 +22,24 @@ function memoryStorage(): QuickWorkflowLogStorage & { values: Record<string, unk
 }
 
 describe('QuickWorkflowLogStore', () => {
+  it('mirrors enriched Follow metadata and updates processing only on accepted Start', async () => {
+    const storage=memoryStorage();const written:QuickWorkflowLogDocument[]=[];
+    const context:FollowSeasonLogContext={mediaKind:'tv',tmdbId:12345,season:1,hosts:['terabytez.org'],title:'Panini',sourceUrl};
+    const details=createFollowRunLog(context,{variants:[{key:'1080p',packageName:'Panini',password:'',links:['https://terabytez.org/aaaaaaaaaaaa/PaniniS01E01.part01.rar']}],
+      workflow:{workflowName:'Panini',preset:'default-with-cleanup',password:'test',cleanupOnSuccess:true,metadata:{mode:'validated',id:12345,mediaKind:'tv'}}});
+    const store=new QuickWorkflowLogStore(storage,()=> '2026-11-29T19:00:00.000Z',()=> 'run-follow',{async write(document){written.push(structuredClone(document));}});
+    const run=await store.start('Panini',sourceUrl,context,details);
+    await store.append({phase:'create',kind:'response',payload:{id:'wf-1'}},run);
+    expect((await store.read())?.followRun?.progress.processedAt).toBeNull();
+    await store.append({phase:'start',kind:'response',payload:{id:'wf-1'}},run);
+    await store.flushHistory();
+    const log=await store.read();
+    expect(log?.followRun?.progress).toMatchObject({phase:'start',status:'succeeded',workflowId:'wf-1',processedEpisodes:[{versionKey:'1080p',season:1,episode:1}]});
+    expect(written.at(-1)).toEqual(log);
+    expect(written[0]?.followRun?.progress.processedAt).toBeNull();
+  });
+
+
   it('persists the source URL in normal file and storage logs', async () => {
     const written: unknown[] = [];
     const store = new QuickWorkflowLogStore(memoryStorage(), undefined, undefined, {

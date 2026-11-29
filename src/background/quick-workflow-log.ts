@@ -1,3 +1,4 @@
+import { advanceFollowRunLog, type FollowRunLog } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import type { QuickWorkflowLogEvent } from '../domain/taskflow-pipeline';
 import { createWorkflowLogFilename } from './log-directory';
@@ -21,6 +22,7 @@ export interface QuickWorkflowLogDocument {
   workflowName: string;
   sourceUrl: string;
   follow?: FollowSeasonLogContext;
+  followRun?: FollowRunLog;
   fileName: string;
   startedAt: string;
   updatedAt: string;
@@ -104,7 +106,7 @@ export class QuickWorkflowLogStore {
     return null;
   }
 
-  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext): Promise<string> {
+  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext, followRun?: FollowRunLog): Promise<string> {
     const sourceUrl = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl) {
       throw new Error('L’articolo Segui non corrisponde all’articolo Quick Workflow.');
@@ -120,6 +122,7 @@ export class QuickWorkflowLogStore {
         fileName: follow
           ? createFollowLogFilename(follow, timestamp)
           : createWorkflowLogFilename(workflowName, timestamp),
+        ...(follow && followRun ? { followRun: serializable(followRun) as FollowRunLog } : {}),
         startedAt: timestamp,
         updatedAt: timestamp,
         entries: [],
@@ -152,6 +155,7 @@ export class QuickWorkflowLogStore {
         ...current,
         updatedAt: timestamp,
         entries: [...current.entries, entry],
+        ...(current.followRun ? { followRun: advanceFollowRunLog(current.followRun, entry, timestamp) } : {}),
       };
       this.runs.set(targetRunId, document);
       if (this.latestRunId === targetRunId) {

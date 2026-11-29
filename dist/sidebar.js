@@ -1509,6 +1509,16 @@ function renderQuickWorkflowLog(view, log) {
     return;
   }
   view.state.textContent = log.entries.length ? `Ultima esecuzione: ${new Date(log.startedAt).toLocaleString("it-IT")}` : "Quick Workflow avviato; in attesa del primo JSON.";
+  if (log.followRun) {
+    const details = document.createElement("details");
+    details.className = "quick-log-entry";
+    const summary = document.createElement("summary");
+    summary.textContent = "Segui \xB7 episodi e impostazioni";
+    const json = document.createElement("pre");
+    json.textContent = JSON.stringify({ follow: log.follow, followRun: log.followRun }, null, 2);
+    details.append(summary, json);
+    view.entries.append(details);
+  }
   for (const entry of log.entries) {
     const details = document.createElement("details");
     details.className = "quick-log-entry";
@@ -2495,6 +2505,7 @@ element("quick-workflow").addEventListener("click", () => {
     const sourceUrl2 = snapshot?.sourceUrl;
     if (!sourceUrl2) throw new Error("Leggi la scheda articolo prima di Quick Workflow.");
     let variants = selectedVariants();
+    const selectedForFollow = variants;
     const hosts = selectedHosts();
     let follow;
     if (input("follow-season").checked) {
@@ -2523,7 +2534,14 @@ element("quick-workflow").addEventListener("click", () => {
       hosts,
       autodownload,
       sourceUrl: sourceUrl2,
-      ...follow ? { follow } : {},
+      ...follow ? { follow, followSelection: {
+        siteId: snapshot?.siteId,
+        siteName: snapshot?.siteName,
+        variants: selectedForFollow,
+        recommendationProfile: select("profile").value,
+        maxOverallBitrateMbps: input("limit").value === "" ? null : Number(input("limit").value),
+        protectedExecution: settings?.protectedExecution !== false
+      } } : {},
       ...workflow ? { workflow } : {}
     });
     if (result.submissionOnly) {

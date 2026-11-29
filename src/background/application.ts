@@ -1,3 +1,4 @@
+import { createFollowRunLog, type FollowLogSelection, type FollowLogVariant } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import {
   requireQuickWorkflowPreset,
@@ -216,7 +217,14 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       && typeof (message.workflow as Record<string, unknown>).workflowName === 'string'
       ? (message.workflow as Record<string, unknown>).workflowName as string
       : 'Quick Workflow';
-    try { logRunId = await quickWorkflowLog.start(workflowName, sourceUrl, follow); }
+    try {
+      const followRun = follow ? createFollowRunLog(follow, {
+        variants: message.variants as FollowLogVariant[], workflow: message.workflow as never,
+        ...(isRecord(message.followSelection) && Array.isArray(message.followSelection.variants)
+          ? { selection: message.followSelection as unknown as FollowLogSelection } : {}),
+      }) : undefined;
+      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl, follow, followRun);
+    }
     catch { /* Diagnostics must never interrupt Quick Workflow. */ }
     const appendLog = async (event: Parameters<typeof quickWorkflowLog.append>[0]) => {
       if (!logRunId) return;
@@ -245,7 +253,9 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         variants: message.variants as SubmissionVariant[],
         hosts: message.hosts as Array<'filestore.me' | 'terabytez.org'>,
         autodownload: message.autodownload,
-        onLogEvent: appendLog,
+        onLogEvent: (event) => appendLog(follow ? { ...event, metadata: { ...event.metadata,
+          taskflowBaseUrl: settings.taskflowBaseUrl, integrationId,
+        } } : event),
         ...(message.autodownload ? {
           workflow: message.workflow as never,
         } : {}),

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { createFollowRunLog } from '../../src/domain/follow-run-log';
 import {
   copyText,
   initializeQuickWorkflowLog,
@@ -37,6 +38,22 @@ function fixture() {
 }
 
 describe('Quick Workflow JSON log panel', () => {
+  it('shows the complete Follow snapshot in its own collapsed JSON section',()=>{
+    const context={mediaKind:'tv' as const,tmdbId:12345,season:1,hosts:['terabytez.org' as const],title:'Panini',sourceUrl:documentLog.sourceUrl};
+    const followRun=createFollowRunLog(context,{variants:[{key:'1080p',packageName:'Panini',password:'',links:['https://terabytez.org/aaaaaaaaaaaa/PaniniS01E01.part1.rar']}],
+      workflow:{workflowName:'Panini',preset:'default-with-cleanup',password:'visible-password',cleanupOnSuccess:true,metadata:{mode:'validated',id:12345,mediaKind:'tv'}}});
+    const view=fixture();
+    renderQuickWorkflowLog(view,{...documentLog,follow:context,followRun});
+    const block=view.entries.querySelector('details')!;
+    expect(block.open).toBe(false);
+    expect(block.querySelector('summary')?.textContent).toContain('Segui');
+    const json=JSON.parse(block.querySelector('pre')!.textContent!);
+    expect(json.followRun.versions[0].groups[0].episodes).toEqual([{number:1,onAirDate:null}]);
+    expect(json.followRun.preferences.password).toBe('visible-password');
+    expect(json.follow.sourceUrl).toBe(documentLog.sourceUrl);
+  });
+
+
   it('copies through a temporary local field without leaving it in the page', () => {
     const execute = vi.fn(() => true);
     expect(copyText('{"secret":"clear"}', document, execute)).toBe(true);

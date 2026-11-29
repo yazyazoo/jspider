@@ -254,6 +254,8 @@ apre soltanto i log della serie e stagione interessate per verificarne la fonte.
 Eliminando lo storico, i link precedenti non saranno più riconosciuti: la
 prossima esecuzione Segui partirà da zero.
 
+[Schema del log Segui, episodi e prova operatore](follow-log.it.md) · [JSON completo di esempio](follow-log.example.json).
+
 ### TaskFlow
 
 Questo ramo lascia la creazione sotto il controllo della WebUI TaskFlow

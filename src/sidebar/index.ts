@@ -865,6 +865,7 @@ element('quick-workflow').addEventListener('click', () => {
     const sourceUrl = snapshot?.sourceUrl;
     if (!sourceUrl) throw new Error('Leggi la scheda articolo prima di Quick Workflow.');
     let variants = selectedVariants();
+    const selectedForFollow = variants;
     const hosts = selectedHosts();
     let follow: FollowSeasonLogContext | undefined;
     if (input('follow-season').checked) {
@@ -900,7 +901,12 @@ element('quick-workflow').addEventListener('click', () => {
       startError: { message?: string } | null;
     }>('taskflow.quickWorkflow', {
       variants, hosts, autodownload, sourceUrl,
-      ...(follow ? { follow } : {}),
+      ...(follow ? { follow, followSelection: {
+        siteId: snapshot?.siteId, siteName: snapshot?.siteName, variants: selectedForFollow,
+        recommendationProfile: select('profile').value,
+        maxOverallBitrateMbps: input('limit').value === '' ? null : Number(input('limit').value),
+        protectedExecution: settings?.protectedExecution !== false,
+      } } : {}),
       ...(workflow ? { workflow } : {}),
     });
     if (result.submissionOnly) {

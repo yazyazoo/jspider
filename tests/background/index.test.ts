@@ -216,13 +216,18 @@ describe('background Quick Workflow log actions', () => {
     await send('taskflow.quickWorkflow', {
       variants: [{
         key: 's10', packageName: 'Film', password: '', season: 10,
-        links: ['https://terabytez.org/a/film.rar'],
+        links: ['https://terabytez.org/aaaaaaaaaaaa/Show.S10E02.part1.rar'],
       }],
       hosts: ['terabytez.org'], autodownload: true,
       follow: {
         mediaKind: 'tv', tmdbId: 12345, season: 10,
         hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218',
       },
+      followSelection: { siteId: 'titanhd', siteName: 'TitanHD', protectedExecution: true,
+        recommendationProfile: '4k1080', maxOverallBitrateMbps: 35, variants: [
+          { key: 's10', packageName: 'Film', password: '', season: 10, links: ['https://terabytez.org/aaaaaaaaaaaa/Show.S10E01.part1.rar', 'https://terabytez.org/aaaaaaaaaaaa/Show.S10E02.part1.rar'] },
+          { key: 's10-4k', packageName: 'Film 4K', password: '', season: 10, links: ['https://terabytez.org/bbbbbbbbbbbb/Show.S10E01.part1.rar'] },
+        ] },
       workflow: {
         workflowName: 'MasterChef_S10', preset: 'tv-standard',
         metadata: { mode: 'validated', id: 12345, mediaKind: 'tv' },
@@ -232,7 +237,16 @@ describe('background Quick Workflow log actions', () => {
 
     expect(values['jspider.quickWorkflowLog']).toMatchObject({
       fileName: expect.stringMatching(/_follow_tmdb-tv-12345_host-terabytez_MasterChef_S10\.json$/),
+      followRun: { schemaVersion: 1, preferences: { preset: 'tv-standard', cleanupOnSuccess: true, autodownload: true },
+        progress: { phase: 'start', status: 'succeeded', workflowId: '7654321', processedAt: expect.any(String) } },
     });
+    const log = values['jspider.quickWorkflowLog'] as { followRun: { versions: unknown[]; counts: unknown; progress: unknown }; entries: Array<{phase: string;kind: string;metadata?:unknown}> };
+    expect(log.followRun.versions).toHaveLength(2);
+    expect(log.followRun.counts).toMatchObject({ availableLinks: 3, submittedLinks: 1, skippedLinks: 2 });
+    expect(log.followRun.progress).toMatchObject({ processedEpisodes: [{ versionKey: 's10', season: 10, episode: 2 }] });
+    expect(log.entries[0]!.metadata).toMatchObject({ taskflowBaseUrl: 'https://taskflow.example', integrationId: '2510505' });
+    const request = vi.mocked(fetch).mock.calls.map(([request])=>request).find(request=>request instanceof Request && request.url.endsWith('/submission')) as Request;
+    expect(await request.clone().json()).toEqual({ autodownload: true, packages: [{ name: 'Film', links: ['https://terabytez.org/aaaaaaaaaaaa/Show.S10E02.part1.rar'] }] });
   });
 
   it('rejects extra Quick Workflow hosts not present in the Follow chain', async () => {

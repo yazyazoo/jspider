@@ -247,6 +247,8 @@ logs for the relevant series and season to verify their source. Deleting history
 removes knowledge of previously submitted links: the next Follow run starts
 from scratch.
 
+[Follow episode-log schema and operator trial](follow-log.md) · [Complete JSON example](follow-log.example.json).
+
 ### TaskFlow
 
 This branch keeps creation under the embedded TaskFlow WebUI.

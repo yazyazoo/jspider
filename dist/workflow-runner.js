@@ -1,16 +1,3 @@
-// src/domain/workflow-source.ts
-function requireArticleSourceUrl(value) {
-  try {
-    if (typeof value !== "string" || !value.trim()) throw new Error();
-    const url = new URL(value);
-    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
-    url.hash = "";
-    return url.href;
-  } catch {
-    throw new Error("URL articolo di origine non valido.");
-  }
-}
-
 // src/domain/archive-links.ts
 var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
 function normalizeArchiveUrl(value) {
@@ -31,6 +18,187 @@ function normalizeArchiveUrl(value) {
 function selectArchiveLinks(values, hosts) {
   const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
   return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
+}
+
+// src/domain/follow-log.config.json
+var follow_log_config_default = {
+  maxEpisodeRange: 100
+};
+
+// src/domain/follow-episodes.ts
+function parseEpisodeIdentity(value) {
+  const text = value.replace(/[‐‑–—]/g, "-");
+  const matches = [...text.matchAll(/S(\d{1,2})[ ._-]*E(\d{1,3})(?!\d)/gi)];
+  if (!matches.length) return null;
+  const season = Number(matches[0][1]);
+  const episodes = /* @__PURE__ */ new Set();
+  for (const match of matches) {
+    if (Number(match[1]) !== season) return null;
+    let previous = Number(match[2]);
+    episodes.add(previous);
+    let rest = text.slice(match.index + match[0].length);
+    while (true) {
+      const suffix = /^[ ._+]*(?:E(\d{1,3})|-[ ._]*E?(\d{1,3}))(?=$|[^A-Za-z0-9]|E\d)/i.exec(rest);
+      if (!suffix) {
+        const extraEpisode = /^[ ._]*(?:[-+&/]\s*E?\d|E\d)/i.test(rest);
+        const videoQuality = /^[ ._]*-\s*\d{3,4}[pi](?:[ ._-]|$)/i.test(rest);
+        if (extraEpisode && !videoQuality) return null;
+        break;
+      }
+      const next = Number(suffix[1] ?? suffix[2]);
+      if (suffix[2] !== void 0) {
+        if (next < previous || next - previous + 1 > follow_log_config_default.maxEpisodeRange) return null;
+        for (let episode = previous + 1; episode <= next; episode++) episodes.add(episode);
+      } else episodes.add(next);
+      previous = next;
+      rest = rest.slice(suffix[0].length);
+    }
+  }
+  return { season, episodes: [...episodes].sort((a, b) => a - b) };
+}
+function groupFollowArchives(values, submittedLinks, packageName, season) {
+  const groups = /* @__PURE__ */ new Map();
+  const unresolvedFiles = [];
+  for (const raw of new Set(values)) {
+    const url = normalizeArchiveUrl(raw);
+    let fileName = null;
+    if (url && /\.(?:rar|rev)$/i.test(new URL(url).pathname)) {
+      const rawName = new URL(url).pathname.split("/").at(-1);
+      try {
+        fileName = decodeURIComponent(rawName);
+      } catch {
+        fileName = rawName;
+      }
+    }
+    const file = {
+      url: url ?? raw,
+      fileName,
+      kind: fileName ? /\.rev$/i.test(fileName) ? "rev" : "rar" : "unknown",
+      part: fileName?.match(/\.part[ ._-]*(\d+)\.(?:rar|rev)$/i)?.[1] ? Number(fileName.match(/\.part[ ._-]*(\d+)\.(?:rar|rev)$/i)[1]) : null,
+      inCurrentSubmission: submittedLinks.has(url ?? raw)
+    };
+    if (!url) {
+      unresolvedFiles.push({ ...file, reason: "invalid_url" });
+      continue;
+    }
+    const explicitFile = Boolean(fileName && /S\d{1,2}[ ._-]*E\d/i.test(fileName));
+    const identity3 = parseEpisodeIdentity(explicitFile ? fileName : packageName);
+    if (!identity3) {
+      unresolvedFiles.push({ ...file, reason: explicitFile ? "ambiguous_episode" : "missing_episode" });
+      continue;
+    }
+    if (identity3.season !== season) {
+      unresolvedFiles.push({ ...file, reason: "season_mismatch" });
+      continue;
+    }
+    const archiveName = fileName ? fileName.replace(/\.(?:rar|rev)$/i, "").replace(/\.part[ ._-]*\d+$/i, "") : packageName;
+    const host = new URL(url).hostname;
+    const key = JSON.stringify([host, archiveName, identity3.season, identity3.episodes]);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        archiveName,
+        host,
+        season: identity3.season,
+        episodes: identity3.episodes.map((number) => ({ number, onAirDate: null })),
+        identifiedBy: explicitFile ? "filename" : "package_name",
+        files: []
+      };
+      groups.set(key, group);
+    }
+    group.files.push(file);
+  }
+  return { groups: [...groups.values()], unresolvedFiles };
+}
+
+// src/domain/follow-run-log.ts
+function submittedEpisodes(log) {
+  const episodes = /* @__PURE__ */ new Map();
+  for (const version of log.versions) for (const group of version.groups) {
+    if (!group.files.some((file) => file.inCurrentSubmission && file.kind === "rar")) continue;
+    for (const item2 of group.episodes) {
+      const value = { versionKey: version.key, season: group.season, episode: item2.number };
+      episodes.set(JSON.stringify(value), value);
+    }
+  }
+  return [...episodes.values()].sort((a, b) => a.versionKey.localeCompare(b.versionKey) || a.season - b.season || a.episode - b.episode);
+}
+function createFollowRunLog(follow, input) {
+  const selection = input.selection;
+  const sent = new Map(input.variants.map((variant) => [variant.key, variant]));
+  const selected = new Map((selection?.variants ?? input.variants).map((variant) => [variant.key, variant]));
+  for (const variant of input.variants) if (!selected.has(variant.key)) selected.set(variant.key, variant);
+  const versions = [];
+  let availableLinks = 0, submittedLinks = 0, unresolvedFiles = 0;
+  for (const variant of selected.values()) {
+    const actual = sent.get(variant.key);
+    const submitted = new Set(selectArchiveLinks(actual?.links ?? [], follow.hosts));
+    const available = selectArchiveLinks([...variant.links, ...submitted], follow.hosts);
+    const grouped = groupFollowArchives(available, submitted, variant.packageName, follow.season);
+    availableLinks += available.length;
+    submittedLinks += submitted.size;
+    unresolvedFiles += grouped.unresolvedFiles.length;
+    versions.push({
+      key: variant.key,
+      packageName: variant.packageName,
+      password: variant.password,
+      articleUrl: variant.articleUrl ?? null,
+      articleId: variant.articleId ?? null,
+      season: variant.season ?? follow.season,
+      technical: variant.technical ?? null,
+      ...grouped
+    });
+  }
+  return {
+    schemaVersion: 1,
+    sourceSite: { id: selection?.siteId ?? null, name: selection?.siteName ?? null },
+    preferences: {
+      ...input.workflow,
+      autodownload: true,
+      protectedExecution: selection?.protectedExecution ?? null,
+      recommendationProfile: selection?.recommendationProfile ?? null,
+      maxOverallBitrateMbps: selection?.maxOverallBitrateMbps ?? null
+    },
+    season: { number: follow.season, status: "active", expectedEpisodeCount: null, nextOnAirDate: null, completedAt: null },
+    versions,
+    counts: {
+      availableLinks,
+      submittedLinks,
+      skippedLinks: availableLinks - submittedLinks,
+      submittedEpisodes: new Set(submittedEpisodes({ versions }).map((item2) => item2.season + ":" + item2.episode)).size,
+      submittedEpisodeVersions: submittedEpisodes({ versions }).length,
+      unresolvedFiles
+    },
+    progress: { phase: "prepared", status: "pending", workflowId: null, processedAt: null, processedEpisodes: [] }
+  };
+}
+function advanceFollowRunLog(log, event, timestamp2) {
+  const payload = event.payload !== null && typeof event.payload === "object" ? event.payload : {};
+  const workflowId = (event.phase === "create" || event.phase === "start") && event.kind === "response" && typeof payload.id === "string" ? payload.id : typeof event.metadata?.workflowId === "string" ? event.metadata.workflowId : log.progress.workflowId;
+  const accepted = event.phase === "start" && event.kind === "response";
+  return {
+    ...log,
+    progress: {
+      phase: event.phase,
+      status: event.kind === "request" ? "pending" : event.kind === "response" ? "succeeded" : "failed",
+      workflowId,
+      processedAt: log.progress.processedAt ?? (accepted ? timestamp2 : null),
+      processedEpisodes: log.progress.processedAt ? log.progress.processedEpisodes : accepted ? submittedEpisodes(log) : []
+    }
+  };
+}
+
+// src/domain/workflow-source.ts
+function requireArticleSourceUrl(value) {
+  try {
+    if (typeof value !== "string" || !value.trim()) throw new Error();
+    const url = new URL(value);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
+    url.hash = "";
+    return url.href;
+  } catch {
+    throw new Error("URL articolo di origine non valido.");
+  }
 }
 
 // src/domain/taskflow-contract.ts
@@ -3766,7 +3934,7 @@ var QuickWorkflowLogStore = class {
     if (document2 !== void 0) await this.storage.remove(STORAGE_KEY2);
     return null;
   }
-  start(workflowName, articleUrl, follow) {
+  start(workflowName, articleUrl, follow, followRun) {
     const sourceUrl2 = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl2) {
       throw new Error("L\u2019articolo Segui non corrisponde all\u2019articolo Quick Workflow.");
@@ -3780,6 +3948,7 @@ var QuickWorkflowLogStore = class {
         sourceUrl: sourceUrl2,
         ...follow ? { follow: serializable({ ...follow, sourceUrl: sourceUrl2 }) } : {},
         fileName: follow ? createFollowLogFilename(follow, timestamp2) : createWorkflowLogFilename(workflowName, timestamp2),
+        ...follow && followRun ? { followRun: serializable(followRun) } : {},
         startedAt: timestamp2,
         updatedAt: timestamp2,
         entries: []
@@ -3811,7 +3980,8 @@ var QuickWorkflowLogStore = class {
       const document2 = {
         ...current,
         updatedAt: timestamp2,
-        entries: [...current.entries, entry]
+        entries: [...current.entries, entry],
+        ...current.followRun ? { followRun: advanceFollowRunLog(current.followRun, entry, timestamp2) } : {}
       };
       this.runs.set(targetRunId, document2);
       if (this.latestRunId === targetRunId) {
@@ -4006,7 +4176,12 @@ async function handle(message, sender) {
     let logRunId = null;
     const workflowName = message.workflow !== null && typeof message.workflow === "object" && typeof message.workflow.workflowName === "string" ? message.workflow.workflowName : "Quick Workflow";
     try {
-      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow);
+      const followRun = follow ? createFollowRunLog(follow, {
+        variants: message.variants,
+        workflow: message.workflow,
+        ...isRecord7(message.followSelection) && Array.isArray(message.followSelection.variants) ? { selection: message.followSelection } : {}
+      }) : void 0;
+      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow, followRun);
     } catch {
     }
     const appendLog = async (event) => {
@@ -4037,7 +4212,11 @@ async function handle(message, sender) {
         variants: message.variants,
         hosts: message.hosts,
         autodownload: message.autodownload,
-        onLogEvent: appendLog,
+        onLogEvent: (event) => appendLog(follow ? { ...event, metadata: {
+          ...event.metadata,
+          taskflowBaseUrl: settings2.taskflowBaseUrl,
+          integrationId
+        } } : event),
         ...message.autodownload ? {
           workflow: message.workflow
         } : {}
