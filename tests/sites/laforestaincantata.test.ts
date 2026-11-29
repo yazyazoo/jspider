@@ -66,6 +66,15 @@ describe('La Foresta adapter', () => {
     expect(snapshot.variants[1]).toMatchObject({ password: '', unsupportedCollectors: ['https://filecrypt.cc/Container/ABC.html'] });
   });
 
+  it('retains Keeplinks without resolving it during article analysis', async () => {
+    const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
+    document.querySelector('#full-story')!.innerHTML = '<a href="' + url + '">Mirror</a>';
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const snapshot = await laForestaAdapter.loadPage!(document, rootUrl);
+    expect(snapshot.variants[0]?.collectors).toEqual([url]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it('aggregates only a matching linked article and retains its password and source URL', async () => {
     document.getElementById('lfi-similar-section')!.innerHTML = '<a href="?newsid=504000">Altra versione</a>';
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

@@ -77,6 +77,8 @@ The archive is written under `release/` with `manifest.json` at its root.
 - [Architecture](docs/architecture.md)
 - [Operator manual](docs/operator-manual.md)
 - [Oltre il Paradiso and domain changes](docs/sites-oltreilparadiso.md)
+- [Manual Keeplinks CAPTCHA experiment](docs/keeplinks.md)
+- [Manual Filecrypt verification experiment](docs/filecrypt.md)
 
 ## Main workflow
 

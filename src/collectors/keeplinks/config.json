@@ -1,0 +1,15 @@
+{
+  "origins": [
+    "https://www.keeplinks.org",
+    "https://keeplinks.org"
+  ],
+  "matches": [
+    "https://www.keeplinks.org/p*/*",
+    "https://keeplinks.org/p*/*"
+  ],
+  "containerPath": "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+  "captchaPath": "/coolcaptcha/captcha.php",
+  "timeoutMs": 12000,
+  "maxHtmlBytes": 2097152,
+  "maxImageBytes": 262144
+}

@@ -151,6 +151,15 @@ legend { padding: 0; font-size: 13px; font-weight: 600; margin-top: 12px; }
 .quick-log-entry pre { max-height: 280px; margin: 0; overflow: auto; padding: 11px; border-top: 1px solid var(--border); color: var(--text); font: 11px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .quick-log-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 taskflow-ui { display: block; min-height: 520px; --tf-bg: #111d27; --tf-surface: #1b2a35; --tf-border: #344651; --tf-text: #edf4f5; --tf-muted: #a5b7c1; --tf-accent: #6ce5be; }
+.collector-unlock { display: grid; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.collector-unlock > button { justify-self: start; }
+.collector-unlock p { margin: 0; }
+.collector-captcha { width: auto; max-width: 100%; height: auto; border-radius: 6px; background: white; }
+.collector-captcha-form { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.collector-captcha-form label { flex: 1 1 140px; min-width: 0; }
+.collector-captcha-form input { width: 100%; }
+.collector-error { color: #ffc1b8; }
+.collector-unlock-result { margin: 12px 0 0; color: var(--accent); overflow-wrap: anywhere; }
 footer { padding-top: 18px; }
 footer button { width: 100%; }
 #taskflow-full-panel { padding: 18px 0 0; border: 0; }

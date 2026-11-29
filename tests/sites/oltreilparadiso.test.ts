@@ -46,6 +46,15 @@ describe('Oltre il Paradiso current article',()=>{
   expect(v.links).toEqual([]);
   expect(v.linkError).toContain('Keeplinks');
  });
+ it('retains a valid Filecrypt container for explicit unlock without treating it as an archive',()=>{
+  const url='https://filecrypt.cc/Container/638BC8E0AE.html';
+  const html=page(undefined,undefined,'<a href="'+url+'">Container</a>').replace(links,'');
+  const variant=adapter().readPage(doc(html),primary).variants[0]!;
+  expect(variant.collectors).toEqual([url]);
+  expect(variant.unsupportedCollectors).toEqual([]);
+  expect(variant.links).toEqual([]);
+  expect(variant.linkError).toContain('sblocca Filecrypt');
+ });
  it('rejects a login document and does not invent report metrics',()=>{
   expect(()=>adapter().readPage(doc('<main>Login</main>'),primary)).toThrow();
   const s=adapter().readPage(doc(page('Mutiny (2026) WEB-DL 1080p','No report')),primary);

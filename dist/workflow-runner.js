@@ -505,6 +505,380 @@ async function forwardPageMessage(ownerTabId, request2, sendMessage) {
   return response.data;
 }
 
+// src/sites/catalog.json
+var catalog_default = [
+  {
+    siteId: "titanhd",
+    siteName: "TitanHD",
+    origins: [
+      "https://titanhd.space"
+    ],
+    articleMatches: [
+      "https://titanhd.space/catalogo/*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "laforestaincantata",
+    siteName: "La Foresta Incantata",
+    origins: [
+      "https://laforestaincantata.me"
+    ],
+    articleMatches: [
+      "https://laforestaincantata.me/index.php*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "ddlitalia",
+    siteName: "DDLItalia",
+    origins: [
+      "https://www.ddlitalia.biz"
+    ],
+    articleMatches: [
+      "https://www.ddlitalia.biz/*.html"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  },
+  {
+    siteId: "oltreilparadiso",
+    siteName: "Oltre il Paradiso",
+    origins: [
+      "https://oltreilparadiso.fans"
+    ],
+    articleMatches: [
+      "https://oltreilparadiso.fans/film/*",
+      "https://oltreilparadiso.fans/serie-tv/*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
+  }
+];
+
+// src/sites/catalog.ts
+var siteDefinitions = catalog_default;
+function requireSiteDefinition(siteId) {
+  const definition3 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
+  if (!definition3) throw new Error(`Unknown site definition: ${siteId}`);
+  return definition3;
+}
+
+// src/sites/laforestaincantata/urls.ts
+var definition = requireSiteDefinition("laforestaincantata");
+function normalizeUrl(value) {
+  const url = new URL(value);
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
+    throw new Error("Apri un articolo della Foresta Incantata.");
+  }
+  url.protocol = "https:";
+  if (!definition.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
+  return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
+}
+function matchesUrl(value) {
+  try {
+    return new URL(value).protocol === "https:" && Boolean(normalizeUrl(value));
+  } catch {
+    return false;
+  }
+}
+
+// src/sites/oltreilparadiso/urls.ts
+var definition2 = requireSiteDefinition("oltreilparadiso");
+function normalizeArticleUrl(value) {
+  const url = new URL(value);
+  if (!definition2.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+    throw new Error("Apri una scheda Film o Serie TV di Oltre il Paradiso.");
+  }
+  return url.origin + url.pathname;
+}
+function matchesArticleUrl(value) {
+  try {
+    return Boolean(normalizeArticleUrl(value));
+  } catch {
+    return false;
+  }
+}
+
+// src/background/sidepanel.ts
+function isSupportedOverlayUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+    if (matchesArticleUrl(value)) return true;
+    if (url.hostname === "titanhd.space") return /^\/catalogo\/\d+\/?$/.test(url.pathname);
+    if (url.hostname === "www.ddlitalia.biz") return /^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname);
+    return matchesUrl(value);
+  } catch {
+    return false;
+  }
+}
+
+// src/collectors/keeplinks/config.json
+var config_default = {
+  origins: [
+    "https://www.keeplinks.org",
+    "https://keeplinks.org"
+  ],
+  matches: [
+    "https://www.keeplinks.org/p*/*",
+    "https://keeplinks.org/p*/*"
+  ],
+  containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+  captchaPath: "/coolcaptcha/captcha.php",
+  timeoutMs: 12e3,
+  maxHtmlBytes: 2097152,
+  maxImageBytes: 262144
+};
+
+// src/collectors/keeplinks/protocol.ts
+function normalizeKeeplinksUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+    return config_default.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+// src/background/keeplinks.ts
+var storageKey = "jspider.keeplinksSessions";
+function browserKeeplinksPorts() {
+  return {
+    getTab: (id) => chrome.tabs.get(id),
+    createTab: async (url) => {
+      const tab = await chrome.tabs.create({ url, active: false });
+      if (tab.id === void 0) throw new Error("Scheda Keeplinks non creata.");
+      return tab.id;
+    },
+    removeTab: (id) => chrome.tabs.remove(id),
+    send: (id, message) => chrome.tabs.sendMessage(id, message),
+    load: async () => (await chrome.storage.session.get(storageKey))[storageKey] ?? {},
+    save: (value) => chrome.storage.session.set({ [storageKey]: value }),
+    wait: () => new Promise((resolve) => setTimeout(resolve, 200))
+  };
+}
+var KeeplinksSessions = class {
+  constructor(ports) {
+    this.ports = ports;
+  }
+  ports;
+  pending = Promise.resolve();
+  run(ownerId, value, action, code) {
+    const work = this.pending.catch(() => void 0).then(() => this.execute(ownerId, value, action, code));
+    this.pending = work;
+    return work;
+  }
+  async execute(ownerId, value, action, code) {
+    const url = normalizeKeeplinksUrl(value);
+    if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta Keeplinks non valida.");
+    const sessions = await this.ports.load();
+    const key = String(ownerId) + ":" + url;
+    let session = sessions[key];
+    const close = async () => {
+      if (session) {
+        const tab = await this.ports.getTab(session.tabId).catch(() => null);
+        if (tab?.url && normalizeKeeplinksUrl(tab.url) === session.url) {
+          await this.ports.removeTab(session.tabId).catch(() => void 0);
+        }
+        delete sessions[key];
+        await this.ports.save(sessions);
+      }
+    };
+    if (action === "cancel") {
+      await close();
+      return null;
+    }
+    const owner = await this.ports.getTab(ownerId);
+    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
+    if (session && (session.ownerUrl !== owner.url || normalizeKeeplinksUrl((await this.ports.getTab(session.tabId).catch(() => null))?.url) !== url)) {
+      await close();
+      session = void 0;
+    }
+    if (!session) {
+      if (action !== "prepare") throw new Error("Sessione Keeplinks scaduta: premi Sblocca per ricominciare.");
+      session = { tabId: await this.ports.createTab(url), ownerUrl: owner.url, url };
+      sessions[key] = session;
+      await this.ports.save(sessions);
+      let available = false;
+      for (let attempt = 0; attempt < 60; attempt++) {
+        if (await this.ports.send(session.tabId, { target: "keeplinks", action: "ping" }).then((result2) => Boolean(result2?.ok)).catch(() => false)) {
+          available = true;
+          break;
+        }
+        await this.ports.wait();
+      }
+      if (!available) {
+        await close();
+        throw new Error("Keeplinks non risponde: controlla eventuali verifiche nella scheda di appoggio.");
+      }
+    }
+    const response = await this.ports.send(session.tabId, { target: "keeplinks", action, code });
+    if (!response?.ok || !response.data) throw new Error(response?.error?.message ?? "Sblocco Keeplinks non riuscito.");
+    if (response.data.state === "ready") await close();
+    return response.data;
+  }
+};
+
+// src/collectors/filecrypt/config.json
+var config_default2 = {
+  origins: [
+    "https://filecrypt.cc",
+    "https://www.filecrypt.cc",
+    "https://filecrypt.co",
+    "https://www.filecrypt.co",
+    "https://filecrypt.to",
+    "https://www.filecrypt.to"
+  ],
+  matches: [
+    "https://filecrypt.cc/Container/*",
+    "https://www.filecrypt.cc/Container/*",
+    "https://filecrypt.co/Container/*",
+    "https://www.filecrypt.co/Container/*",
+    "https://filecrypt.to/Container/*",
+    "https://www.filecrypt.to/Container/*"
+  ],
+  containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+  maxPayloadBytes: 2097152,
+  maxLinks: 1e4,
+  pollMs: 1500,
+  sessionTimeoutMs: 3e5,
+  readyTimeoutMs: 15e3
+};
+
+// src/collectors/filecrypt/protocol.ts
+function normalizeFilecryptUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch {
+    return null;
+  }
+}
+function sameFilecryptContainer(left, right) {
+  const a = normalizeFilecryptUrl(left);
+  const b = normalizeFilecryptUrl(right);
+  return Boolean(a && b && new URL(a).pathname.toLowerCase() === new URL(b).pathname.toLowerCase());
+}
+
+// src/background/filecrypt.ts
+var storageKey2 = "jspider.filecryptSessions";
+function browserFilecryptPorts() {
+  return {
+    getTab: async (id) => {
+      const tab = await chrome.tabs.get(id);
+      return { url: tab.pendingUrl || tab.url, active: tab.active };
+    },
+    createTab: async (url, openerTabId) => {
+      const tab = await chrome.tabs.create({ url, active: true, openerTabId });
+      if (tab.id === void 0) throw new Error("Scheda Filecrypt non creata.");
+      return tab.id;
+    },
+    removeTab: (id) => chrome.tabs.remove(id),
+    focusTab: async (id) => {
+      await chrome.tabs.update(id, { active: true });
+    },
+    send: (id, message) => chrome.tabs.sendMessage(id, message),
+    load: async () => (await chrome.storage.session.get(storageKey2))[storageKey2] ?? {},
+    save: (sessions) => chrome.storage.session.set({ [storageKey2]: sessions }),
+    now: Date.now
+  };
+}
+var FilecryptSessions = class {
+  constructor(ports) {
+    this.ports = ports;
+  }
+  ports;
+  pending = Promise.resolve();
+  run(ownerId, value, action) {
+    const work = this.pending.catch(() => void 0).then(() => this.execute(ownerId, value, action));
+    this.pending = work;
+    return work;
+  }
+  async execute(ownerId, value, action) {
+    const url = normalizeFilecryptUrl(value);
+    if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta Filecrypt non valida.");
+    const sessions = await this.ports.load();
+    const key = ownerId + ":" + url;
+    let session = sessions[key];
+    const close = async () => {
+      if (!session) return;
+      const tab2 = await this.ports.getTab(session.tabId).catch(() => null);
+      if (tab2 && sameFilecryptContainer(tab2.url, session.url)) {
+        await this.ports.removeTab(session.tabId).catch(() => void 0);
+      }
+      delete sessions[key];
+      await this.ports.save(sessions);
+    };
+    if (action === "cancel") {
+      await close();
+      return null;
+    }
+    const owner = await this.ports.getTab(ownerId);
+    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
+    if (session && session.ownerUrl !== owner.url) {
+      await close();
+      session = void 0;
+    }
+    if (!session) {
+      if (action !== "prepare") throw new Error("Sessione Filecrypt terminata: premi Sblocca per ricominciare.");
+      session = { tabId: await this.ports.createTab(url, ownerId), ownerUrl: owner.url, url, createdAt: this.ports.now() };
+      sessions[key] = session;
+      await this.ports.save(sessions);
+    }
+    const tab = await this.ports.getTab(session.tabId).catch(() => null);
+    if (!tab || !sameFilecryptContainer(tab.url, url)) {
+      await close();
+      throw new Error("La scheda Filecrypt \xE8 stata chiusa o ha cambiato pagina.");
+    }
+    if (this.ports.now() - session.createdAt > config_default2.sessionTimeoutMs) {
+      await close();
+      throw new Error("Verifica Filecrypt scaduta: premi Sblocca per ricominciare.");
+    }
+    if (action === "focus" || action === "prepare") {
+      await this.ports.focusTab(session.tabId);
+      return { state: "waiting", message: "Completa la verifica nella scheda Filecrypt. I link verranno recuperati automaticamente." };
+    }
+    const response = await this.ports.send(session.tabId, { target: "filecrypt", action: "read" }).catch(() => null);
+    if (!response) {
+      session.unavailableSince ??= this.ports.now();
+      await this.ports.save(sessions);
+      if (this.ports.now() - session.unavailableSince > config_default2.readyTimeoutMs) {
+        throw new Error("Filecrypt non risponde. Ricarica JSpider e riprova lo sblocco.");
+      }
+      return { state: "waiting", message: "Attendo il caricamento della verifica Filecrypt\u2026" };
+    }
+    if (session.unavailableSince !== void 0) {
+      delete session.unavailableSince;
+      await this.ports.save(sessions);
+    }
+    if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura Filecrypt non riuscita.");
+    if (response.data.state === "ready") {
+      await close();
+      if (tab.active) await this.ports.focusTab(ownerId).catch(() => void 0);
+    }
+    return response.data;
+  }
+};
+
 // src/background/taskflow-client.ts
 var TaskFlowHttpError = class extends Error {
   status;
@@ -1559,6 +1933,8 @@ async function handleQuickWorkflowLogAction(action, store) {
 }
 
 // src/background/application.ts
+var keeplinks;
+var filecrypt;
 var logDirectory = new LogDirectoryRepository();
 var followLogHistory = new FollowLogHistoryReader(logDirectory);
 var quickWorkflowLog = new QuickWorkflowLogStore({
@@ -1628,6 +2004,27 @@ function requireQuickWorkflowFollow(message) {
 }
 async function handle(message, sender) {
   if (message.target !== "background") throw new Error("Destinazione messaggio non valida.");
+  if (message.action?.startsWith("filecrypt.")) {
+    const action = message.action.slice("filecrypt.".length);
+    if (action !== "prepare" && action !== "check" && action !== "focus" && action !== "cancel") {
+      throw new Error("Azione Filecrypt non valida.");
+    }
+    filecrypt ??= new FilecryptSessions(browserFilecryptPorts());
+    return filecrypt.run(sender.tab?.id, message.url, action);
+  }
+  if (message.action?.startsWith("keeplinks.")) {
+    const action = message.action.slice("keeplinks.".length);
+    if (action !== "prepare" && action !== "refresh" && action !== "submit" && action !== "cancel") {
+      throw new Error("Azione Keeplinks non valida.");
+    }
+    keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
+    return keeplinks.run(
+      sender.tab?.id,
+      message.url,
+      action,
+      typeof message.code === "string" ? message.code : void 0
+    );
+  }
   if (message.action === "page.forward") {
     const request2 = message.request && typeof message.request === "object" ? message.request : { action: "" };
     return forwardPageMessage(

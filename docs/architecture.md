@@ -59,7 +59,7 @@ supported page already open, and search never shares the article action path.
 The content script also owns the portable in-page overlay used by Chromium
 browsers.
 
-DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Filecrypt containers are reported as unsupported, never passed off as archive URLs.
+DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Recognized containers are handled by separate src/collectors/ modules: Keeplinks uses inline textual CAPTCHA entry, while Filecrypt keeps verification on its original page and decrypts page data locally after unlocking. Containers are never passed off as archive URLs.
 
 Oltre il Paradiso separates allowed URLs, article parsing and current-title version discovery. Internal search remains private to the article adapter and exposes no MultiSearch provider. [Details and domain changes](sites-oltreilparadiso.md).
 

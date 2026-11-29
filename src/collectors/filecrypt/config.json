@@ -1,0 +1,24 @@
+{
+  "origins": [
+    "https://filecrypt.cc",
+    "https://www.filecrypt.cc",
+    "https://filecrypt.co",
+    "https://www.filecrypt.co",
+    "https://filecrypt.to",
+    "https://www.filecrypt.to"
+  ],
+  "matches": [
+    "https://filecrypt.cc/Container/*",
+    "https://www.filecrypt.cc/Container/*",
+    "https://filecrypt.co/Container/*",
+    "https://www.filecrypt.co/Container/*",
+    "https://filecrypt.to/Container/*",
+    "https://www.filecrypt.to/Container/*"
+  ],
+  "containerPath": "^/Container/[a-f0-9]{6,64}\\.html$",
+  "maxPayloadBytes": 2097152,
+  "maxLinks": 10000,
+  "pollMs": 1500,
+  "sessionTimeoutMs": 300000,
+  "readyTimeoutMs": 15000
+}

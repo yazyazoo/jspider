@@ -82,6 +82,8 @@ L’archivio viene scritto in `release/` con `manifest.json` alla radice.
 - [Architettura](docs/architecture.it.md)
 - [Manuale operativo](docs/operator-manual.it.md)
 - [Oltre il Paradiso e cambi di dominio](docs/sites-oltreilparadiso.it.md)
+- [Prova Keeplinks con CAPTCHA manuale](docs/keeplinks.it.md)
+- [Prova Filecrypt con verifica manuale](docs/filecrypt.it.md)
 
 ## Flusso principale
 

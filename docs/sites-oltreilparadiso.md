@@ -10,7 +10,7 @@ JSpider uses the site's internal search for the current title only. It checks ti
 
 On the inspected pages no thanks operation is required. **Conferma le versioni selezionate** validates already readable links locally. The adapter performs GET requests only.
 
-Some releases provide only Filecrypt/Keeplinks containers. These are identified as unsupported containers; they are not archive links. Such a version cannot be submitted until direct links for a supported host are available. JSpider does not resolve those containers. Report data remain visible for comparison.
+Some releases provide only containers. Keeplinks has an [experimental manual CAPTCHA flow on the selected version](keeplinks.md), independent of the local bridge. Filecrypt has an [experimental original-page verification and local link extraction flow](filecrypt.md). Containers are not archive links, and the version cannot be submitted until direct links for a supported host are available. Report data remain visible for comparison.
 
 The parser recognizes Italian MediaInfo labels `Dimensione` and `Dimensione della traccia`, keeping file, video and audio sizes separate. Italian dot thousands separators in MiB/MB quantities are supported, for example `1.024MiB` = 1 GiB. When a DVD report describes a single VOB, the displayed size and duration belong to that file, not to the whole disc.
 

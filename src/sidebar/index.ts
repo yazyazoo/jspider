@@ -1,4 +1,6 @@
 import { runWorkflowOperation } from '../workflow-runner/client';
+import { CollectorUnlockController } from './collector-unlock';
+import { normalizeInteractiveCollectorUrl } from '../collectors/registry';
 import {
   normalizeWorkflowName,
   requireQuickWorkflowPreset,
@@ -123,6 +125,23 @@ const bitrateLimitState = createBitrateLimitState({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items),
 });
+const collectorUnlock = new CollectorUnlockController({
+  request: (action, data) => background(action, data),
+  redraw: () => renderVersions(),
+  isActive: (identity, key) => snapshot?.sourceUrl === identity && selectedKeys.includes(key) && !createMode.locked,
+  resolved(identity, key, url, links) {
+    if (snapshot?.sourceUrl !== identity || !selectedKeys.includes(key)) return;
+    const variant = snapshot.variants.find(variant => variant.key === key);
+    if (!variant || !variant.collectors?.some(value => normalizeInteractiveCollectorUrl(value) === url)) return;
+    variant.links = [...new Set([...variant.links, ...links])];
+    variant.collectors = variant.collectors.filter(value => normalizeInteractiveCollectorUrl(value) !== url);
+    variant.linksLoaded = true;
+    variant.locked = false;
+    if (variant.unsupportedCollectors?.length) variant.linkError = 'Altri contenitori non supportati restano esclusi.';
+    else delete variant.linkError;
+  },
+});
+window.addEventListener('pagehide', () => collectorUnlock.synchronize('', new Set()));
 const embyPanel = new EmbyPanelController(
   element('emby-status'),
   (seriesId, seasonId) => background<EmbySeasonFilesResult>('emby.season', { seriesId, seasonId }),
@@ -383,6 +402,7 @@ function renderVersions(): void {
   const selectionThanksContainer = selectionThanksButton.closest<HTMLElement>('.button-info');
   if (selectionThanksContainer) selectionThanksContainer.hidden = !thanksPresentation.showSelection;
   if (thanksPresentation.showUnlock) {
+    collectorUnlock.synchronize('', new Set());
     selectedKeys = [];
     explicitlyAdjusted = false;
     const unlockButton = renderUnlockPrompt(document, container, () => {
@@ -405,6 +425,7 @@ function renderVersions(): void {
     selectedKeys, explicitlyAdjusted, snapshot?.variants.map((variant) => variant.key) ?? [], proposal.keys,
   );
   const selected = new Set(selectedKeys);
+  collectorUnlock.synchronize(snapshot?.sourceUrl ?? '', selected);
   for (const variant of snapshot?.variants ?? []) {
     const card = document.createElement('article');
     card.className = 'version-card';
@@ -433,6 +454,7 @@ function renderVersions(): void {
     card.append(label, technical);
     if (ambiguity) card.append(ambiguity);
     card.append(reason);
+    collectorUnlock.render(card, snapshot?.sourceUrl ?? '', variant, selected.has(variant.key));
     container.append(card);
   }
   element('recommendation-notes').textContent = proposal.notes.join(' ');
@@ -630,8 +652,8 @@ function renderCreateState(): void {
   select('workflow-preset').disabled = createMode.locked || !autodownload;
   input('cleanup').disabled = createMode.locked || !autodownload;
   input('quick-workflow').disabled = createMode.locked || !snapshot || !validity.phase3
-    || followState.blocking;
-  input('load-packages').disabled = createMode.locked || !snapshot || !validity.phase3;
+    || followState.blocking || collectorUnlock.busy();
+  input('load-packages').disabled = createMode.locked || !snapshot || !validity.phase3 || collectorUnlock.busy();
 }
 
 async function readSnapshot(action = 'snapshot'): Promise<void> {

@@ -10,7 +10,7 @@ JSpider usa la ricerca interna solo per il titolo aperto. Prima di includere una
 
 Nelle pagine verificate non serve ringraziare. **Conferma le versioni selezionate** valida localmente i link già leggibili. L’adapter esegue soltanto richieste GET.
 
-Alcune release espongono soltanto contenitori Filecrypt/Keeplinks. Sono segnalati come contenitori non supportati, senza confonderli con gli archivi. Quella versione non può essere inviata finché non sono disponibili link diretti di un host supportato. JSpider non risolve questi contenitori. I dati del report restano visibili per il confronto.
+Alcune release espongono soltanto contenitori. Per Keeplinks è disponibile una [prova di sblocco manuale con CAPTCHA nella versione selezionata](keeplinks.it.md), indipendente dal bridge locale. Filecrypt ha una [prova con verifica nella scheda originale e recupero locale dei link](filecrypt.it.md). I contenitori non vengono confusi con gli archivi e la versione non può essere inviata finché non sono disponibili link diretti di un host supportato. I dati del report restano visibili per il confronto.
 
 Il parser riconosce anche le etichette italiane MediaInfo `Dimensione` e `Dimensione della traccia`, mantenendo separati file totale, video e audio. Nei report italiani i punti delle migliaia nelle quantità MiB/MB vengono interpretati correttamente, ad esempio `1.024MiB` = 1 GiB. Se il report DVD descrive un singolo VOB, dimensione e durata mostrate sono quelle di quel file, non dell’intero disco.
 

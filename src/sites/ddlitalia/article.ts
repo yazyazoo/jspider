@@ -1,4 +1,5 @@
 import { normalizeArchiveUrl } from '../../domain/archive-links';
+import { normalizeInteractiveCollectorUrl } from '../../collectors/registry';
 import type { PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { domText, parseTextReport } from '../../domain/text-report';
 import { requireSiteDefinition } from '../catalog';
@@ -71,7 +72,9 @@ function readDocument(document: Document, value: string): PageSnapshot {
   const locked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]'))
     || /necessario ringraziare per visualizzare/i.test(domText(story));
   const links = [...new Set(urls.map(normalizeArchiveUrl).filter((url): url is string => url !== null))];
+  const collectors = urls.map(normalizeInteractiveCollectorUrl).filter((url): url is string => url !== null);
   const unsupportedCollectors = urls.filter(value => {
+    if (normalizeInteractiveCollectorUrl(value)) return false;
     try { return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(value).hostname); } catch { return false; }
   });
   const report = [...story.querySelectorAll('.text_spoiler,pre,code')].map(domText)
@@ -82,7 +85,7 @@ function readDocument(document: Document, value: string): PageSnapshot {
   const variant: ReleaseVariant = {
     key: 'ddlitalia:' + articleId, packageName: raw, articleUrl: sourceUrl, articleId,
     password: clean(password), links, linksLoaded: !locked, locked,
-    technical: parseTextReport(report, hint), unsupportedCollectors,
+    technical: parseTextReport(report, hint), collectors, unsupportedCollectors,
     ...(unsupportedCollectors.length ? { linkError: 'Filecrypt non è supportato da JSpider.' } : {}),
     ...(info.seasons.length === 1 ? { season: info.seasons[0]!, technicalSample: true } : {}),
   };

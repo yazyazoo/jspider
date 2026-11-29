@@ -148,7 +148,7 @@ Under **Host da inviare**, select at least one host that has links for every
 selected version. The counters show the currently available links per host.
 Only links for checked hosts are included in submission.
 
-On Oltre il Paradiso, **Conferma le versioni selezionate** locally confirms readable links without sending thanks. Other versions are looked up only for the open title and filtered by year and season. Cards identify Filecrypt/Keeplinks containers that lack direct links. [Details](sites-oltreilparadiso.md).
+On Oltre il Paradiso, **Conferma le versioni selezionate** locally confirms readable links without sending thanks. Other versions are looked up only for the open title and filtered by year and season. Use the selected version card to unlock containers: [Keeplinks](keeplinks.md) shows textual CAPTCHA entry inline; [Filecrypt](filecrypt.md) opens original-page verification and retrieves links automatically. [Details](sites-oltreilparadiso.md).
 
 ### RAR password
 

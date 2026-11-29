@@ -62,6 +62,283 @@ function selectArchiveLinks(values, hosts) {
   return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
 }
 
+// src/collectors/filecrypt/config.json
+var config_default = {
+  origins: [
+    "https://filecrypt.cc",
+    "https://www.filecrypt.cc",
+    "https://filecrypt.co",
+    "https://www.filecrypt.co",
+    "https://filecrypt.to",
+    "https://www.filecrypt.to"
+  ],
+  matches: [
+    "https://filecrypt.cc/Container/*",
+    "https://www.filecrypt.cc/Container/*",
+    "https://filecrypt.co/Container/*",
+    "https://www.filecrypt.co/Container/*",
+    "https://filecrypt.to/Container/*",
+    "https://www.filecrypt.to/Container/*"
+  ],
+  containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+  maxPayloadBytes: 2097152,
+  maxLinks: 1e4,
+  pollMs: 1500,
+  sessionTimeoutMs: 3e5,
+  readyTimeoutMs: 15e3
+};
+
+// src/collectors/keeplinks/config.json
+var config_default2 = {
+  origins: [
+    "https://www.keeplinks.org",
+    "https://keeplinks.org"
+  ],
+  matches: [
+    "https://www.keeplinks.org/p*/*",
+    "https://keeplinks.org/p*/*"
+  ],
+  containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+  captchaPath: "/coolcaptcha/captcha.php",
+  timeoutMs: 12e3,
+  maxHtmlBytes: 2097152,
+  maxImageBytes: 262144
+};
+
+// src/collectors/keeplinks/protocol.ts
+function normalizeKeeplinksUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+    return config_default2.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+// src/collectors/filecrypt/protocol.ts
+function normalizeFilecryptUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+// src/collectors/registry.ts
+function resolveCollector(value) {
+  const keeplinks = normalizeKeeplinksUrl(value);
+  if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
+  const filecrypt = normalizeFilecryptUrl(value);
+  return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+}
+function normalizeInteractiveCollectorUrl(value) {
+  return resolveCollector(value)?.url ?? null;
+}
+
+// src/sidebar/collector-unlock.ts
+var labels = { keeplinks: "Keeplinks", filecrypt: "Filecrypt" };
+var CollectorUnlockController = class {
+  constructor(dependencies) {
+    this.dependencies = dependencies;
+  }
+  dependencies;
+  entries = /* @__PURE__ */ new Map();
+  completed = /* @__PURE__ */ new Map();
+  polling = /* @__PURE__ */ new Map();
+  key(identity, variantKey, url) {
+    return JSON.stringify([identity, variantKey, url]);
+  }
+  stopPolling(key) {
+    const timer = this.polling.get(key);
+    if (timer !== void 0) clearTimeout(timer);
+    this.polling.delete(key);
+  }
+  synchronize(identity, selected) {
+    for (const [key, result] of this.completed) if (result.identity !== identity) this.completed.delete(key);
+    for (const [key, entry] of this.entries) {
+      if (entry.identity === identity && selected.has(entry.variantKey)) continue;
+      this.stopPolling(key);
+      this.entries.delete(key);
+      void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+    }
+  }
+  busy() {
+    return [...this.entries.values()].some((entry) => entry.challenge.busy || entry.challenge.waiting);
+  }
+  async run(entry, action) {
+    if (entry.challenge.busy || !this.dependencies.isActive(entry.identity, entry.variantKey)) return;
+    const key = this.key(entry.identity, entry.variantKey, entry.url);
+    this.stopPolling(key);
+    entry.challenge.busy = true;
+    entry.challenge.error = false;
+    this.dependencies.redraw();
+    try {
+      const result = await this.dependencies.request(entry.provider + "." + action, {
+        url: entry.url,
+        ...action === "submit" ? { code: entry.challenge.code } : {}
+      });
+      if (this.entries.get(key) !== entry) return;
+      if (!this.dependencies.isActive(entry.identity, entry.variantKey)) {
+        this.stopPolling(key);
+        this.entries.delete(key);
+        if (result && result.state !== "ready") {
+          void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+        }
+        return;
+      }
+      if (result?.state === "ready") {
+        const links = [...new Set(result.links.map(normalizeArchiveUrl).filter((url) => url !== null))];
+        if (!links.length) throw new Error("Il contenitore non contiene link Filestore o Terabytez supportati.");
+        this.entries.delete(key);
+        this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links });
+        this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links);
+      } else if (result?.state === "captcha") {
+        entry.challenge.waiting = false;
+        entry.challenge.image = result.image;
+        entry.challenge.code = "";
+        entry.challenge.message = result.message;
+      } else if (result?.state === "waiting" && entry.provider === "filecrypt") {
+        entry.challenge.waiting = true;
+        entry.challenge.message = result.message;
+      } else throw new Error("Risposta del contenitore non valida.");
+    } catch (error) {
+      if (this.entries.get(key) === entry) {
+        Object.assign(entry.challenge, {
+          message: error instanceof Error ? error.message : "Sblocco non riuscito.",
+          error: true,
+          waiting: false,
+          image: "",
+          code: ""
+        });
+      }
+    } finally {
+      entry.challenge.busy = false;
+      this.dependencies.redraw();
+      if (this.entries.get(key) === entry && entry.challenge.waiting && !entry.challenge.error && this.dependencies.isActive(entry.identity, entry.variantKey)) {
+        this.polling.set(key, setTimeout(() => {
+          this.polling.delete(key);
+          void this.run(entry, "check");
+        }, config_default.pollMs));
+      }
+    }
+  }
+  render(card, identity, variant, selected) {
+    const document2 = card.ownerDocument;
+    const available = new Set(variant.links ?? []);
+    for (const provider of ["keeplinks", "filecrypt"]) {
+      const recovered = [...new Set([...this.completed.values()].filter((result) => result.identity === identity && result.variantKey === variant.key && result.provider === provider && result.links.every((link) => available.has(link))).flatMap((result) => result.links))];
+      if (!recovered.length) continue;
+      const notice = document2.createElement("p");
+      notice.className = "collector-unlock-result small";
+      notice.setAttribute("role", "status");
+      notice.textContent = labels[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
+      card.append(notice);
+    }
+    const collectors = [...new Map((variant.collectors ?? []).flatMap((value) => {
+      const collector = resolveCollector(value);
+      return collector ? [[collector.url, collector]] : [];
+    })).values()];
+    for (const [index, collector] of collectors.entries()) {
+      const { url, id: provider, label } = collector;
+      const key = this.key(identity, variant.key, url);
+      const entry = this.entries.get(key);
+      const box = document2.createElement("div");
+      box.className = "collector-unlock";
+      const title = document2.createElement("strong");
+      title.textContent = label + (collectors.length > 1 ? " \xB7 contenitore " + (index + 1) : "");
+      box.append(title);
+      if (!entry) {
+        const button = document2.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = "Sblocca " + label;
+        button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
+        button.title = provider === "keeplinks" ? "Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.addEventListener("click", () => {
+          if (!this.dependencies.isActive(identity, variant.key)) return;
+          const created = {
+            identity,
+            variantKey: variant.key,
+            url,
+            provider,
+            challenge: { busy: false, waiting: false, image: "", code: "", message: "", error: false }
+          };
+          this.entries.set(key, created);
+          void this.run(created, "prepare");
+        });
+        box.append(button);
+      } else {
+        const state = entry.challenge;
+        box.setAttribute("aria-busy", String(state.busy));
+        const message = document2.createElement("p");
+        message.className = "small" + (state.error ? " collector-error" : "");
+        message.setAttribute("role", "status");
+        message.textContent = state.busy ? "Lettura " + label + " in corso\u2026" : state.message;
+        box.append(message);
+        if (state.waiting) {
+          const focus = document2.createElement("button");
+          focus.type = "button";
+          focus.className = "secondary";
+          focus.textContent = "Apri verifica Filecrypt";
+          focus.disabled = state.busy;
+          focus.addEventListener("click", () => void this.run(entry, "focus"));
+          box.append(focus);
+        } else if (state.image) {
+          const image = document2.createElement("img");
+          image.className = "collector-captcha";
+          image.src = state.image;
+          image.alt = "Codice CAPTCHA Keeplinks da trascrivere";
+          const form = document2.createElement("form");
+          form.className = "collector-captcha-form";
+          const inputLabel = document2.createElement("label");
+          inputLabel.textContent = "Codice CAPTCHA";
+          const input2 = document2.createElement("input");
+          input2.type = "text";
+          input2.autocomplete = "off";
+          input2.spellcheck = false;
+          input2.maxLength = 64;
+          input2.value = state.code;
+          input2.required = true;
+          input2.disabled = state.busy;
+          input2.addEventListener("input", () => {
+            state.code = input2.value;
+          });
+          inputLabel.append(input2);
+          const submit = document2.createElement("button");
+          submit.type = "submit";
+          submit.textContent = "Conferma codice";
+          submit.disabled = state.busy;
+          const refresh = document2.createElement("button");
+          refresh.type = "button";
+          refresh.className = "secondary";
+          refresh.textContent = "Rigenera";
+          refresh.disabled = state.busy;
+          refresh.addEventListener("click", () => void this.run(entry, "refresh"));
+          form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            if (state.code.trim()) void this.run(entry, "submit");
+          });
+          form.append(inputLabel, submit, refresh);
+          box.append(image, form);
+        } else if (!state.busy) {
+          const retry = document2.createElement("button");
+          retry.type = "button";
+          retry.className = "secondary";
+          retry.textContent = "Riprova sblocco";
+          retry.addEventListener("click", () => void this.run(entry, "prepare"));
+          box.append(retry);
+        }
+      }
+      card.append(box);
+    }
+  }
+};
+
 // src/domain/taskflow-contract.ts
 function requireQuickWorkflowPreset(value) {
   if (typeof value !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
@@ -256,7 +533,7 @@ var sourceOrder = [
   "myanimelist",
   "justwatch"
 ];
-var labels = {
+var labels2 = {
   imdb: "IMDb",
   tomatoes: "Rotten Tomatoes critica",
   popcorn: "Rotten Tomatoes pubblico",
@@ -358,7 +635,7 @@ function normalizeMdbListMedia(value, input2) {
     const votes = Number.isSafeInteger(item.votes) && Number(item.votes) >= 0 ? Number(item.votes) : null;
     ratings.push({
       source,
-      label: labels[source],
+      label: labels2[source],
       value: valueNumber === null ? null : ratingValue(source, valueNumber),
       votes,
       url
@@ -1494,6 +1771,23 @@ var bitrateLimitState = createBitrateLimitState({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items)
 });
+var collectorUnlock = new CollectorUnlockController({
+  request: (action, data) => background(action, data),
+  redraw: () => renderVersions(),
+  isActive: (identity, key) => snapshot?.sourceUrl === identity && selectedKeys.includes(key) && !createMode.locked,
+  resolved(identity, key, url, links) {
+    if (snapshot?.sourceUrl !== identity || !selectedKeys.includes(key)) return;
+    const variant = snapshot.variants.find((variant2) => variant2.key === key);
+    if (!variant || !variant.collectors?.some((value) => normalizeInteractiveCollectorUrl(value) === url)) return;
+    variant.links = [.../* @__PURE__ */ new Set([...variant.links, ...links])];
+    variant.collectors = variant.collectors.filter((value) => normalizeInteractiveCollectorUrl(value) !== url);
+    variant.linksLoaded = true;
+    variant.locked = false;
+    if (variant.unsupportedCollectors?.length) variant.linkError = "Altri contenitori non supportati restano esclusi.";
+    else delete variant.linkError;
+  }
+});
+window.addEventListener("pagehide", () => collectorUnlock.synchronize("", /* @__PURE__ */ new Set()));
 var embyPanel = new EmbyPanelController(
   element("emby-status"),
   (seriesId, seasonId) => background("emby.season", { seriesId, seasonId })
@@ -1740,6 +2034,7 @@ function renderVersions() {
   const selectionThanksContainer = selectionThanksButton.closest(".button-info");
   if (selectionThanksContainer) selectionThanksContainer.hidden = !thanksPresentation.showSelection;
   if (thanksPresentation.showUnlock) {
+    collectorUnlock.synchronize("", /* @__PURE__ */ new Set());
     selectedKeys = [];
     explicitlyAdjusted = false;
     const unlockButton = renderUnlockPrompt(document, container, () => {
@@ -1765,6 +2060,7 @@ function renderVersions() {
     proposal.keys
   );
   const selected = new Set(selectedKeys);
+  collectorUnlock.synchronize(snapshot?.sourceUrl ?? "", selected);
   for (const variant of snapshot?.variants ?? []) {
     const card = document.createElement("article");
     card.className = "version-card";
@@ -1791,6 +2087,7 @@ function renderVersions() {
     card.append(label, technical);
     if (ambiguity) card.append(ambiguity);
     card.append(reason);
+    collectorUnlock.render(card, snapshot?.sourceUrl ?? "", variant, selected.has(variant.key));
     container.append(card);
   }
   element("recommendation-notes").textContent = proposal.notes.join(" ");
@@ -1968,8 +2265,8 @@ function renderCreateState() {
   const followState = renderFollowSeasonState();
   select("workflow-preset").disabled = createMode.locked || !autodownload;
   input("cleanup").disabled = createMode.locked || !autodownload;
-  input("quick-workflow").disabled = createMode.locked || !snapshot || !validity.phase3 || followState.blocking;
-  input("load-packages").disabled = createMode.locked || !snapshot || !validity.phase3;
+  input("quick-workflow").disabled = createMode.locked || !snapshot || !validity.phase3 || followState.blocking || collectorUnlock.busy();
+  input("load-packages").disabled = createMode.locked || !snapshot || !validity.phase3 || collectorUnlock.busy();
 }
 async function readSnapshot(action = "snapshot") {
   tmdbResultGate.invalidate();

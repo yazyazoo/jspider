@@ -1,4 +1,5 @@
 import { normalizeArchiveUrl } from '../../domain/archive-links';
+import { normalizeInteractiveCollectorUrl, resolveCollector } from '../../collectors/registry';
 import type { MediaKind, PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { domText, parseTextReport } from '../../domain/text-report';
 import { articleId, definition, normalizeArticleUrl } from './urls';
@@ -80,10 +81,12 @@ export function parseArticle(document: Document, value: string): ArticlePage {
   const mediaKind = new URL(sourceUrl).pathname.startsWith('/serie-tv/') ? 'tv' : 'movie';
   const identity = identityFromLabel(label, mediaKind, text, imdbId);
   const links = [...new Set(urls.map(normalizeArchiveUrl).filter((url): url is string => url !== null))];
-  const collectors = urls.filter(value => {
+  const containers = urls.filter(value => {
     try { return /(?:^|\.)filecrypt\.(?:cc|co|to)$|(?:^|\.)keeplinks\.(?:org|co)$/i.test(new URL(value).hostname); }
     catch { return false; }
   });
+  const collectors = containers.map(normalizeInteractiveCollectorUrl).filter((url): url is string => url !== null);
+  const unsupportedCollectors = containers.filter(url => !normalizeInteractiveCollectorUrl(url));
   const reports = [...body.querySelectorAll('.text_spoiler,pre,code')].map(plainText)
     .filter(value => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value));
   const hasVideoSection = (value: string) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value);
@@ -104,12 +107,13 @@ export function parseArticle(document: Document, value: string): ArticlePage {
   const password = clean(labelledPassword) || text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] || '';
   const variant: ReleaseVariant = {
     key: definition.siteId + ':' + id, articleId: id, articleUrl: sourceUrl, packageName: label,
-    password: clean(password), links, linksLoaded: true, technical, unsupportedCollectors: collectors,
+    password: clean(password), links, linksLoaded: true, technical, collectors, unsupportedCollectors,
     ...(mediaKind === 'tv' ? { technicalSample: true } : {}),
     ...(mediaKind === 'tv' && identity.seasons.length === 1 ? { season: identity.seasons[0]! } : {}),
-    ...(!links.length && collectors.length ? {
-      linkError: 'Contenitore ' + (collectors.some(url => /keeplinks/i.test(url)) ? 'Keeplinks' : 'Filecrypt')
-        + ' non supportato: servono link diretti Filestore o Terabytez.',
+    ...(!links.length && containers.length ? {
+      linkError: collectors.length
+        ? 'Link protetti: sblocca ' + [...new Set(collectors.map(url => resolveCollector(url)!.label))].join('/') + ' nella versione selezionata.'
+        : 'Filecrypt non supportato: servono link diretti Filestore o Terabytez.',
     } : {}),
   };
   return {

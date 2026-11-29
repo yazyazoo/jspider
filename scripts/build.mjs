@@ -9,11 +9,29 @@ const output = resolve(root, 'dist');
 const baseManifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
 const siteCatalog = JSON.parse(await readFile(resolve(root, 'src/sites/catalog.json'), 'utf8'));
 const extensionManifest = createExtensionManifest(baseManifest, siteCatalog);
+const keeplinksConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/keeplinks/config.json'), 'utf8'));
+const filecryptConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/filecrypt/config.json'), 'utf8'));
+extensionManifest.host_permissions = [...new Set([
+  ...extensionManifest.host_permissions, ...[keeplinksConfig, filecryptConfig].flatMap(config => config.origins.map(origin => origin + '/*')),
+])];
+for (const [name, config] of [['keeplinks', keeplinksConfig], ['filecrypt', filecryptConfig]]) {
+  extensionManifest.content_scripts.push({ matches: config.matches, js: [name + '.js'], run_at: 'document_idle' });
+}
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
 await Promise.all([
+  build({
+    entryPoints: [resolve(root, 'src/collectors/filecrypt/index.ts')],
+    outfile: resolve(output, 'filecrypt.js'), bundle: true, format: 'iife',
+    platform: 'browser', target: 'chrome120', sourcemap: false,
+  }),
+  build({
+    entryPoints: [resolve(root, 'src/collectors/keeplinks/index.ts')],
+    outfile: resolve(output, 'keeplinks.js'), bundle: true, format: 'iife',
+    platform: 'browser', target: 'chrome120', sourcemap: false,
+  }),
   build({
     entryPoints: [resolve(root, 'src/settings-file.ts')],
     outfile: resolve(output, 'settings-file.js'), bundle: true, format: 'esm',

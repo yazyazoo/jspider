@@ -10,6 +10,8 @@ import {
 import { searchTmdb, type TmdbSearchInput } from '../domain/tmdb';
 import { loadEmbySettings, loadSettings, settingsSummary, updateSettings } from './settings';
 import { forwardPageMessage } from './page-bridge';
+import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
+import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
 import { TaskFlowClient } from './taskflow-client';
 import { TmdbClient } from './tmdb-client';
 import { EmbyClient } from './emby-client';
@@ -40,6 +42,8 @@ import type { ArchiveHost } from '../domain/archive-links';
 
 type Message = { target?: string; action?: string; [key: string]: unknown };
 
+let keeplinks: KeeplinksSessions | undefined;
+let filecrypt: FilecryptSessions | undefined;
 const logDirectory = new LogDirectoryRepository();
 const followLogHistory = new FollowLogHistoryReader(logDirectory);
 const quickWorkflowLog = new QuickWorkflowLogStore({
@@ -120,6 +124,23 @@ function requireQuickWorkflowFollow(message: Message): FollowSeasonLogContext | 
 
 export async function handle(message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> {
   if (message.target !== 'background') throw new Error('Destinazione messaggio non valida.');
+  if (message.action?.startsWith('filecrypt.')) {
+    const action = message.action.slice('filecrypt.'.length);
+    if (action !== 'prepare' && action !== 'check' && action !== 'focus' && action !== 'cancel') {
+      throw new Error('Azione Filecrypt non valida.');
+    }
+    filecrypt ??= new FilecryptSessions(browserFilecryptPorts());
+    return filecrypt.run(sender.tab?.id, message.url, action);
+  }
+  if (message.action?.startsWith('keeplinks.')) {
+    const action = message.action.slice('keeplinks.'.length);
+    if (action !== 'prepare' && action !== 'refresh' && action !== 'submit' && action !== 'cancel') {
+      throw new Error('Azione Keeplinks non valida.');
+    }
+    keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
+    return keeplinks.run(sender.tab?.id, message.url, action,
+      typeof message.code === 'string' ? message.code : undefined);
+  }
   if (message.action === 'page.forward') {
     const request = message.request && typeof message.request === 'object'
       ? message.request as { action: string; data?: Record<string, unknown> }

@@ -1,0 +1,107 @@
+import { isSupportedOverlayUrl } from './sidepanel';
+import config from '../collectors/filecrypt/config.json';
+import { normalizeFilecryptUrl, sameFilecryptContainer, type FilecryptResult } from '../collectors/filecrypt/protocol';
+
+interface Session { tabId: number; ownerUrl: string; url: string; createdAt: number; unavailableSince?: number }
+interface Ports {
+  getTab(id: number): Promise<{ url?: string | undefined; active?: boolean | undefined }>;
+  createTab(url: string, ownerId: number): Promise<number>;
+  removeTab(id: number): Promise<void>;
+  focusTab(id: number): Promise<void>;
+  send(id: number, message: Record<string, unknown>): Promise<unknown>;
+  load(): Promise<Record<string, Session>>;
+  save(sessions: Record<string, Session>): Promise<void>;
+  now(): number;
+}
+const storageKey = 'jspider.filecryptSessions';
+
+export function browserFilecryptPorts(): Ports {
+  return {
+    getTab: async id => {
+      const tab = await chrome.tabs.get(id);
+      return { url: tab.pendingUrl || tab.url, active: tab.active };
+    },
+    createTab: async (url, openerTabId) => {
+      const tab = await chrome.tabs.create({ url, active: true, openerTabId });
+      if (tab.id === undefined) throw new Error('Scheda Filecrypt non creata.');
+      return tab.id;
+    },
+    removeTab: id => chrome.tabs.remove(id),
+    focusTab: async id => { await chrome.tabs.update(id, { active: true }); },
+    send: (id, message) => chrome.tabs.sendMessage(id, message),
+    load: async () => ((await chrome.storage.session.get(storageKey))[storageKey] ?? {}) as Record<string, Session>,
+    save: sessions => chrome.storage.session.set({ [storageKey]: sessions }),
+    now: Date.now,
+  };
+}
+
+export class FilecryptSessions {
+  private pending: Promise<unknown> = Promise.resolve();
+  constructor(private readonly ports: Ports) {}
+
+  run(ownerId: number | undefined, value: unknown, action: 'prepare' | 'check' | 'focus' | 'cancel'): Promise<FilecryptResult | null> {
+    const work = this.pending.catch(() => undefined).then(() => this.execute(ownerId, value, action));
+    this.pending = work;
+    return work;
+  }
+
+  private async execute(ownerId: number | undefined, value: unknown, action: 'prepare' | 'check' | 'focus' | 'cancel'): Promise<FilecryptResult | null> {
+    const url = normalizeFilecryptUrl(value);
+    if (!Number.isInteger(ownerId) || !url) throw new Error('Richiesta Filecrypt non valida.');
+    const sessions = await this.ports.load();
+    const key = ownerId + ':' + url;
+    let session = sessions[key];
+    const close = async () => {
+      if (!session) return;
+      const tab = await this.ports.getTab(session.tabId).catch(() => null);
+      if (tab && sameFilecryptContainer(tab.url, session.url)) {
+        await this.ports.removeTab(session.tabId).catch(() => undefined);
+      }
+      delete sessions[key];
+      await this.ports.save(sessions);
+    };
+    if (action === 'cancel') { await close(); return null; }
+    const owner = await this.ports.getTab(ownerId as number);
+    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error('Apri JSpider su un articolo supportato.');
+    if (session && session.ownerUrl !== owner.url) { await close(); session = undefined; }
+    if (!session) {
+      if (action !== 'prepare') throw new Error('Sessione Filecrypt terminata: premi Sblocca per ricominciare.');
+      session = { tabId: await this.ports.createTab(url, ownerId as number), ownerUrl: owner.url, url, createdAt: this.ports.now() };
+      sessions[key] = session;
+      await this.ports.save(sessions);
+    }
+    const tab = await this.ports.getTab(session.tabId).catch(() => null);
+    if (!tab || !sameFilecryptContainer(tab.url, url)) {
+      await close();
+      throw new Error('La scheda Filecrypt è stata chiusa o ha cambiato pagina.');
+    }
+    if (this.ports.now() - session.createdAt > config.sessionTimeoutMs) {
+      await close();
+      throw new Error('Verifica Filecrypt scaduta: premi Sblocca per ricominciare.');
+    }
+    if (action === 'focus' || action === 'prepare') {
+      await this.ports.focusTab(session.tabId);
+      return { state: 'waiting', message: 'Completa la verifica nella scheda Filecrypt. I link verranno recuperati automaticamente.' };
+    }
+    const response = await this.ports.send(session.tabId, { target: 'filecrypt', action: 'read' })
+      .catch(() => null) as { ok?: boolean; data?: FilecryptResult; error?: { message?: string } } | null;
+    if (!response) {
+      session.unavailableSince ??= this.ports.now();
+      await this.ports.save(sessions);
+      if (this.ports.now() - session.unavailableSince > config.readyTimeoutMs) {
+        throw new Error('Filecrypt non risponde. Ricarica JSpider e riprova lo sblocco.');
+      }
+      return { state: 'waiting', message: 'Attendo il caricamento della verifica Filecrypt…' };
+    }
+    if (session.unavailableSince !== undefined) {
+      delete session.unavailableSince;
+      await this.ports.save(sessions);
+    }
+    if (!response.ok || !response.data) throw new Error(response.error?.message ?? 'Lettura Filecrypt non riuscita.');
+    if (response.data.state === 'ready') {
+      await close();
+      if (tab.active) await this.ports.focusTab(ownerId as number).catch(() => undefined);
+    }
+    return response.data;
+  }
+}

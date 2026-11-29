@@ -38,6 +38,11 @@ describe('DDLItalia article integration', () => {
     const html = page(title, false).replace('</div><div id="thx">','<a href="https://filecrypt.cc/Container/ABC.html">Collector</a></div><div id="thx">');
     expect(adapter().readPage(doc(html), primary).variants[0]).toMatchObject({password:'TEST', links:['https://filestore.me/abcdefghijkl/file.rar'], locked:false, linksLoaded:true, unsupportedCollectors:['https://filecrypt.cc/Container/ABC.html'], linkError:expect.stringContaining('Filecrypt')});
   });
+  it('retains Keeplinks for explicit manual unlock without requesting the container', () => {
+    const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
+    const html = page(title, false).replace('</div><div id="thx">','<a href="' + url + '">Mirror</a></div><div id="thx">');
+    expect(adapter().readPage(doc(html), primary).variants[0]?.collectors).toEqual([url]);
+  });
   it('loads only linked matching versions with independent provenance', async () => {
     const d = doc(page(title, true, related('Kokuho - Il Maestro Di Kabuki (2025) HD 720p')));
     const fetcher = vi.fn(async () => new Response(page('Kokuho - Il Maestro Di Kabuki (2025) HD 720p')));

@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { CollectorUnlockController } from '../../src/sidebar/collector-unlock';
+import type { ReleaseVariant } from '../../src/domain/models';
+import type { KeeplinksResult } from '../../src/collectors/keeplinks/protocol';
+
+const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
+const variant = {key:'version',collectors:[url]} as ReleaseVariant;
+describe('manual collector controls', () => {
+  it('rendering candidates never starts requests and an unselected version cannot unlock', () => {
+    const request = vi.fn();
+    const controller = new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved:vi.fn()});
+    const card = document.createElement('article');
+    controller.render(card,'article',variant,false);
+    expect(card.querySelector('button')?.disabled).toBe(true);
+    controller.render(document.createElement('article'),'article',variant,true);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('shows the challenge inline and submits only the manually typed code', async () => {
+    const card=document.createElement('article');
+    const request=vi.fn().mockResolvedValueOnce({state:'captcha',image:'data:image/png;base64,YQ==',message:'Code'})
+      .mockResolvedValueOnce({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    const resolved=vi.fn();
+    let controller:CollectorUnlockController;
+    const render=()=>{card.replaceChildren();controller.render(card,'article',variant,true);};
+    controller=new CollectorUnlockController({request,redraw:render,isActive:()=>true,resolved});
+    render();
+    card.querySelector('button')!.click();
+    await vi.waitFor(()=>expect(card.querySelector('img')).not.toBeNull());
+    const input=card.querySelector('input')!;
+    input.value='jointed';
+    input.dispatchEvent(new Event('input'));
+    card.querySelector('form')!.dispatchEvent(new Event('submit',{cancelable:true}));
+    await vi.waitFor(()=>expect(resolved).toHaveBeenCalledWith('article','version',url,['https://filestore.me/abcdefghijkl']));
+    expect(request.mock.calls[1]).toEqual(['keeplinks.submit',{url,code:'jointed'}]);
+  });
+
+  it('keeps success inside the resolved version after its unlock buttons disappear', async () => {
+    const card=document.createElement('article');
+    const otherCard=document.createElement('article');
+    const current={key:'version',collectors:[url],links:[]} as unknown as ReleaseVariant;
+    const other={key:'other',collectors:[url],links:[]} as unknown as ReleaseVariant;
+    const request=vi.fn().mockResolvedValue({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    let controller:CollectorUnlockController;
+    const render=()=>{
+      card.replaceChildren();otherCard.replaceChildren();
+      controller.render(card,'article',current,true);
+      controller.render(otherCard,'article',other,false);
+    };
+    controller=new CollectorUnlockController({request,redraw:render,isActive:(_identity,key)=>key==='version',
+      resolved(_identity,_key,_url,links){current.links=links;current.collectors=[];}});
+    render();card.querySelector('button')!.click();
+    await vi.waitFor(()=>expect(card.textContent).toContain('1 link recuperato'));
+    expect(card.querySelector('.collector-unlock-result')?.getAttribute('role')).toBe('status');
+    expect(card.querySelector('button')).toBeNull();
+    expect(otherCard.textContent).not.toContain('recuperati');
+    render();
+    expect(card.textContent).toContain('Nessun invio a JD o TaskFlow');
+  });
+
+  it('waits for manual Filecrypt verification, then applies links inside that version', async () => {
+    vi.useFakeTimers();
+    try {
+      const filecrypt='https://filecrypt.cc/Container/638BC8E0AE.html';
+      const current={key:'version',collectors:[filecrypt],links:[]} as unknown as ReleaseVariant;
+      const card=document.createElement('article');
+      const request=vi.fn().mockResolvedValueOnce({state:'waiting',message:'Complete the checkbox'})
+        .mockResolvedValueOnce({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+      const resolved=vi.fn((_identity: string,_key: string,_url: string,links: string[])=>{current.links=links;current.collectors=[];});
+      let controller:CollectorUnlockController;
+      const render=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
+      controller=new CollectorUnlockController({request,redraw:render,isActive:()=>true,resolved});
+      render();
+      expect(card.textContent).toContain('Sblocca Filecrypt');
+      expect(request).not.toHaveBeenCalled();
+      card.querySelector('button')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(card.textContent).toContain('Complete the checkbox');
+      expect(card.querySelector('input')).toBeNull();
+      expect(controller.busy()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(request.mock.calls.map(call=>call[0])).toEqual(['filecrypt.prepare','filecrypt.check']);
+      expect(resolved).toHaveBeenCalledWith('article','version',filecrypt,['https://filestore.me/abcdefghijkl']);
+      expect(card.textContent).toContain('Filecrypt sbloccato: 1 link recuperato');
+      expect(controller.busy()).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('stops Filecrypt polling when the version is deselected', async () => {
+    vi.useFakeTimers();
+    try {
+      const filecrypt='https://filecrypt.cc/Container/638BC8E0AE.html';
+      const current={key:'version',collectors:[filecrypt],links:[]} as unknown as ReleaseVariant;
+      const request=vi.fn().mockResolvedValue({state:'waiting',message:'Verify'});
+      const controller=new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved:vi.fn()});
+      const card=document.createElement('article');
+      controller.render(card,'article',current,true);card.querySelector('button')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      controller.synchronize('article',new Set());
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(request.mock.calls.map(call=>call[0])).toEqual(['filecrypt.prepare','filecrypt.cancel']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['keeplinks','filecrypt'] as const)('does not let an old %s response cancel a replacement session', async provider => {
+    const container=provider==='keeplinks'?url:'https://filecrypt.cc/Container/638BC8E0AE.html';
+    const current={key:'version',collectors:[container],links:[]} as unknown as ReleaseVariant;
+    type Result=KeeplinksResult|{state:'waiting';message:string};
+    let finishOld!:(value:Result)=>void;
+    let finishNew!:(value:Result)=>void;
+    const old=new Promise<Result>(resolve=>{finishOld=resolve;});
+    const next=new Promise<Result>(resolve=>{finishNew=resolve;});
+    const request=vi.fn().mockReturnValueOnce(old).mockResolvedValueOnce(null).mockReturnValueOnce(next).mockResolvedValue(null);
+    const resolved=vi.fn();
+    const controller=new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved});
+    const card=document.createElement('article');
+    controller.render(card,'article',current,true);card.querySelector('button')!.click();
+    controller.synchronize('article',new Set());
+    card.replaceChildren();controller.render(card,'article',current,true);card.querySelector('button')!.click();
+    finishOld(provider==='keeplinks'
+      ?{state:'captcha',image:'data:image/png;base64,YQ==',message:'old'}
+      :{state:'waiting',message:'old'});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(request.mock.calls.map(call=>call[0])).toEqual([provider+'.prepare',provider+'.cancel',provider+'.prepare']);
+    expect(controller.busy()).toBe(true);
+    finishNew({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    await vi.waitFor(()=>expect(resolved).toHaveBeenCalledTimes(1));
+  });
+
+  it('deselection cancels the support session and ignores a late response', async () => {
+    let finish!:(value:KeeplinksResult)=>void;
+    const pending=new Promise<KeeplinksResult>(resolve=>{finish=resolve;});
+    const request=vi.fn().mockReturnValueOnce(pending).mockResolvedValue(null);
+    const resolved=vi.fn();
+    let active=true;
+    const controller=new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>active,resolved});
+    const card=document.createElement('article');
+    controller.render(card,'article',variant,true);
+    card.querySelector('button')!.click();
+    active=false;
+    controller.synchronize('article',new Set());
+    finish({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    await vi.waitFor(()=>expect(controller.busy()).toBe(false));
+    expect(request).toHaveBeenCalledWith('keeplinks.cancel',{url});
+    expect(resolved).not.toHaveBeenCalled();
+  });
+});

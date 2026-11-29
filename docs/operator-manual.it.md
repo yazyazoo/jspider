@@ -151,7 +151,7 @@ In **Host da inviare**, seleziona almeno un host che disponga di link per ogni
 versione scelta. I contatori mostrano i link attualmente disponibili. La
 submission include soltanto i link degli host spuntati.
 
-Su Oltre il Paradiso i link già leggibili si confermano con **Conferma le versioni selezionate**, senza ringraziamenti. Le altre codifiche vengono cercate soltanto per il titolo aperto e filtrate per anno e stagione. Per contenitori Filecrypt/Keeplinks senza link diretti, la scheda indica il limite. [Dettagli](sites-oltreilparadiso.it.md).
+Su Oltre il Paradiso i link già leggibili si confermano con **Conferma le versioni selezionate**, senza ringraziamenti. Le altre codifiche vengono cercate soltanto per il titolo aperto e filtrate per anno e stagione. Per i contenitori usa il pulsante della versione selezionata: [Keeplinks](keeplinks.it.md) mostra il CAPTCHA testuale nel riquadro, [Filecrypt](filecrypt.it.md) apre la verifica nella pagina originale e recupera i link automaticamente. [Dettagli](sites-oltreilparadiso.it.md).
 
 ### Password RAR
 

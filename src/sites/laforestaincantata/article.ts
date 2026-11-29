@@ -1,4 +1,5 @@
 import { normalizeArchiveUrl } from '../../domain/archive-links';
+import { normalizeInteractiveCollectorUrl } from '../../collectors/registry';
 import type { MediaKind, PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { requireSiteDefinition } from '../catalog';
 import type { ArticleAdapter, ThanksFailure, ThanksResult } from '../contracts';
@@ -96,8 +97,9 @@ function readDocument(document: Document, value: string): PageSnapshot {
       ?? (cards.length ? domText(card).trim().split('\n').find((line) => clean(line)) : ''));
     const foundUrls = urls(card);
     const directLinks = foundUrls.map(normalizeArchiveUrl).filter((link): link is string => link !== null);
-    const collectors = foundUrls.map(normalizeLfiCryptUrl).filter((link): link is string => link !== null);
+    const collectors = foundUrls.map(value => normalizeLfiCryptUrl(value) ?? normalizeInteractiveCollectorUrl(value)).filter((link): link is string => link !== null);
     const unsupportedCollectors = foundUrls.filter((url) => {
+      if (normalizeInteractiveCollectorUrl(url)) return false;
       try { return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(url).hostname); }
       catch { return false; }
     });
@@ -189,6 +191,7 @@ function client(document: Document, sourceUrl: string) {
       const errors: string[] = [];
       delete variant.linkError;
       for (const collector of variant.collectors ?? []) {
+        if (normalizeInteractiveCollectorUrl(collector)) continue;
         try {
           links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request(
             `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`,
@@ -197,6 +200,9 @@ function client(document: Document, sourceUrl: string) {
       }
       variant.links = [...new Set(links)];
       if (errors.length) variant.linkError = `LFiCrypt: ${errors.join(' ')}`;
+      if (!variant.links.length && variant.collectors?.some(normalizeInteractiveCollectorUrl)) {
+        variant.linkError = 'Link protetti: sblocca i contenitori nella versione selezionata.';
+      }
       if (variant.unsupportedCollectors?.length) {
         variant.linkError = `${variant.linkError ? `${variant.linkError} ` : ''}Filecrypt non è supportato da JSpider.`;
       }

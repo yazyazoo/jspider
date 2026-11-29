@@ -17,7 +17,15 @@
     "https://titanhd.space/*",
     "https://laforestaincantata.me/*",
     "https://www.ddlitalia.biz/*",
-    "https://oltreilparadiso.fans/*"
+    "https://oltreilparadiso.fans/*",
+    "https://www.keeplinks.org/*",
+    "https://keeplinks.org/*",
+    "https://filecrypt.cc/*",
+    "https://www.filecrypt.cc/*",
+    "https://filecrypt.co/*",
+    "https://www.filecrypt.co/*",
+    "https://filecrypt.to/*",
+    "https://www.filecrypt.to/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -42,6 +50,30 @@
       ],
       "js": [
         "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.keeplinks.org/p*/*",
+        "https://keeplinks.org/p*/*"
+      ],
+      "js": [
+        "keeplinks.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://filecrypt.cc/Container/*",
+        "https://www.filecrypt.cc/Container/*",
+        "https://filecrypt.co/Container/*",
+        "https://www.filecrypt.co/Container/*",
+        "https://filecrypt.to/Container/*",
+        "https://www.filecrypt.to/Container/*"
+      ],
+      "js": [
+        "filecrypt.js"
       ],
       "run_at": "document_idle"
     }

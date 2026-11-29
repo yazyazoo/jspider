@@ -18,6 +18,84 @@
     }
   }
 
+  // src/collectors/keeplinks/config.json
+  var config_default = {
+    origins: [
+      "https://www.keeplinks.org",
+      "https://keeplinks.org"
+    ],
+    matches: [
+      "https://www.keeplinks.org/p*/*",
+      "https://keeplinks.org/p*/*"
+    ],
+    containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+    captchaPath: "/coolcaptcha/captcha.php",
+    timeoutMs: 12e3,
+    maxHtmlBytes: 2097152,
+    maxImageBytes: 262144
+  };
+
+  // src/collectors/keeplinks/protocol.ts
+  function normalizeKeeplinksUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+      return config_default.origins[0] + url.pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  // src/collectors/filecrypt/config.json
+  var config_default2 = {
+    origins: [
+      "https://filecrypt.cc",
+      "https://www.filecrypt.cc",
+      "https://filecrypt.co",
+      "https://www.filecrypt.co",
+      "https://filecrypt.to",
+      "https://www.filecrypt.to"
+    ],
+    matches: [
+      "https://filecrypt.cc/Container/*",
+      "https://www.filecrypt.cc/Container/*",
+      "https://filecrypt.co/Container/*",
+      "https://www.filecrypt.co/Container/*",
+      "https://filecrypt.to/Container/*",
+      "https://www.filecrypt.to/Container/*"
+    ],
+    containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+    maxPayloadBytes: 2097152,
+    maxLinks: 1e4,
+    pollMs: 1500,
+    sessionTimeoutMs: 3e5,
+    readyTimeoutMs: 15e3
+  };
+
+  // src/collectors/filecrypt/protocol.ts
+  function normalizeFilecryptUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+      return url.origin + url.pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  // src/collectors/registry.ts
+  function resolveCollector(value) {
+    const keeplinks = normalizeKeeplinksUrl(value);
+    if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
+    const filecrypt = normalizeFilecryptUrl(value);
+    return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+  }
+  function normalizeInteractiveCollectorUrl(value) {
+    return resolveCollector(value)?.url ?? null;
+  }
+
   // src/domain/technical.ts
   var RESOLUTION_PROFILES = [
     { maxWidth: 640, maxHeight: 360, resolution: 360 },
@@ -370,13 +448,15 @@ ${value}
     const mediaKind = new URL(sourceUrl).pathname.startsWith("/serie-tv/") ? "tv" : "movie";
     const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
     const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
-    const collectors = urls2.filter((value2) => {
+    const containers = urls2.filter((value2) => {
       try {
         return /(?:^|\.)filecrypt\.(?:cc|co|to)$|(?:^|\.)keeplinks\.(?:org|co)$/i.test(new URL(value2).hostname);
       } catch {
         return false;
       }
     });
+    const collectors = containers.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
+    const unsupportedCollectors = containers.filter((url) => !normalizeInteractiveCollectorUrl(url));
     const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].map(plainText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
     const hasVideoSection = (value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2);
     const report = reports[0] ?? (hasVideoSection(text) ? text : "");
@@ -402,11 +482,12 @@ ${value}
       links,
       linksLoaded: true,
       technical,
-      unsupportedCollectors: collectors,
+      collectors,
+      unsupportedCollectors,
       ...mediaKind === "tv" ? { technicalSample: true } : {},
       ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
-      ...!links.length && collectors.length ? {
-        linkError: "Contenitore " + (collectors.some((url) => /keeplinks/i.test(url)) ? "Keeplinks" : "Filecrypt") + " non supportato: servono link diretti Filestore o Terabytez."
+      ...!links.length && containers.length ? {
+        linkError: collectors.length ? "Link protetti: sblocca " + [...new Set(collectors.map((url) => resolveCollector(url).label))].join("/") + " nella versione selezionata." : "Filecrypt non supportato: servono link diretti Filestore o Terabytez."
       } : {}
     };
     return {
@@ -622,7 +703,9 @@ ${value}
     })[0] ?? "";
     const locked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]')) || /necessario ringraziare per visualizzare/i.test(domText(story));
     const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+    const collectors = urls2.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
     const unsupportedCollectors = urls2.filter((value2) => {
+      if (normalizeInteractiveCollectorUrl(value2)) return false;
       try {
         return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(value2).hostname);
       } catch {
@@ -643,6 +726,7 @@ ${value}
       linksLoaded: !locked,
       locked,
       technical: parseTextReport(report, hint),
+      collectors,
       unsupportedCollectors,
       ...unsupportedCollectors.length ? { linkError: "Filecrypt non \xE8 supportato da JSpider." } : {},
       ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
@@ -907,8 +991,9 @@ ${value}
       const label = clean3(card.querySelector(".film-version-card-read__badge,.film-version-card-read__title,.film-version-name,.film-version-title,.film-version-card__title")?.textContent ?? card.querySelector("[data-report-panel] .film-version-report__title")?.textContent?.replace(/^Report\s*-\s*/i, "") ?? (cards.length ? domText(card).trim().split("\n").find((line) => clean3(line)) : ""));
       const foundUrls2 = urls(card);
       const directLinks = foundUrls2.map(normalizeArchiveUrl).filter((link) => link !== null);
-      const collectors = foundUrls2.map(normalizeLfiCryptUrl).filter((link) => link !== null);
+      const collectors = foundUrls2.map((value2) => normalizeLfiCryptUrl(value2) ?? normalizeInteractiveCollectorUrl(value2)).filter((link) => link !== null);
       const unsupportedCollectors = foundUrls2.filter((url) => {
+        if (normalizeInteractiveCollectorUrl(url)) return false;
         try {
           return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(url).hostname);
         } catch {
@@ -1009,6 +1094,7 @@ ${value}
         const errors = [];
         delete variant.linkError;
         for (const collector of variant.collectors ?? []) {
+          if (normalizeInteractiveCollectorUrl(collector)) continue;
           try {
             links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request(
               `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`
@@ -1019,6 +1105,9 @@ ${value}
         }
         variant.links = [...new Set(links)];
         if (errors.length) variant.linkError = `LFiCrypt: ${errors.join(" ")}`;
+        if (!variant.links.length && variant.collectors?.some(normalizeInteractiveCollectorUrl)) {
+          variant.linkError = "Link protetti: sblocca i contenitori nella versione selezionata.";
+        }
         if (variant.unsupportedCollectors?.length) {
           variant.linkError = `${variant.linkError ? `${variant.linkError} ` : ""}Filecrypt non \xE8 supportato da JSpider.`;
         }
