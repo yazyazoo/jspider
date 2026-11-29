@@ -26,7 +26,7 @@ package.
 
 ## Prima di aprire la sidebar
 
-1. Apri la pagina del singolo titolo su TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz o LostPlanet.
+1. Apri la pagina del singolo titolo su TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz, LostPlanet o HDItaliaBits.
 2. Verifica che TaskFlow e TMDB siano configurati. MDBList è facoltativo e
    aggiunge rating e premi. Emby è facoltativo e richiede
    `embyBaseUrl` ed `embyToken` in `config.local.json`.

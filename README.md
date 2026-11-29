@@ -34,9 +34,9 @@ Alternatively, clone the repository and load the already compiled
 `dist/config.local.json` from the included example before use; that local file
 is ignored by Git.
 
-Current article support: TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz and LostPlanet. DDLItalia reads MediaInfo from the open article and linked versions of the same title/season; archive links are unlocked by thanking the selected articles. The general article index is not queried.
+Current article support: TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz, LostPlanet and HDItaliaBits. DDLItalia reads MediaInfo from the open article and linked versions of the same title/season; archive links are unlocked by thanking the selected articles. The general article index is not queried.
 
-[New film/TV site adapters and usage](docs/sites-dle.md).
+[New film/TV site adapters and usage](docs/sites-dle.md). [HDItaliaBits](docs/sites-hditaliabits.md).
 
 ## Development
 

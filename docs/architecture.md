@@ -128,3 +128,5 @@ build.
 The ClubNews, CtrlHits, MondoWarezz and LostPlanet profiles share src/sites/dle for parsing, same-title discovery and selected-article thanks. Their selectors/category paths remain in separate JSON profiles. Pure title/year/season identity is shared in src/domain/release-identity.ts with Oltre il Paradiso. [Behavior and validation](sites-dle.md).
 
 Toolbar opening also uses resolveArticleModule: the registry, content script and browser action share the same site recognition.
+
+HDItaliaBits supplies a dedicated quality-panel reader to the shared DLE adapter. Each panel is parsed in an isolated inert DOM copy, preserving its own report and links. Thanks requests are grouped by article and confirmed for every selected quality. [HDItaliaBits](sites-hditaliabits.md).

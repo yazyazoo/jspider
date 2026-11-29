@@ -126,5 +126,21 @@
       "article": true,
       "search": false
     }
+  },
+  {
+    "siteId": "hditaliabits",
+    "siteName": "HDItaliaBits",
+    "origins": [
+      "https://hditaliabits.online"
+    ],
+    "articleMatches": [
+      "https://hditaliabits.online/*.html",
+      "https://hditaliabits.online/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
   }
 ]

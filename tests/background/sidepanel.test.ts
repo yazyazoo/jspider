@@ -3,6 +3,7 @@ import { handleActionClick, isSupportedOverlayUrl } from '../../src/background/s
 
 describe('JSpider action routing', () => {
   it.each([
+    'https://hditaliabits.online/595093-coyote-vs-acme.html',
     'https://clubnews.biz/film/filmhd-1080/123-film-2026.html',
     'https://www.clubnews.biz/sezione-serie-tv/serie-tv-hd/124-serie-2026.html',
     'https://ctrlhits.online/films-hd/1080p/125-film-2026.html',

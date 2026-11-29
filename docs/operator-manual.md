@@ -25,7 +25,7 @@ directly and provides no package deletion or rollback command.
 
 ## Before opening the sidebar
 
-1. Open a supported single-title page on TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz or LostPlanet.
+1. Open a supported single-title page on TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz, LostPlanet or HDItaliaBits.
 2. Confirm that TaskFlow and TMDB are configured. MDBList is optional and adds
    ratings and awards. Emby is optional and requires
    `embyBaseUrl` and `embyToken` in `config.local.json`.

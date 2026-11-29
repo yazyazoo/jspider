@@ -1,0 +1,25 @@
+{
+  "titleSelector": ".short-item .short-head h1",
+  "bodySelector": ".short-item .full-text",
+  "relatedSelector": ".oq-item a[href]",
+  "thanksSelector": "#thx [onclick*=\"tanksForNews\"], .dl-picker__locked [data-dl-action=\"thanks\"]",
+  "categorySelector": ".short-item .short-bottom a[href]",
+  "moviePaths": [
+    "/film/"
+  ],
+  "tvPaths": [
+    "/televisione-serie-tv/"
+  ],
+  "featuredPaths": [
+    "/"
+  ],
+  "excludedPaths": [
+    "/musica/",
+    "/software/",
+    "/giochi/",
+    "/anime/",
+    "/documentari/",
+    "/sport/",
+    "/programmi-tv/"
+  ]
+}

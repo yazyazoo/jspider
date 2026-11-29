@@ -130,3 +130,5 @@ o appartenenti a origini diverse bloccano la build.
 I profili ClubNews, CtrlHits, MondoWarezz e LostPlanet condividono src/sites/dle per parsing, scoperta codifiche dello stesso titolo e ringraziamento dei selezionati. Selettori e categorie restano nei rispettivi profili JSON. Il confronto puro titolo/anno/stagione è in src/domain/release-identity.ts ed è condiviso con Oltre il Paradiso. [Flusso e verifiche](sites-dle.it.md).
 
 Anche l’apertura dall’icona usa resolveArticleModule: registro, content script e azione browser condividono ora lo stesso riconoscimento dei siti.
+
+HDItaliaBits fornisce un lettore dei pannelli qualità all’adapter DLE condiviso. Ogni pannello viene letto in una copia DOM inerte e isolata, mantenendo i propri report e link. I ringraziamenti sono raggruppati per articolo e confermati per ogni qualità selezionata. [HDItaliaBits](sites-hditaliabits.it.md).

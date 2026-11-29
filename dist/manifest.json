@@ -23,6 +23,7 @@
     "https://ctrlhits.online/*",
     "https://mondowarezz.cz/*",
     "https://lostplanet.online/*",
+    "https://hditaliabits.online/*",
     "https://www.keeplinks.org/*",
     "https://keeplinks.org/*",
     "https://filecrypt.cc/*",
@@ -61,7 +62,9 @@
         "https://mondowarezz.cz/*.html",
         "https://mondowarezz.cz/index.php*",
         "https://lostplanet.online/*.html",
-        "https://lostplanet.online/index.php*"
+        "https://lostplanet.online/index.php*",
+        "https://hditaliabits.online/*.html",
+        "https://hditaliabits.online/index.php*"
       ],
       "js": [
         "content.js"
@@ -110,7 +113,8 @@
         "https://www.clubnews.biz/*",
         "https://ctrlhits.online/*",
         "https://mondowarezz.cz/*",
-        "https://lostplanet.online/*"
+        "https://lostplanet.online/*",
+        "https://hditaliabits.online/*"
       ]
     }
   ]

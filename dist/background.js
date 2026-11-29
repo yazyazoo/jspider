@@ -815,15 +815,31 @@ var catalog_default = [
       article: true,
       search: false
     }
+  },
+  {
+    siteId: "hditaliabits",
+    siteName: "HDItaliaBits",
+    origins: [
+      "https://hditaliabits.online"
+    ],
+    articleMatches: [
+      "https://hditaliabits.online/*.html",
+      "https://hditaliabits.online/index.php*"
+    ],
+    searchMatches: [],
+    capabilities: {
+      article: true,
+      search: false
+    }
   }
 ];
 
 // src/sites/catalog.ts
 var siteDefinitions = catalog_default;
 function requireSiteDefinition(siteId) {
-  const definition8 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
-  if (!definition8) throw new Error(`Unknown site definition: ${siteId}`);
-  return definition8;
+  const definition9 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
+  if (!definition9) throw new Error(`Unknown site definition: ${siteId}`);
+  return definition9;
 }
 
 // src/domain/release-identity.ts
@@ -858,9 +874,9 @@ function potentialMatch(left, right) {
 }
 
 // src/sites/dle/urls.ts
-function createUrlPolicy(definition8, profile) {
-  const canonicalOrigin = definition8.origins[0];
-  const hosts = definition8.origins.map((origin) => new URL(origin).hostname);
+function createUrlPolicy(definition9, profile) {
+  const canonicalOrigin = definition9.origins[0];
+  const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
   const excluded = (path) => profile.excludedPaths.some((prefix) => path.includes(prefix));
   const kind = (path) => {
     if (excluded(path)) return null;
@@ -871,7 +887,7 @@ function createUrlPolicy(definition8, profile) {
   function checked(value, legacy = false) {
     const url = new URL(value);
     if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
-      throw new Error("Origine " + definition8.siteName + " non autorizzata.");
+      throw new Error("Origine " + definition9.siteName + " non autorizzata.");
     }
     return url;
   }
@@ -884,12 +900,12 @@ function createUrlPolicy(definition8, profile) {
     if (url.pathname === "/index.php") {
       const ids = url.searchParams.getAll("newsid");
       if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
-        throw new Error("Apri un articolo " + definition8.siteName + ".");
+        throw new Error("Apri un articolo " + definition9.siteName + ".");
       }
       return canonicalOrigin + "/index.php?newsid=" + ids[0];
     }
     if (!id(value) || excluded(url.pathname) || !kind(url.pathname) && !profile.featuredPaths.some((prefix) => url.pathname.startsWith(prefix))) {
-      throw new Error("Sono supportati soltanto articoli film e serie TV di " + definition8.siteName + ".");
+      throw new Error("Sono supportati soltanto articoli film e serie TV di " + definition9.siteName + ".");
     }
     return canonicalOrigin + url.pathname;
   }
@@ -1209,8 +1225,8 @@ function parseTextReport(report, label) {
 
 // src/sites/dle/read.ts
 var clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-function parseDleArticle(document, value, definition8, profile) {
-  const policy = createUrlPolicy(definition8, profile);
+function parseDleArticle(document, value, definition9, profile) {
+  const policy = createUrlPolicy(definition9, profile);
   let sourceUrl2 = policy.normalize(value);
   const id = policy.id(sourceUrl2);
   const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? document.querySelector('meta[property="og:url"]')?.getAttribute("content");
@@ -1227,7 +1243,7 @@ function parseDleArticle(document, value, definition8, profile) {
   }
   const label = clean2(document.querySelector(profile.titleSelector)?.textContent);
   const body = document.querySelector(profile.bodySelector);
-  if (!body || !label) throw new Error("Articolo " + definition8.siteName + " non leggibile: verifica pagina e accesso.");
+  if (!body || !label) throw new Error("Articolo " + definition9.siteName + " non leggibile: verifica pagina e accesso.");
   const mediaKind = policy.mediaKind(document, sourceUrl2);
   const text = domText(body);
   const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
@@ -1258,7 +1274,7 @@ function parseDleArticle(document, value, definition8, profile) {
   });
   const password2 = clean2(text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "");
   const variant = {
-    key: definition8.siteId + ":" + id,
+    key: definition9.siteId + ":" + id,
     articleId: id,
     articleUrl: sourceUrl2,
     packageName: label,
@@ -1276,8 +1292,8 @@ function parseDleArticle(document, value, definition8, profile) {
     } : {}
   };
   return { identity: identity3, snapshot: {
-    siteId: definition8.siteId,
-    siteName: definition8.siteName,
+    siteId: definition9.siteId,
+    siteName: definition9.siteName,
     sourceUrl: sourceUrl2,
     title: identity3.title,
     year: identity3.year,
@@ -1301,8 +1317,8 @@ var config_default3 = {
 };
 
 // src/sites/dle/network.ts
-function createDleClient(document, value, definition8, profile) {
-  const policy = createUrlPolicy(definition8, profile);
+function createDleClient(document, value, definition9, profile, reader = parseDleArticle) {
+  const policy = createUrlPolicy(definition9, profile);
   const origin = policy.checked(value).origin;
   const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
   async function request2(value2, init = {}) {
@@ -1318,21 +1334,21 @@ function createDleClient(document, value, definition8, profile) {
       cache: "no-store",
       signal: AbortSignal.timeout(config_default3.timeoutMs)
     });
-    if (!response.ok) throw new Error(definition8.siteName + " non disponibile (HTTP " + response.status + ").");
+    if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
     if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
     return response.text();
   }
   const readDocument4 = async (url) => new parser().parseFromString(await request2(url), "text/html");
   const read = async (url) => {
     const target = policy.normalize(url);
-    return parseDleArticle(await readDocument4(target), target, definition8, profile);
+    return reader(await readDocument4(target), target, definition9, profile);
   };
   return { request: request2, read, readDocument: readDocument4 };
 }
 
 // src/sites/dle/article.ts
-function createDleAdapter(definition8, profile) {
-  const policy = createUrlPolicy(definition8, profile);
+function createDleAdapter(definition9, profile, reader = parseDleArticle) {
+  const policy = createUrlPolicy(definition9, profile);
   const states4 = /* @__PURE__ */ new WeakMap();
   const revisions2 = /* @__PURE__ */ new WeakMap();
   const fingerprint = (document) => [profile.titleSelector, profile.bodySelector, profile.categorySelector].map((selector) => [...document.querySelectorAll(selector)].map((node) => node.innerHTML).join("\n")).join("\n");
@@ -1345,7 +1361,7 @@ function createDleAdapter(definition8, profile) {
     const url = policy.normalize(value);
     const old = states4.get(document);
     if (old && old.fingerprint === fingerprint(document) && policy.id(old.primary.snapshot.sourceUrl) === policy.id(url)) return old;
-    const primary = parseDleArticle(document, value, definition8, profile);
+    const primary = reader(document, value, definition9, profile);
     return { primary, pages: /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]), fingerprint: fingerprint(document), warnings: [] };
   }
   function readPage5(document, value) {
@@ -1373,7 +1389,7 @@ function createDleAdapter(definition8, profile) {
     }
     if (canDiscover) collect(document, profile.relatedSelector);
     else state.warnings.push("Altre codifiche non aggregate: anno o stagione non identificati.");
-    const client3 = createDleClient(document, value, definition8, profile);
+    const client3 = createDleClient(document, value, definition9, profile, reader);
     if (canDiscover && !targets.size && profile.searchResultSelector) {
       let pages2 = 1;
       for (let page = 1; page <= Math.min(pages2, config_default3.maxSearchPages); page++) {
@@ -1435,17 +1451,30 @@ function createDleAdapter(definition8, profile) {
     }
     const revision = (revisions2.get(document) ?? 0) + 1;
     revisions2.set(document, revision);
-    const client3 = createDleClient(document, value, definition8, profile);
+    const client3 = createDleClient(document, value, definition9, profile, reader);
     const thanked = [], already = [], failed = [];
+    const groups = /* @__PURE__ */ new Map();
     for (const key of selected) {
-      const variant = variants.find((variant2) => variant2.key === key);
+      const url = variants.find((variant) => variant.key === key).articleUrl;
+      groups.set(url, [...groups.get(url) ?? [], key]);
+    }
+    const remember = (page) => {
+      state.pages.set(page.snapshot.sourceUrl, page);
+      if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
+    };
+    for (const [articleUrl, keys] of groups) {
+      const variant = variants.find((variant2) => variant2.key === keys[0]);
       try {
-        let page = await client3.read(variant.articleUrl);
+        let page = await client3.read(articleUrl);
         if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
         if (fingerprint(document) !== state.fingerprint) throw new Error("Articolo modificato: aggiorna JSpider.");
-        state.pages.set(page.snapshot.sourceUrl, page);
-        if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
-        const locked = page.snapshot.variants[0].locked;
+        remember(page);
+        const selectedVariants = () => keys.map((key) => {
+          const fresh = page.snapshot.variants.find((variant2) => variant2.key === key);
+          if (!fresh) throw new Error("Versione non pi\xF9 disponibile: aggiorna JSpider.");
+          return fresh;
+        });
+        const locked = selectedVariants().some((variant2) => variant2.locked);
         if (locked) {
           let postError;
           try {
@@ -1457,25 +1486,25 @@ function createDleAdapter(definition8, profile) {
           } catch (reason) {
             postError = reason;
           }
-          page = await client3.read(variant.articleUrl);
-          if (!sameIdentity(state.primary.identity, page.identity) || page.snapshot.variants[0].locked) {
-            throw postError ?? new Error("Ringraziamento non confermato da " + definition8.siteName + ".");
+          page = await client3.read(articleUrl);
+          if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
+          remember(page);
+          if (selectedVariants().some((variant2) => variant2.locked)) {
+            throw postError ?? new Error("Ringraziamento non confermato da " + definition9.siteName + ".");
           }
         }
-        state.pages.set(page.snapshot.sourceUrl, page);
-        if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
-        (locked ? thanked : already).push(key);
+        (locked ? thanked : already).push(...keys);
       } catch (reason) {
-        failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
+        failed.push(...keys.map((key) => ({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." })));
       }
     }
     if (revisions2.get(document) === revision && fingerprint(document) === state.fingerprint) states4.set(document, state);
     return { context: readPage5(document, value), thanks: { thanked, already, failed } };
   }
   return {
-    id: definition8.siteId,
-    name: definition8.siteName,
-    patterns: [...definition8.articleMatches],
+    id: definition9.siteId,
+    name: definition9.siteName,
+    patterns: [...definition9.articleMatches],
     matches(value) {
       try {
         return Boolean(policy.normalize(value));
@@ -1490,8 +1519,83 @@ function createDleAdapter(definition8, profile) {
   };
 }
 
-// src/sites/clubnews/profile.json
+// src/sites/hditaliabits/read.ts
+function parseHdiArticle(document, value, definition9, profile) {
+  const primary = parseDleArticle(document, value, definition9, profile);
+  const picker = document.querySelector(profile.bodySelector)?.querySelector(".dl-picker");
+  if (!picker) return primary;
+  const articleId2 = primary.snapshot.variants[0].articleId;
+  if (picker.getAttribute("data-dl-page") !== articleId2) throw new Error("Selettore versioni di un altro articolo.");
+  const panels = [...picker.querySelectorAll(".dl-picker__detail[data-dl-quality]")];
+  if (!panels.length) throw new Error("Versioni HDItaliaBits non leggibili.");
+  const seen = /* @__PURE__ */ new Set();
+  const warnings = [];
+  const variants = panels.map((panel) => {
+    const quality = panel.getAttribute("data-dl-quality")?.trim() ?? "";
+    const seasonPanel = panel.closest(".dl-picker__season[data-dl-season]");
+    const rawSeason = seasonPanel?.getAttribute("data-dl-season");
+    const season = primary.snapshot.mediaKind === "tv" && rawSeason != null ? Number(rawSeason) : void 0;
+    if (season !== void 0 && (!/^[0-9]+$/.test(rawSeason) || !Number.isSafeInteger(season))) {
+      throw new Error("Stagione HDItaliaBits non valida.");
+    }
+    const suffix = (season === void 0 ? "" : "s" + season + ":") + quality;
+    if (!quality || seen.has(suffix)) throw new Error("Identificatore versione HDItaliaBits ambiguo.");
+    seen.add(suffix);
+    const button = [...(seasonPanel ?? picker).querySelectorAll(".dl-picker__version[data-dl-quality]")].find((node) => node.getAttribute("data-dl-quality") === quality);
+    const packageName = panel.getAttribute("data-dl-package")?.trim() || button?.getAttribute("title")?.trim();
+    const label = button?.getAttribute("title")?.trim() || packageName;
+    if (!label) throw new Error("Nome versione HDItaliaBits mancante.");
+    const copy = document.cloneNode(true);
+    copy.querySelector(profile.titleSelector).textContent = label;
+    copy.querySelector(profile.bodySelector).replaceChildren(panel.cloneNode(true));
+    const parsed = parseDleArticle(copy, value, definition9, profile);
+    warnings.push(...(parsed.snapshot.warnings ?? []).map((warning) => label + ": " + warning));
+    return {
+      ...parsed.snapshot.variants[0],
+      packageName,
+      key: definition9.siteId + ":" + articleId2 + ":" + suffix,
+      ...season === void 0 ? {} : { season }
+    };
+  });
+  return { identity: primary.identity, snapshot: { ...primary.snapshot, variants, warnings: [...new Set(warnings)] } };
+}
+
+// src/sites/hditaliabits/profile.json
 var profile_default = {
+  titleSelector: ".short-item .short-head h1",
+  bodySelector: ".short-item .full-text",
+  relatedSelector: ".oq-item a[href]",
+  thanksSelector: '#thx [onclick*="tanksForNews"], .dl-picker__locked [data-dl-action="thanks"]',
+  categorySelector: ".short-item .short-bottom a[href]",
+  moviePaths: [
+    "/film/"
+  ],
+  tvPaths: [
+    "/televisione-serie-tv/"
+  ],
+  featuredPaths: [
+    "/"
+  ],
+  excludedPaths: [
+    "/musica/",
+    "/software/",
+    "/giochi/",
+    "/anime/",
+    "/documentari/",
+    "/sport/",
+    "/programmi-tv/"
+  ]
+};
+
+// src/sites/hditaliabits/module.ts
+var definition = requireSiteDefinition("hditaliabits");
+var hdiItaliaBitsModule = {
+  definition,
+  article: createDleAdapter(definition, profile_default, parseHdiArticle)
+};
+
+// src/sites/clubnews/profile.json
+var profile_default2 = {
   titleSelector: "#news-title",
   bodySelector: "#dle-content > .Dwrapper:first-child .entry-content",
   relatedSelector: "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
@@ -1526,14 +1630,14 @@ var profile_default = {
 };
 
 // src/sites/clubnews/module.ts
-var definition = requireSiteDefinition("clubnews");
+var definition2 = requireSiteDefinition("clubnews");
 var clubNewsModule = {
-  definition,
-  article: createDleAdapter(definition, profile_default)
+  definition: definition2,
+  article: createDleAdapter(definition2, profile_default2)
 };
 
 // src/sites/ctrlhits/profile.json
-var profile_default2 = {
+var profile_default3 = {
   titleSelector: "#news-title",
   bodySelector: "#thx",
   relatedSelector: ".relate2 > li > a[href]",
@@ -1563,14 +1667,14 @@ var profile_default2 = {
 };
 
 // src/sites/ctrlhits/module.ts
-var definition2 = requireSiteDefinition("ctrlhits");
+var definition3 = requireSiteDefinition("ctrlhits");
 var ctrlHitsModule = {
-  definition: definition2,
-  article: createDleAdapter(definition2, profile_default2)
+  definition: definition3,
+  article: createDleAdapter(definition3, profile_default3)
 };
 
 // src/sites/mondowarezz/profile.json
-var profile_default3 = {
+var profile_default4 = {
   titleSelector: "#dle-content article.full .fone",
   bodySelector: "#dle-content article.full .locandina-short > #thx",
   relatedSelector: "#dle-content article.full ul.relate2 > li > a",
@@ -1595,14 +1699,14 @@ var profile_default3 = {
 };
 
 // src/sites/mondowarezz/module.ts
-var definition3 = requireSiteDefinition("mondowarezz");
+var definition4 = requireSiteDefinition("mondowarezz");
 var mondowarezzModule = {
-  definition: definition3,
-  article: createDleAdapter(definition3, profile_default3)
+  definition: definition4,
+  article: createDleAdapter(definition4, profile_default4)
 };
 
 // src/sites/lostplanet/profile.json
-var profile_default4 = {
+var profile_default5 = {
   titleSelector: "#news-title",
   bodySelector: "#dle-content article.story.full .story_c",
   relatedSelector: "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
@@ -1627,14 +1731,14 @@ var profile_default4 = {
 };
 
 // src/sites/lostplanet/module.ts
-var definition4 = requireSiteDefinition("lostplanet");
-var lostPlanetModule = { definition: definition4, article: createDleAdapter(definition4, profile_default4) };
+var definition5 = requireSiteDefinition("lostplanet");
+var lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
 
 // src/sites/oltreilparadiso/urls.ts
-var definition5 = requireSiteDefinition("oltreilparadiso");
+var definition6 = requireSiteDefinition("oltreilparadiso");
 function normalizeArticleUrl(value) {
   const url = new URL(value);
-  if (!definition5.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+  if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
     throw new Error("Apri una scheda Film o Serie TV di Oltre il Paradiso.");
   }
   return url.origin + url.pathname;
@@ -1701,7 +1805,7 @@ function parseArticle(document, value) {
   }
   const password2 = clean3(labelledPassword) || text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] || "";
   const variant = {
-    key: definition5.siteId + ":" + id,
+    key: definition6.siteId + ":" + id,
     articleId: id,
     articleUrl: sourceUrl2,
     packageName: label,
@@ -1720,8 +1824,8 @@ function parseArticle(document, value) {
   return {
     identity: identity3,
     snapshot: {
-      siteId: definition5.siteId,
-      siteName: definition5.siteName,
+      siteId: definition6.siteId,
+      siteName: definition6.siteName,
       sourceUrl: sourceUrl2,
       title: identity3.title,
       year: identity3.year,
@@ -1860,9 +1964,9 @@ async function loadPage(document, value) {
   return readPage(document, value);
 }
 var oltreIlParadisoAdapter = {
-  id: definition5.siteId,
-  name: definition5.siteName,
-  patterns: [...definition5.articleMatches],
+  id: definition6.siteId,
+  name: definition6.siteName,
+  patterns: [...definition6.articleMatches],
   matches: matchesArticleUrl,
   normalizeUrl: normalizeArticleUrl,
   readPage,
@@ -1870,11 +1974,11 @@ var oltreIlParadisoAdapter = {
 };
 
 // src/sites/oltreilparadiso/module.ts
-var oltreIlParadisoModule = { definition: definition5, article: oltreIlParadisoAdapter };
+var oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
 
 // src/sites/ddlitalia/article.ts
-var definition6 = requireSiteDefinition("ddlitalia");
-var ORIGIN = definition6.origins[0];
+var definition7 = requireSiteDefinition("ddlitalia");
+var ORIGIN = definition7.origins[0];
 var MAX_RELATED = 20;
 var states2 = /* @__PURE__ */ new WeakMap();
 var clean4 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
@@ -1959,8 +2063,8 @@ function readDocument(document, value) {
     ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
   };
   return {
-    siteId: definition6.siteId,
-    siteName: definition6.siteName,
+    siteId: definition7.siteId,
+    siteName: definition7.siteName,
     sourceUrl: sourceUrl2,
     title: info.title,
     year: info.year,
@@ -2106,9 +2210,9 @@ async function thankSelected(document, value, variantKeys) {
   return { context: readPage2(document, value), thanks: { thanked, already, failed } };
 }
 var ddlItaliaAdapter = {
-  id: definition6.siteId,
-  name: definition6.siteName,
-  patterns: [...definition6.articleMatches],
+  id: definition7.siteId,
+  name: definition7.siteName,
+  patterns: [...definition7.articleMatches],
   matches(value) {
     try {
       return Boolean(normalizeUrl(value));
@@ -2152,14 +2256,14 @@ async function resolveLfiCrypt(value, request2) {
 }
 
 // src/sites/laforestaincantata/urls.ts
-var definition7 = requireSiteDefinition("laforestaincantata");
+var definition8 = requireSiteDefinition("laforestaincantata");
 function normalizeUrl2(value) {
   const url = new URL(value);
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
     throw new Error("Apri un articolo della Foresta Incantata.");
   }
   url.protocol = "https:";
-  if (!definition7.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
+  if (!definition8.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
   return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
 }
 
@@ -2737,7 +2841,8 @@ var siteModules = [
   clubNewsModule,
   ctrlHitsModule,
   mondowarezzModule,
-  lostPlanetModule
+  lostPlanetModule,
+  hdiItaliaBitsModule
 ];
 function resolveArticleModule(url, modules = siteModules) {
   const matches = modules.filter((module) => {

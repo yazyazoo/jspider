@@ -13,6 +13,7 @@ describe('site catalog', () => {
       'ctrlhits',
       'mondowarezz',
       'lostplanet',
+      'hditaliabits',
     ]);
 
     for (const definition of siteDefinitions) {

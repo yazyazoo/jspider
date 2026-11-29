@@ -9,7 +9,8 @@ import config from './config.json';
 
 interface State { primary: DlePage; pages: Map<string, DlePage>; fingerprint: string; warnings: string[] }
 
-export function createDleAdapter(definition: SiteDefinition, profile: DleProfile): ArticleAdapter {
+export function createDleAdapter(definition: SiteDefinition, profile: DleProfile,
+  reader: typeof parseDleArticle = parseDleArticle): ArticleAdapter {
   const policy = createUrlPolicy(definition, profile);
   const states = new WeakMap<Document, State>();
   const revisions = new WeakMap<Document, number>();
@@ -24,7 +25,7 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
     const old = states.get(document);
     if (old && old.fingerprint === fingerprint(document)
       && policy.id(old.primary.snapshot.sourceUrl) === policy.id(url)) return old;
-    const primary = parseDleArticle(document, value, definition, profile);
+    const primary = reader(document, value, definition, profile);
     return { primary, pages: new Map([[primary.snapshot.sourceUrl, primary]]), fingerprint: fingerprint(document), warnings: [] };
   }
   function readPage(document: Document, value: string): PageSnapshot { return snapshot(stateFor(document, value)); }
@@ -50,7 +51,7 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
     }
     if (canDiscover) collect(document, profile.relatedSelector);
     else state.warnings.push('Altre codifiche non aggregate: anno o stagione non identificati.');
-    const client = createDleClient(document, value, definition, profile);
+    const client = createDleClient(document, value, definition, profile, reader);
     if (canDiscover && !targets.size && profile.searchResultSelector) {
       let pages = 1;
       for (let page = 1; page <= Math.min(pages, config.maxSearchPages); page++) {
@@ -105,18 +106,30 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
     }
     const revision = (revisions.get(document) ?? 0) + 1;
     revisions.set(document, revision);
-    const client = createDleClient(document, value, definition, profile);
+    const client = createDleClient(document, value, definition, profile, reader);
     const thanked: string[] = [], already: string[] = [], failed: Array<{ key: string; error: string }> = [];
+    const groups = new Map<string, string[]>();
     for (const key of selected) {
-      const variant = variants.find(variant => variant.key === key)!;
+      const url = variants.find(variant => variant.key === key)!.articleUrl!;
+      groups.set(url, [...(groups.get(url) ?? []), key]);
+    }
+    const remember = (page: DlePage) => {
+      state.pages.set(page.snapshot.sourceUrl, page);
+      if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
+    };
+    for (const [articleUrl, keys] of groups) {
+      const variant = variants.find(variant => variant.key === keys[0])!;
       try {
-        let page = await client.read(variant.articleUrl!);
+        let page = await client.read(articleUrl);
         if (!sameIdentity(state.primary.identity, page.identity)) throw new Error('Titolo, anno o stagione cambiati: aggiorna JSpider.');
         if (fingerprint(document) !== state.fingerprint) throw new Error('Articolo modificato: aggiorna JSpider.');
-        // Preserve the fresh state even if the following thanks request fails.
-        state.pages.set(page.snapshot.sourceUrl, page);
-        if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
-        const locked = page.snapshot.variants[0]!.locked;
+        remember(page);
+        const selectedVariants = () => keys.map(key => {
+          const fresh = page.snapshot.variants.find(variant => variant.key === key);
+          if (!fresh) throw new Error('Versione non più disponibile: aggiorna JSpider.');
+          return fresh;
+        });
+        const locked = selectedVariants().some(variant => variant.locked);
         if (locked) {
           let postError: unknown;
           try {
@@ -125,15 +138,17 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
               body: new URLSearchParams({ thanks: 'tanksForNews', news_id: variant.articleId! }).toString(),
             });
           } catch (reason) { postError = reason; }
-          page = await client.read(variant.articleUrl!);
-          if (!sameIdentity(state.primary.identity, page.identity) || page.snapshot.variants[0]!.locked) {
+          page = await client.read(articleUrl);
+          if (!sameIdentity(state.primary.identity, page.identity)) throw new Error('Titolo, anno o stagione cambiati: aggiorna JSpider.');
+          remember(page);
+          if (selectedVariants().some(variant => variant.locked)) {
             throw postError ?? new Error('Ringraziamento non confermato da ' + definition.siteName + '.');
           }
         }
-        state.pages.set(page.snapshot.sourceUrl, page);
-        if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
-        (locked ? thanked : already).push(key);
-      } catch (reason) { failed.push({ key, error: reason instanceof Error ? reason.message : 'Ringraziamento non riuscito.' }); }
+        (locked ? thanked : already).push(...keys);
+      } catch (reason) {
+        failed.push(...keys.map(key => ({ key, error: reason instanceof Error ? reason.message : 'Ringraziamento non riuscito.' })));
+      }
     }
     if (revisions.get(document) === revision && fingerprint(document) === state.fingerprint) states.set(document, state);
     return { context: readPage(document, value), thanks: { thanked, already, failed } };

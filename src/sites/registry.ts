@@ -1,3 +1,4 @@
+import { hdiItaliaBitsModule } from './hditaliabits/module';
 import { clubNewsModule } from './clubnews/module';
 import { ctrlHitsModule } from './ctrlhits/module';
 import { mondowarezzModule } from './mondowarezz/module';
@@ -9,7 +10,7 @@ import { laForestaModule } from './laforestaincantata/module';
 import { titanHdModule } from './titanhd/module';
 
 export const siteModules: readonly SiteModule[] = [titanHdModule, laForestaModule, ddlItaliaModule, oltreIlParadisoModule,
-  clubNewsModule, ctrlHitsModule, mondowarezzModule, lostPlanetModule];
+  clubNewsModule, ctrlHitsModule, mondowarezzModule, lostPlanetModule, hdiItaliaBitsModule];
 
 export function resolveArticleModule(
   url: string,
