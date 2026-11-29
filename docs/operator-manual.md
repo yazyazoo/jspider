@@ -138,6 +138,8 @@ Each version card shows resolution, codec/HDR, video and total bitrate, total
 file size, video-track size and an explanation of the proposal. A locked or
 incomplete source is called out in the explanation.
 
+Each version shows its available link count per host, for example **Link già disponibili · Filestore: 66**. Counts include valid, distinct RAR/REV URLs and update after container unlocking. Links already readable in the article need no unlocking.
+
 ### Unlocking and host selection
 
 **Ringrazia le versioni selezionate** sends thanks only for selected versions,

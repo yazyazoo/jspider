@@ -1,5 +1,6 @@
 import { runWorkflowOperation } from '../workflow-runner/client';
 import { CollectorUnlockController } from './collector-unlock';
+import { renderLinkAvailability } from './link-availability';
 import { normalizeInteractiveCollectorUrl } from '../collectors/registry';
 import {
   normalizeWorkflowName,
@@ -454,6 +455,8 @@ function renderVersions(): void {
     card.append(label, technical);
     if (ambiguity) card.append(ambiguity);
     card.append(reason);
+    const availability = renderLinkAvailability(document, variant.links);
+    if (availability) card.append(availability);
     collectorUnlock.render(card, snapshot?.sourceUrl ?? '', variant, selected.has(variant.key));
     container.append(card);
   }

@@ -141,6 +141,8 @@ Ogni scheda mostra risoluzione, codec/HDR, bitrate video e totale, dimensione
 del file e della traccia video, oltre alla motivazione della proposta. Eventuali
 link bloccati o dati incompleti vengono segnalati nella motivazione.
 
+Ogni versione mostra il numero di link già disponibili per host, ad esempio **Link già disponibili · Filestore: 66**. Il conteggio include gli URL RAR/REV validi senza duplicati e si aggiorna dopo lo sblocco dei contenitori. Se i link sono già leggibili nell’articolo, non serve sbloccarli.
+
 ### Sblocco e scelta degli host
 
 **Ringrazia le versioni selezionate** ringrazia soltanto le versioni spuntate,

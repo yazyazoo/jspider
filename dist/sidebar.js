@@ -339,6 +339,23 @@ var CollectorUnlockController = class {
   }
 };
 
+// src/sidebar/link-availability.ts
+var hostLabels = {
+  "filestore.me": "Filestore",
+  "terabytez.org": "Terabytez"
+};
+function renderLinkAvailability(document2, links) {
+  const counts = ARCHIVE_HOSTS.flatMap((host) => {
+    const count = selectArchiveLinks(links, [host]).length;
+    return count ? [hostLabels[host] + ": " + count.toLocaleString("it-IT")] : [];
+  });
+  if (!counts.length) return null;
+  const node = document2.createElement("p");
+  node.className = "version-links small";
+  node.textContent = "Link gi\xE0 disponibili \xB7 " + counts.join(" \xB7 ");
+  return node;
+}
+
 // src/domain/taskflow-contract.ts
 function requireQuickWorkflowPreset(value) {
   if (typeof value !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
@@ -2087,6 +2104,8 @@ function renderVersions() {
     card.append(label, technical);
     if (ambiguity) card.append(ambiguity);
     card.append(reason);
+    const availability = renderLinkAvailability(document, variant.links);
+    if (availability) card.append(availability);
     collectorUnlock.render(card, snapshot?.sourceUrl ?? "", variant, selected.has(variant.key));
     container.append(card);
   }

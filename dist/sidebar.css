@@ -184,3 +184,5 @@ footer button { width: 100%; }
   .emby-status { padding-right: 12px; }
   .emby-result-label { position: static; display: block; margin-top: 5px; transform: none; }
 }
+
+.version-links { margin: 8px 0; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
