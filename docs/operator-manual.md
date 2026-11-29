@@ -229,6 +229,22 @@ document; **Svuota** removes it from local extension storage. Values are
 deliberately shown in clear text and may include links, RAR passwords, names
 and identifiers. API keys, TaskFlow tokens and HTTP headers are not added.
 
+Every document, normal or Follow, stores `sourceUrl`: the canonical URL of
+the open article. Follow logs also store the series context (TMDB ID, season,
+title and hosts).
+
+**Segui stagione** subtracts only exact links from logs with a successful Start
+response. The source stays bound to the original article: if successful history
+for the same series and season belongs to another article, JSpider blocks the
+submission and reports the original URL, even when hosts change. This check runs
+again before Quick Workflow execution. A new host still has its own separate
+exact-URL history.
+
+File names remain indexed by date, TMDB ID, hosts and season; JSpider opens only
+logs for the relevant series and season to verify their source. Deleting history
+removes knowledge of previously submitted links: the next Follow run starts
+from scratch.
+
 ### TaskFlow
 
 This branch keeps creation under the embedded TaskFlow WebUI.

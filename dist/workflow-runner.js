@@ -1,3 +1,16 @@
+// src/domain/workflow-source.ts
+function requireArticleSourceUrl(value) {
+  try {
+    if (typeof value !== "string" || !value.trim()) throw new Error();
+    const url = new URL(value);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
+    url.hash = "";
+    return url.href;
+  } catch {
+    throw new Error("URL articolo di origine non valido.");
+  }
+}
+
 // src/domain/archive-links.ts
 var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
 function normalizeArchiveUrl(value) {
@@ -1745,6 +1758,7 @@ var FollowLogHistoryReader = class {
   }
   repository;
   async read(key) {
+    const sourceUrl2 = requireArticleSourceUrl(key.sourceUrl);
     const directory = await this.repository.load();
     if (!directory) throw new Error("Configura la cartella log per usare Segui stagione.");
     const permission = await readDirectoryPermission(directory);
@@ -1781,26 +1795,34 @@ var FollowLogHistoryReader = class {
       }
     };
     let historicalHosts = null;
-    for (const candidate2 of indexed) {
-      const document2 = await read(candidate2.name, sameFollowChain(candidate2.key, key));
-      if (!document2) continue;
-      try {
-        if (hasSuccessfulFollowStart(document2)) {
-          historicalHosts = candidate2.key.hosts;
-          break;
-        }
-      } catch {
-        if (sameFollowChain(candidate2.key, key)) {
-          throw new Error(`Log Segui illeggibile: ${candidate2.name}`);
-        }
-      }
-    }
-    const exact = indexed.filter((candidate2) => sameFollowChain(candidate2.key, key));
     const documents = [];
-    for (const candidate2 of exact) {
-      documents.push(await read(candidate2.name, true));
+    for (const candidate2 of indexed) {
+      const sameHosts = sameFollowChain(candidate2.key, key);
+      const document2 = await read(candidate2.name, sameHosts);
+      if (!document2) continue;
+      let started;
+      try {
+        started = hasSuccessfulFollowStart(document2);
+      } catch {
+        if (sameHosts) throw new Error(`Log Segui illeggibile: ${candidate2.name}`);
+        continue;
+      }
+      let articleUrl;
+      try {
+        articleUrl = requireArticleSourceUrl(document2.sourceUrl);
+      } catch {
+        if (started || sameHosts) {
+          throw new Error(`Link articolo mancante o non valido nel log Segui: ${candidate2.name}`);
+        }
+        continue;
+      }
+      if (started && articleUrl !== sourceUrl2) {
+        throw new Error(`Segui stagione appartiene a un altro articolo. Apri l\u2019articolo originale: ${articleUrl}`);
+      }
+      if (started && historicalHosts === null) historicalHosts = candidate2.key.hosts;
+      if (sameHosts && articleUrl === sourceUrl2) documents.push(document2);
     }
-    return { documents, matchedFiles: exact.length, historicalHosts };
+    return { documents, matchedFiles: documents.length, historicalHosts };
   }
 };
 
@@ -1821,7 +1843,7 @@ function serializable(value) {
 function isDocument(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate2 = value;
-  return typeof candidate2.startedAt === "string" && typeof candidate2.updatedAt === "string" && typeof candidate2.runId === "string" && typeof candidate2.workflowName === "string" && typeof candidate2.fileName === "string" && Array.isArray(candidate2.entries);
+  return typeof candidate2.startedAt === "string" && typeof candidate2.updatedAt === "string" && typeof candidate2.runId === "string" && typeof candidate2.workflowName === "string" && typeof candidate2.sourceUrl === "string" && candidate2.sourceUrl.length > 0 && typeof candidate2.fileName === "string" && Array.isArray(candidate2.entries);
 }
 var QuickWorkflowLogStore = class {
   constructor(storage, now = () => (/* @__PURE__ */ new Date()).toISOString(), createRunId = () => crypto.randomUUID(), history) {
@@ -1859,15 +1881,24 @@ var QuickWorkflowLogStore = class {
   }
   async readDirect() {
     const result2 = await this.storage.get(STORAGE_KEY2);
-    return isDocument(result2[STORAGE_KEY2]) ? result2[STORAGE_KEY2] : null;
+    const document2 = result2[STORAGE_KEY2];
+    if (isDocument(document2)) return document2;
+    if (document2 !== void 0) await this.storage.remove(STORAGE_KEY2);
+    return null;
   }
-  start(workflowName = "Quick Workflow", follow) {
+  start(workflowName, articleUrl, follow) {
+    const sourceUrl2 = requireArticleSourceUrl(articleUrl);
+    if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl2) {
+      throw new Error("L\u2019articolo Segui non corrisponde all\u2019articolo Quick Workflow.");
+    }
     const runId = this.createRunId();
     return this.serialize(async () => {
       const timestamp2 = this.now();
       const document2 = {
         runId,
         workflowName,
+        sourceUrl: sourceUrl2,
+        ...follow ? { follow: serializable({ ...follow, sourceUrl: sourceUrl2 }) } : {},
         fileName: follow ? createFollowLogFilename(follow, timestamp2) : createWorkflowLogFilename(workflowName, timestamp2),
         startedAt: timestamp2,
         updatedAt: timestamp2,
@@ -1975,7 +2006,8 @@ function requireFollowContext(value) {
     tmdbId: Number(value.tmdbId),
     season: Number(value.season),
     hosts,
-    title: value.title.trim()
+    title: value.title.trim(),
+    sourceUrl: requireArticleSourceUrl(value.sourceUrl)
   };
 }
 function requireFollowVariants(value, season) {
@@ -1987,6 +2019,9 @@ function requireFollowVariants(value, season) {
 function requireQuickWorkflowFollow(message) {
   if (message.follow === void 0) return void 0;
   const follow = requireFollowContext(message.follow);
+  if (follow.sourceUrl !== requireArticleSourceUrl(message.sourceUrl)) {
+    throw new Error("L\u2019articolo Segui non corrisponde all\u2019articolo Quick Workflow.");
+  }
   const variants = requireFollowVariants(message.variants, follow.season);
   if (!message.autodownload) {
     throw new Error("Segui stagione richiede Autodownload e l\u2019avvio del workflow.");
@@ -2078,11 +2113,20 @@ async function handle(message, sender) {
     return new OmdbClient(settings2.omdbApiKey).lookupAwards(typeof message.imdbId === "string" ? message.imdbId : "");
   }
   if (message.action === "taskflow.quickWorkflow") {
+    const sourceUrl2 = requireArticleSourceUrl(message.sourceUrl);
     const follow = requireQuickWorkflowFollow(message);
+    let followHistoryError;
+    if (follow) {
+      try {
+        await followLogHistory.read(follow);
+      } catch (reason) {
+        followHistoryError = reason;
+      }
+    }
     let logRunId = null;
     const workflowName = message.workflow !== null && typeof message.workflow === "object" && typeof message.workflow.workflowName === "string" ? message.workflow.workflowName : "Quick Workflow";
     try {
-      logRunId = await quickWorkflowLog.start(workflowName, follow);
+      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow);
     } catch {
     }
     const appendLog = async (event) => {
@@ -2094,6 +2138,7 @@ async function handle(message, sender) {
     };
     let pipelineStarted = false;
     try {
+      if (followHistoryError) throw followHistoryError;
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts) || typeof message.autodownload !== "boolean" || message.autodownload && (!message.workflow || typeof message.workflow !== "object")) {
         throw new Error("Dati Quick Workflow non validi.");
       }

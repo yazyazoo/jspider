@@ -1,3 +1,4 @@
+import { requireArticleSourceUrl } from '../domain/workflow-source';
 import type { QuickWorkflowLogEvent } from '../domain/taskflow-pipeline';
 import { createWorkflowLogFilename } from './log-directory';
 import {
@@ -18,6 +19,8 @@ export interface QuickWorkflowLogEntry extends QuickWorkflowLogEvent {
 export interface QuickWorkflowLogDocument {
   runId: string;
   workflowName: string;
+  sourceUrl: string;
+  follow?: FollowSeasonLogContext;
   fileName: string;
   startedAt: string;
   updatedAt: string;
@@ -50,6 +53,7 @@ function isDocument(value: unknown): value is QuickWorkflowLogDocument {
     && typeof candidate.updatedAt === 'string'
     && typeof candidate.runId === 'string'
     && typeof candidate.workflowName === 'string'
+    && typeof candidate.sourceUrl === 'string' && candidate.sourceUrl.length > 0
     && typeof candidate.fileName === 'string'
     && Array.isArray(candidate.entries);
 }
@@ -94,16 +98,25 @@ export class QuickWorkflowLogStore {
 
   private async readDirect(): Promise<QuickWorkflowLogDocument | null> {
     const result = await this.storage.get(STORAGE_KEY);
-    return isDocument(result[STORAGE_KEY]) ? result[STORAGE_KEY] : null;
+    const document = result[STORAGE_KEY];
+    if (isDocument(document)) return document;
+    if (document !== undefined) await this.storage.remove(STORAGE_KEY);
+    return null;
   }
 
-  start(workflowName = 'Quick Workflow', follow?: FollowSeasonLogContext): Promise<string> {
+  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext): Promise<string> {
+    const sourceUrl = requireArticleSourceUrl(articleUrl);
+    if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl) {
+      throw new Error('L’articolo Segui non corrisponde all’articolo Quick Workflow.');
+    }
     const runId = this.createRunId();
     return this.serialize(async () => {
       const timestamp = this.now();
       const document: QuickWorkflowLogDocument = {
         runId,
         workflowName,
+        sourceUrl,
+        ...(follow ? { follow: serializable({ ...follow, sourceUrl }) as FollowSeasonLogContext } : {}),
         fileName: follow
           ? createFollowLogFilename(follow, timestamp)
           : createWorkflowLogFilename(workflowName, timestamp),

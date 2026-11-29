@@ -305,12 +305,13 @@ function followContext(availability = followAvailability()): FollowSeasonLogCont
     ?? input('title').value.trim();
   return {
     mediaKind: 'tv', tmdbId: validatedMetadata.id, season: availability.season,
-    hosts: selectedHosts(), title: validatedTitle,
+    hosts: selectedHosts(), title: validatedTitle, sourceUrl: snapshot?.sourceUrl ?? '',
   };
 }
 
 function currentFollowSignature(): string {
   return JSON.stringify({
+    sourceUrl: snapshot?.sourceUrl,
     metadata,
     variants: selectedVariants().map((variant) => ({
       key: variant.key, season: variant.season, links: variant.links,
@@ -861,6 +862,8 @@ element('quick-workflow').addEventListener('click', () => {
     if (createMode.selected !== 'quick' || createMode.locked) return;
     const autodownload = input('autodownload').checked;
     if (autodownload && !metadata) throw new Error('Valida un candidato TMDB o conferma il fallback.');
+    const sourceUrl = snapshot?.sourceUrl;
+    if (!sourceUrl) throw new Error('Leggi la scheda articolo prima di Quick Workflow.');
     let variants = selectedVariants();
     const hosts = selectedHosts();
     let follow: FollowSeasonLogContext | undefined;
@@ -896,7 +899,7 @@ element('quick-workflow').addEventListener('click', () => {
       startedWorkflow: { status?: string } | null;
       startError: { message?: string } | null;
     }>('taskflow.quickWorkflow', {
-      variants, hosts, autodownload,
+      variants, hosts, autodownload, sourceUrl,
       ...(follow ? { follow } : {}),
       ...(workflow ? { workflow } : {}),
     });

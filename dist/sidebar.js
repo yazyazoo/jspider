@@ -1956,11 +1956,13 @@ function followContext(availability = followAvailability()) {
     tmdbId: validatedMetadata.id,
     season: availability.season,
     hosts: selectedHosts(),
-    title: validatedTitle
+    title: validatedTitle,
+    sourceUrl: snapshot?.sourceUrl ?? ""
   };
 }
 function currentFollowSignature() {
   return JSON.stringify({
+    sourceUrl: snapshot?.sourceUrl,
     metadata,
     variants: selectedVariants().map((variant) => ({
       key: variant.key,
@@ -2490,6 +2492,8 @@ element("quick-workflow").addEventListener("click", () => {
     if (createMode.selected !== "quick" || createMode.locked) return;
     const autodownload = input("autodownload").checked;
     if (autodownload && !metadata) throw new Error("Valida un candidato TMDB o conferma il fallback.");
+    const sourceUrl2 = snapshot?.sourceUrl;
+    if (!sourceUrl2) throw new Error("Leggi la scheda articolo prima di Quick Workflow.");
     let variants = selectedVariants();
     const hosts = selectedHosts();
     let follow;
@@ -2518,6 +2522,7 @@ element("quick-workflow").addEventListener("click", () => {
       variants,
       hosts,
       autodownload,
+      sourceUrl: sourceUrl2,
       ...follow ? { follow } : {},
       ...workflow ? { workflow } : {}
     });

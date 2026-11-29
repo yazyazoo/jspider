@@ -236,6 +236,22 @@ completo; **Svuota** lo elimina dallo storage locale. Il contenuto è volutament
 in chiaro e può includere link, password RAR, nomi e identificatori. Token,
 chiavi API e header HTTP non vengono aggiunti al log.
 
+Ogni documento, normale o Segui, salva `sourceUrl`: l’URL canonico
+dell’articolo aperto. I log Segui salvano anche il contesto della serie
+(TMDB ID, stagione, titolo e host).
+
+**Segui stagione** confronta soltanto i link esatti già inviati nei log con una
+risposta Start riuscita. La fonte rimane l’articolo originale: se lo storico
+della stessa serie e stagione appartiene a un altro articolo, JSpider blocca
+l’invio e indica il link originale, anche se cambi host. Il controllo viene
+ripetuto prima dell’esecuzione Quick Workflow. Un nuovo host continua ad avere
+il proprio storico separato di URL.
+
+Il nome dei file resta indicizzato per data, TMDB ID, host e stagione; JSpider
+apre soltanto i log della serie e stagione interessate per verificarne la fonte.
+Eliminando lo storico, i link precedenti non saranno più riconosciuti: la
+prossima esecuzione Segui partirà da zero.
+
 ### TaskFlow
 
 Questo ramo lascia la creazione sotto il controllo della WebUI TaskFlow

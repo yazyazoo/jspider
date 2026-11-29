@@ -1,3 +1,4 @@
+import { requireArticleSourceUrl } from '../domain/workflow-source';
 import type { QuickWorkflowLogDocument } from './quick-workflow-log';
 import {
   hasSuccessfulFollowStart,
@@ -144,7 +145,8 @@ export class QuickWorkflowFileWriter {
 export class FollowLogHistoryReader {
   constructor(private readonly repository: LogDirectoryRepositoryLike) {}
 
-  async read(key: FollowSeasonKey): Promise<FollowLogHistory> {
+  async read(key: FollowSeasonKey & { sourceUrl: string }): Promise<FollowLogHistory> {
+    const sourceUrl = requireArticleSourceUrl(key.sourceUrl);
     const directory = await this.repository.load();
     if (!directory) throw new Error('Configura la cartella log per usare Segui stagione.');
     const permission = await readDirectoryPermission(directory);
@@ -186,26 +188,33 @@ export class FollowLogHistoryReader {
     };
 
     let historicalHosts: FollowSeasonKey['hosts'] | null = null;
-    for (const candidate of indexed) {
-      const document = await read(candidate.name, sameFollowChain(candidate.key, key));
-      if (!document) continue;
-      try {
-        if (hasSuccessfulFollowStart(document)) {
-          historicalHosts = candidate.key.hosts;
-          break;
-        }
-      } catch {
-        if (sameFollowChain(candidate.key, key)) {
-          throw new Error(`Log Segui illeggibile: ${candidate.name}`);
-        }
-      }
-    }
-
-    const exact = indexed.filter((candidate) => sameFollowChain(candidate.key, key));
     const documents: unknown[] = [];
-    for (const candidate of exact) {
-      documents.push(await read(candidate.name, true));
+    for (const candidate of indexed) {
+      const sameHosts = sameFollowChain(candidate.key, key);
+      const document = await read(candidate.name, sameHosts);
+      if (!document) continue;
+      let started: boolean;
+      try {
+        started = hasSuccessfulFollowStart(document);
+      } catch {
+        if (sameHosts) throw new Error(`Log Segui illeggibile: ${candidate.name}`);
+        continue;
+      }
+      let articleUrl: string;
+      try {
+        articleUrl = requireArticleSourceUrl((document as Record<string, unknown>).sourceUrl);
+      } catch {
+        if (started || sameHosts) {
+          throw new Error(`Link articolo mancante o non valido nel log Segui: ${candidate.name}`);
+        }
+        continue;
+      }
+      if (started && articleUrl !== sourceUrl) {
+        throw new Error(`Segui stagione appartiene a un altro articolo. Apri l’articolo originale: ${articleUrl}`);
+      }
+      if (started && historicalHosts === null) historicalHosts = candidate.key.hosts;
+      if (sameHosts && articleUrl === sourceUrl) documents.push(document);
     }
-    return { documents, matchedFiles: exact.length, historicalHosts };
+    return { documents, matchedFiles: documents.length, historicalHosts };
   }
 }

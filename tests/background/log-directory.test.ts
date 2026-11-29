@@ -13,7 +13,7 @@ import type { QuickWorkflowLogDocument } from '../../src/background/quick-workfl
 function document(fileName = '2026-11-17_17-32-05-006_Film.json'): QuickWorkflowLogDocument {
   return {
     runId: 'run-1',
-    workflowName: 'Film',
+    workflowName: 'Film', sourceUrl: 'https://titanhd.space/catalogo/11218',
     fileName,
     startedAt: '2026-11-17T16:32:05.006Z',
     updatedAt: '2026-11-17T16:32:05.006Z',
@@ -123,8 +123,9 @@ describe('Quick Workflow log directory', () => {
 });
 
 describe('Follow log history index', () => {
-  const key: FollowSeasonKey = {
+  const key: FollowSeasonKey & { sourceUrl: string } = {
     mediaKind: 'tv', tmdbId: 12345, season: 10, hosts: ['terabytez.org'],
+    sourceUrl: 'https://titanhd.space/catalogo/11218',
   };
   const matching = '2026-11-16_10-00-00-000_follow_tmdb-tv-12345_host-terabytez_MasterChef_S10.json';
   const otherHost = '2026-11-15_10-00-00-000_follow_tmdb-tv-12345_host-filestore_MasterChef_S10.json';
@@ -132,7 +133,7 @@ describe('Follow log history index', () => {
 
   function log(fileName: string, started = true): string {
     return JSON.stringify({
-      runId: fileName, workflowName: 'MasterChef', fileName,
+      runId: fileName, workflowName: 'MasterChef', fileName, sourceUrl: key.sourceUrl,
       startedAt: '2026-11-16T09:00:00.000Z', updatedAt: '2026-11-16T09:01:00.000Z',
       entries: [
         {
@@ -178,6 +179,34 @@ describe('Follow log history index', () => {
     expect(result.matchedFiles).toBe(1);
     expect(result.historicalHosts).toEqual(['terabytez.org']);
     expect(opened.sort()).toEqual([matching, otherHost].sort());
+  });
+
+  it('blocks a successful chain from another article and reports the original URL', async () => {
+    const original = JSON.parse(log(matching));
+    original.sourceUrl = 'https://laforestaincantata.me/index.php?newsid=503687';
+    const reader = new FollowLogHistoryReader({ async load() {
+      return directory({ [matching]: JSON.stringify(original) }, []) as never;
+    } });
+    await expect(reader.read(key)).rejects.toThrow(original.sourceUrl);
+  });
+
+  it('checks all successful logs even after finding one from the current source', async () => {
+    const second = matching.replace('2026-11-16', '2026-11-17');
+    const conflicting = JSON.parse(log(second));
+    conflicting.sourceUrl = 'https://titanhd.space/catalogo/99999';
+    const reader = new FollowLogHistoryReader({ async load() {
+      return directory({ [matching]: log(matching), [second]: JSON.stringify(conflicting) }, []) as never;
+    } });
+    await expect(reader.read(key)).rejects.toThrow(conflicting.sourceUrl);
+  });
+
+  it('rejects successful source-less history instead of applying it to any article', async () => {
+    const legacy = JSON.parse(log(matching));
+    delete legacy.sourceUrl;
+    const reader = new FollowLogHistoryReader({ async load() {
+      return directory({ [matching]: JSON.stringify(legacy) }, []) as never;
+    } });
+    await expect(reader.read(key)).rejects.toThrow('articolo');
   });
 
   it('blocks when an exact-chain file is malformed', async () => {

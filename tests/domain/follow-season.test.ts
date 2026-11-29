@@ -11,6 +11,7 @@ import type { ReleaseVariant } from '../../src/domain/models';
 const context: FollowSeasonLogContext = {
   mediaKind: 'tv', tmdbId: 12345, season: 10,
   hosts: ['terabytez.org', 'filestore.me'], title: 'MasterChef: Italia',
+  sourceUrl: 'https://titanhd.space/catalogo/11218',
 };
 
 function variant(key: string, links: string[]): ReleaseVariant {

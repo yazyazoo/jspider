@@ -47,7 +47,7 @@ describe('background Quick Workflow log actions', () => {
   async function send(action: string, data: Record<string, unknown> = {}): Promise<unknown> {
     if (action === 'taskflow.quickWorkflow' || action === 'taskflow.loadPackages') {
       const { handle, serializeError } = await import('../../src/background/application');
-      try { return { ok: true, data: await handle({ target: 'background', action, ...data }, {}) }; }
+      try { return { ok: true, data: await handle({ target: 'background', action, sourceUrl: 'https://titanhd.space/catalogo/11218', ...data }, {}) }; }
       catch (reason) { return { ok: false, error: serializeError(reason) }; }
     }
     return new Promise((resolve) => {
@@ -66,7 +66,7 @@ describe('background Quick Workflow log actions', () => {
     const result = await new Promise(resolve => {
       expect(listener?.({ target: 'background', action: 'taskflow.quickWorkflow' }, {}, resolve)).toBe(true);
     });
-    expect(result).toMatchObject({ ok: false, error: { message: 'Dati Quick Workflow non validi.' } });
+    expect(result).toMatchObject({ ok: false, error: { message: 'URL articolo di origine non valido.' } });
   });
 
   it('continues Quick Workflow when local diagnostic storage is unavailable', async () => {
@@ -109,7 +109,7 @@ describe('background Quick Workflow log actions', () => {
     });
 
     expect(values['jspider.quickWorkflowLog']).toMatchObject({
-      workflowName: 'Film', fileName: expect.stringMatching(/^\d{4}-\d{2}-\d{2}_.*_Film\.json$/),
+      workflowName: 'Film', sourceUrl: 'https://titanhd.space/catalogo/11218', fileName: expect.stringMatching(/^\d{4}-\d{2}-\d{2}_.*_Film\.json$/),
     });
   });
 
@@ -118,7 +118,7 @@ describe('background Quick Workflow log actions', () => {
     const unrelated = '2026-11-15_10-00-00-000_follow_tmdb-tv-999_host-terabytez_Other_S01.json';
     const files: Record<string, string> = {
       [matching]: JSON.stringify({
-        runId: 'old', workflowName: 'MasterChef', fileName: matching,
+        runId: 'old', workflowName: 'MasterChef', fileName: matching, sourceUrl: 'https://titanhd.space/catalogo/11218',
         startedAt: '2026-11-16T09:00:00.000Z', updatedAt: '2026-11-16T09:01:00.000Z',
         entries: [
           { phase: 'submission', kind: 'request', payload: { packages: [{
@@ -144,7 +144,7 @@ describe('background Quick Workflow log actions', () => {
     await expect(send('taskflow.followSeason.prepare', {
       follow: {
         mediaKind: 'tv', tmdbId: 12345, season: 10,
-        hosts: ['terabytez.org'], title: 'MasterChef',
+        hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218',
       },
       variants: [{
         key: 's10', packageName: 'MasterChef S10', password: '', season: 10,
@@ -168,11 +168,40 @@ describe('background Quick Workflow log actions', () => {
     await expect(send('taskflow.followSeason.prepare', {
       follow: {
         mediaKind: 'tv', tmdbId: 12345, season: 10,
-        hosts: ['terabytez.org'], title: 'MasterChef',
+        hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218',
       },
       variants: [{ key: 's09', packageName: 'S09', password: '', season: 9, links: [] }],
     })).resolves.toMatchObject({
       ok: false, error: { message: 'Le versioni Segui devono appartenere a una sola stagione.' },
+    });
+  });
+
+  it('rejects a different source before any submission even without sidebar preparation', async () => {
+    const name = '2026-11-16_10-00-00-000_follow_tmdb-tv-12345_host-terabytez_MasterChef_S10.json';
+    const original = 'https://titanhd.space/catalogo/99999';
+    logDirectoryHandle = {
+      async queryPermission() { return 'granted'; },
+      async *entries() { yield [name, { kind: 'file' }]; },
+      async getFileHandle() { return { async getFile() { return { async text() { return JSON.stringify({
+        runId: 'old', workflowName: 'MasterChef', fileName: name, sourceUrl: original,
+        startedAt: '2026-11-16T09:00:00.000Z', updatedAt: '2026-11-16T09:01:00.000Z',
+        entries: [{ phase: 'start', kind: 'response', payload: {} }],
+      }); } }; } }; },
+    };
+    const result = await send('taskflow.quickWorkflow', {
+      variants: [{ key: 's10', packageName: 'Serie', password: '', season: 10,
+        links: ['https://terabytez.org/aaaaaaaaaaaa'] }],
+      hosts: ['terabytez.org'], autodownload: true,
+      follow: { mediaKind: 'tv', tmdbId: 12345, season: 10, hosts: ['terabytez.org'],
+        title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218' },
+      workflow: { workflowName: 'MasterChef_S10', preset: 'tv-standard',
+        metadata: { mode: 'validated', id: 12345, mediaKind: 'tv' }, password: '', cleanupOnSuccess: true },
+    });
+    expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining(original) } });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(values['jspider.quickWorkflowLog']).toMatchObject({
+      sourceUrl: 'https://titanhd.space/catalogo/11218',
+      entries: [{ phase: 'submission', kind: 'error', payload: { message: expect.stringContaining(original) } }],
     });
   });
 
@@ -182,6 +211,7 @@ describe('background Quick Workflow log actions', () => {
       tmdbCredential: '', omdbApiKey: '', mdblistApiKey: '',
     };
     configureSuccessfulTaskFlow();
+    logDirectoryHandle = { async queryPermission() { return 'granted'; }, async *entries() {} };
 
     await send('taskflow.quickWorkflow', {
       variants: [{
@@ -191,7 +221,7 @@ describe('background Quick Workflow log actions', () => {
       hosts: ['terabytez.org'], autodownload: true,
       follow: {
         mediaKind: 'tv', tmdbId: 12345, season: 10,
-        hosts: ['terabytez.org'], title: 'MasterChef',
+        hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218',
       },
       workflow: {
         workflowName: 'MasterChef_S10', preset: 'tv-standard',
@@ -214,7 +244,7 @@ describe('background Quick Workflow log actions', () => {
       hosts: ['terabytez.org', 'unknown.example'], autodownload: true,
       follow: {
         mediaKind: 'tv', tmdbId: 12345, season: 10,
-        hosts: ['terabytez.org'], title: 'MasterChef',
+        hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl: 'https://titanhd.space/catalogo/11218',
       },
       workflow: {
         workflowName: 'MasterChef_S10', preset: 'tv-standard',

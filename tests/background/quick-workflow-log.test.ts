@@ -8,6 +8,8 @@ import {
 import { createWorkflowLogFilename } from '../../src/background/log-directory';
 import type { FollowSeasonLogContext } from '../../src/domain/follow-season';
 
+const sourceUrl = 'https://titanhd.space/catalogo/11218';
+
 function memoryStorage(): QuickWorkflowLogStorage & { values: Record<string, unknown> } {
   const values: Record<string, unknown> = {};
   return {
@@ -19,19 +21,43 @@ function memoryStorage(): QuickWorkflowLogStorage & { values: Record<string, unk
 }
 
 describe('QuickWorkflowLogStore', () => {
+  it('persists the source URL in normal file and storage logs', async () => {
+    const written: unknown[] = [];
+    const store = new QuickWorkflowLogStore(memoryStorage(), undefined, undefined, {
+      async write(document) { written.push(structuredClone(document)); },
+    });
+    const id = await store.start('Film', sourceUrl);
+    await store.append({ phase: 'start', kind: 'response', payload: { id: 'wf-1' } }, id);
+    await store.flushHistory();
+    expect(await store.read()).toMatchObject({ sourceUrl });
+    expect(written).toHaveLength(2);
+    expect(written.every((document) => (document as { sourceUrl: string }).sourceUrl === sourceUrl)).toBe(true);
+  });
+
+  it('clears the old latest log without a source URL', async () => {
+    const storage = memoryStorage();
+    storage.values['jspider.quickWorkflowLog'] = {
+      runId: 'old', workflowName: 'Old', fileName: 'old.json',
+      startedAt: '2026-11-17T16:00:00.000Z', updatedAt: '2026-11-17T16:00:00.000Z', entries: [],
+    };
+    expect(await new QuickWorkflowLogStore(storage).read()).toBeNull();
+    expect(storage.values['jspider.quickWorkflowLog']).toBeUndefined();
+  });
+
   it('uses the indexed Follow filename only when a Follow context is supplied', async () => {
     const storage = memoryStorage();
     const follow: FollowSeasonLogContext = {
       mediaKind: 'tv', tmdbId: 12345, season: 10,
-      hosts: ['terabytez.org'], title: 'MasterChef',
+      hosts: ['terabytez.org'], title: 'MasterChef', sourceUrl,
     };
     const store = new QuickWorkflowLogStore(
       storage, () => '2026-11-23T13:32:11.004Z', () => 'run-follow',
     );
 
-    await store.start('MasterChef S10', follow);
+    await store.start('MasterChef S10', sourceUrl, follow);
 
     expect(await store.read()).toMatchObject({
+      sourceUrl, follow,
       fileName: expect.stringMatching(/_follow_tmdb-tv-12345_host-terabytez_MasterChef_S10\.json$/),
     });
   });
@@ -52,7 +78,7 @@ describe('QuickWorkflowLogStore', () => {
       { async write(document) { written.push(structuredClone(document)); } },
     );
 
-    const runId = await store.start('Film / Test');
+    const runId = await store.start('Film / Test', sourceUrl);
     await store.append({
       phase: 'submission', kind: 'request',
       payload: { autodownload: true, packages: [{ name: 'Film', links: ['https://host/file.rar'] }] },
@@ -65,7 +91,7 @@ describe('QuickWorkflowLogStore', () => {
     await store.flushHistory();
 
     expect(await store.read()).toEqual({
-      workflowName: 'Film / Test',
+      workflowName: 'Film / Test', sourceUrl,
       fileName: createWorkflowLogFilename('Film / Test', '2026-11-17T16:00:00.000Z'),
       startedAt: '2026-11-17T16:00:00.000Z',
       updatedAt: '2026-11-17T16:00:02.000Z',
@@ -84,9 +110,9 @@ describe('QuickWorkflowLogStore', () => {
     expect(written).toHaveLength(3);
     expect(written.at(-1)).toEqual(await store.read());
 
-    await store.start('Secondo film');
+    await store.start('Secondo film', sourceUrl);
     expect(await store.read()).toEqual({
-      workflowName: 'Secondo film',
+      workflowName: 'Secondo film', sourceUrl,
       fileName: createWorkflowLogFilename('Secondo film', '2026-11-17T17:00:00.000Z'),
       startedAt: '2026-11-17T17:00:00.000Z',
       updatedAt: '2026-11-17T17:00:00.000Z',
@@ -104,7 +130,7 @@ describe('QuickWorkflowLogStore', () => {
       { async write() { throw new Error('folder unavailable'); } },
     );
 
-    const runId = await store.start('Film');
+    const runId = await store.start('Film', sourceUrl);
     await store.append({ phase: 'submission', kind: 'error', payload: { message: 'failed' } }, runId);
 
     await expect(store.read()).resolves.toMatchObject({
@@ -122,7 +148,7 @@ describe('QuickWorkflowLogStore', () => {
     );
 
     const outcome = await Promise.race([
-      store.start('Film').then(() => 'started'),
+      store.start('Film', sourceUrl).then(() => 'started'),
       new Promise<string>((resolve) => setTimeout(() => resolve('blocked'), 25)),
     ]);
 
@@ -140,8 +166,8 @@ describe('QuickWorkflowLogStore', () => {
       () => ids.shift()!,
       { async write(document) { history.push(structuredClone(document)); } },
     );
-    const oldRun = await store.start();
-    const newRun = await store.start();
+    const oldRun = await store.start('Quick Workflow', sourceUrl);
+    const newRun = await store.start('Quick Workflow', sourceUrl);
 
     await Promise.all([
       store.append({ phase: 'submission', kind: 'response', payload: { old: true } }, oldRun),
@@ -170,7 +196,7 @@ describe('QuickWorkflowLogStore', () => {
       () => 'run-1',
       { async write(document) { history.push(structuredClone(document)); } },
     );
-    const runId = await store.start('Film');
+    const runId = await store.start('Film', sourceUrl);
 
     await store.clear();
     await store.append({ phase: 'submission', kind: 'response', payload: { accepted: true } }, runId);
@@ -188,7 +214,7 @@ describe('QuickWorkflowLogStore', () => {
     const payload: Record<string, unknown> = { count: 3n };
     payload.self = payload;
 
-    await store.start();
+    await store.start('Quick Workflow', sourceUrl);
     await store.append({ phase: 'create', kind: 'error', payload });
 
     expect((await store.read())?.entries[0]?.payload).toEqual({
@@ -199,7 +225,7 @@ describe('QuickWorkflowLogStore', () => {
   it('serves get and clear actions without exposing another storage key', async () => {
     const storage = memoryStorage();
     const store = new QuickWorkflowLogStore(storage, () => '2026-11-17T16:00:00.000Z');
-    await store.start();
+    await store.start('Quick Workflow', sourceUrl);
 
     await expect(handleQuickWorkflowLogAction('taskflow.quickWorkflowLog.get', store))
       .resolves.toMatchObject({ entries: [] });

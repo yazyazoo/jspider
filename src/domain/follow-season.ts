@@ -15,6 +15,7 @@ export interface FollowSeasonKey {
 
 export interface FollowSeasonLogContext extends FollowSeasonKey {
   title: string;
+  sourceUrl: string;
 }
 
 export interface FollowVariantPreparation {

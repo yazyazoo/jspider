@@ -1,3 +1,4 @@
+import { requireArticleSourceUrl } from '../domain/workflow-source';
 import {
   requireQuickWorkflowPreset,
   type SubmissionVariant,
@@ -88,7 +89,7 @@ function requireFollowContext(value: unknown): FollowSeasonLogContext {
   }
   return {
     mediaKind: 'tv', tmdbId: Number(value.tmdbId), season: Number(value.season),
-    hosts, title: value.title.trim(),
+    hosts, title: value.title.trim(), sourceUrl: requireArticleSourceUrl(value.sourceUrl),
   };
 }
 
@@ -103,6 +104,9 @@ function requireFollowVariants(value: unknown, season: number): ReleaseVariant[]
 function requireQuickWorkflowFollow(message: Message): FollowSeasonLogContext | undefined {
   if (message.follow === undefined) return undefined;
   const follow = requireFollowContext(message.follow);
+  if (follow.sourceUrl !== requireArticleSourceUrl(message.sourceUrl)) {
+    throw new Error('L’articolo Segui non corrisponde all’articolo Quick Workflow.');
+  }
   const variants = requireFollowVariants(message.variants, follow.season);
   if (!message.autodownload) {
     throw new Error('Segui stagione richiede Autodownload e l’avvio del workflow.');
@@ -200,13 +204,19 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       .lookupAwards(typeof message.imdbId === 'string' ? message.imdbId : '');
   }
   if (message.action === 'taskflow.quickWorkflow') {
+    const sourceUrl = requireArticleSourceUrl(message.sourceUrl);
     const follow = requireQuickWorkflowFollow(message);
+    let followHistoryError: unknown;
+    if (follow) {
+      try { await followLogHistory.read(follow); }
+      catch (reason) { followHistoryError = reason; }
+    }
     let logRunId: string | null = null;
     const workflowName = message.workflow !== null && typeof message.workflow === 'object'
       && typeof (message.workflow as Record<string, unknown>).workflowName === 'string'
       ? (message.workflow as Record<string, unknown>).workflowName as string
       : 'Quick Workflow';
-    try { logRunId = await quickWorkflowLog.start(workflowName, follow); }
+    try { logRunId = await quickWorkflowLog.start(workflowName, sourceUrl, follow); }
     catch { /* Diagnostics must never interrupt Quick Workflow. */ }
     const appendLog = async (event: Parameters<typeof quickWorkflowLog.append>[0]) => {
       if (!logRunId) return;
@@ -215,6 +225,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     };
     let pipelineStarted = false;
     try {
+      if (followHistoryError) throw followHistoryError;
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts)
         || typeof message.autodownload !== 'boolean'
         || (message.autodownload && (!message.workflow || typeof message.workflow !== 'object'))) {
