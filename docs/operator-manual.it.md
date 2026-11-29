@@ -22,9 +22,11 @@ Le ricerche TMDB e il controllo presenza Emby sono in sola lettura. JSpider non
 chiama mai JD direttamente e non offre comandi di cancellazione o rollback dei
 package.
 
+[Regole film/serie dei quattro siti aggiuntivi](sites-dle.it.md).
+
 ## Prima di aprire la sidebar
 
-1. Apri la pagina del singolo titolo su TitanHD, La Foresta Incantata, DDLItalia o Oltre il Paradiso.
+1. Apri la pagina del singolo titolo su TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz o LostPlanet.
 2. Verifica che TaskFlow e TMDB siano configurati. MDBList è facoltativo e
    aggiunge rating e premi. Emby è facoltativo e richiede
    `embyBaseUrl` ed `embyToken` in `config.local.json`.

@@ -1,0 +1,23 @@
+{
+  "titleSelector": "#dle-content article.full .fone",
+  "bodySelector": "#dle-content article.full .locandina-short > #thx",
+  "relatedSelector": "#dle-content article.full ul.relate2 > li > a",
+  "thanksSelector": "#thx .push_button[onclick*=\"tanksForNews\"]",
+  "categorySelector": "#dle-content article.full .mw-info a",
+  "moviePaths": [
+    "/films/",
+    "/films-uhd/"
+  ],
+  "tvPaths": [
+    "/serie-tv/"
+  ],
+  "featuredPaths": [
+    "/vetrina/"
+  ],
+  "excludedPaths": [
+    "/documentari-sport-tv/",
+    "/documentari/",
+    "/sport/",
+    "/teatro/"
+  ]
+}

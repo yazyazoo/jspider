@@ -21,9 +21,11 @@ the operator explicitly performs one of these actions:
 TMDB searches and the Emby presence check are read-only. JSpider never calls JD
 directly and provides no package deletion or rollback command.
 
+[Film/TV rules for the four additional sites](sites-dle.md).
+
 ## Before opening the sidebar
 
-1. Open a supported single-title page on TitanHD, La Foresta Incantata, DDLItalia, or Oltre il Paradiso.
+1. Open a supported single-title page on TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz or LostPlanet.
 2. Confirm that TaskFlow and TMDB are configured. MDBList is optional and adds
    ratings and awards. Emby is optional and requires
    `embyBaseUrl` and `embyToken` in `config.local.json`.

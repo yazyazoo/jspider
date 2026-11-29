@@ -1,0 +1,28 @@
+{
+  "titleSelector": "#news-title",
+  "bodySelector": "#thx",
+  "relatedSelector": ".relate2 > li > a[href]",
+  "thanksSelector": ".thanksbtn[onclick]",
+  "categorySelector": ".postpadding > .desc a[href]",
+  "moviePaths": [
+    "/films-sd/",
+    "/films-hd/",
+    "/films-uhd/"
+  ],
+  "tvPaths": [
+    "/serie-tv/"
+  ],
+  "featuredPaths": [
+    "/off-topic/in-evidenza/"
+  ],
+  "excludedPaths": [
+    "/documentari/",
+    "/sport/",
+    "/teatro/",
+    "/documentari-sport-tv/",
+    "/doc-sport-tv-dvd-sd/",
+    "/doc-sport-tv-hd/",
+    "/teatro-dvdrip/",
+    "/teatro-dvd/"
+  ]
+}

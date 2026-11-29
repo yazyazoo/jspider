@@ -9,6 +9,10 @@ describe('site catalog', () => {
       'laforestaincantata',
       'ddlitalia',
       'oltreilparadiso',
+      'clubnews',
+      'ctrlhits',
+      'mondowarezz',
+      'lostplanet',
     ]);
 
     for (const definition of siteDefinitions) {

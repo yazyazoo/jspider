@@ -126,3 +126,7 @@ delle API. Durante la build, `scripts/site-manifest.mjs` valida il catalogo e
 genera in `dist/manifest.json` i permessi host, i match dei content script e i
 match delle risorse accessibili relativi ai siti. Pattern non validi, duplicati
 o appartenenti a origini diverse bloccano la build.
+
+I profili ClubNews, CtrlHits, MondoWarezz e LostPlanet condividono src/sites/dle per parsing, scoperta codifiche dello stesso titolo e ringraziamento dei selezionati. Selettori e categorie restano nei rispettivi profili JSON. Il confronto puro titolo/anno/stagione è in src/domain/release-identity.ts ed è condiviso con Oltre il Paradiso. [Flusso e verifiche](sites-dle.it.md).
+
+Anche l’apertura dall’icona usa resolveArticleModule: registro, content script e azione browser condividono ora lo stesso riconoscimento dei siti.

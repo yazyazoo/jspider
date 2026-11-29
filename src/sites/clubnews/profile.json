@@ -1,0 +1,33 @@
+{
+  "titleSelector": "#news-title",
+  "bodySelector": "#dle-content > .Dwrapper:first-child .entry-content",
+  "relatedSelector": "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
+  "thanksSelector": "#thx [onclick*=\"tanksForNews\"]",
+  "categorySelector": "#dle-content > .Dwrapper:first-child .section_bg > a[href]",
+  "moviePaths": [
+    "/film/",
+    "/film-4k-uhd/",
+    "/film-4k-uhd-video-untouched/",
+    "/film-4k-uhd-bdrip-2160p/",
+    "/film-bluray-full-hdr-4k/",
+    "/sezione-film-hevc/",
+    "/micro-hd-1080p/",
+    "/micro-hd-720p/"
+  ],
+  "tvPaths": [
+    "/sezione-serie-tv/",
+    "/serie-tv-hdtv/",
+    "/serie-tv-hevc/"
+  ],
+  "featuredPaths": [
+    "/vetrina-news/"
+  ],
+  "excludedPaths": [
+    "/anime-cartoni-animati/",
+    "/anime/",
+    "/streaming/",
+    "/documentari-sport/",
+    "/programmi-tv/"
+  ],
+  "searchResultSelector": "#dle-content h2.basetitle .titledefault > a[href]"
+}

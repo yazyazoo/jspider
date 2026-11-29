@@ -1,0 +1,23 @@
+{
+  "titleSelector": "#news-title",
+  "bodySelector": "#dle-content article.story.full .story_c",
+  "relatedSelector": "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
+  "thanksSelector": "#dle-content article.story.full #thx [onclick*=\"tanksForNews\"]",
+  "categorySelector": "article.story.full .cat a[href]",
+  "moviePaths": [
+    "/films-hd/",
+    "/films-uhd/",
+    "/films-sd/"
+  ],
+  "tvPaths": [
+    "/serie-tv/"
+  ],
+  "featuredPaths": [],
+  "excludedPaths": [
+    "/documentari/",
+    "/documentari-sport-tv-hd/",
+    "/documentari-sport-tv-sd/",
+    "/sport/",
+    "/teatro/"
+  ]
+}

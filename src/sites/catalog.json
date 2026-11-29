@@ -59,5 +59,72 @@
       "article": true,
       "search": false
     }
+  },
+  {
+    "siteId": "clubnews",
+    "siteName": "ClubNews",
+    "origins": [
+      "https://clubnews.biz",
+      "https://www.clubnews.biz"
+    ],
+    "articleMatches": [
+      "https://clubnews.biz/*.html",
+      "https://clubnews.biz/index.php*",
+      "https://www.clubnews.biz/*.html",
+      "https://www.clubnews.biz/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
+  },
+  {
+    "siteId": "ctrlhits",
+    "siteName": "CtrlHits",
+    "origins": [
+      "https://ctrlhits.online"
+    ],
+    "articleMatches": [
+      "https://ctrlhits.online/*.html",
+      "https://ctrlhits.online/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
+  },
+  {
+    "siteId": "mondowarezz",
+    "siteName": "MondoWarezz",
+    "origins": [
+      "https://mondowarezz.cz"
+    ],
+    "articleMatches": [
+      "https://mondowarezz.cz/*.html",
+      "https://mondowarezz.cz/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
+  },
+  {
+    "siteId": "lostplanet",
+    "siteName": "LostPlanet",
+    "origins": [
+      "https://lostplanet.online"
+    ],
+    "articleMatches": [
+      "https://lostplanet.online/*.html",
+      "https://lostplanet.online/index.php*"
+    ],
+    "searchMatches": [],
+    "capabilities": {
+      "article": true,
+      "search": false
+    }
   }
 ]

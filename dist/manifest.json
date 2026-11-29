@@ -18,6 +18,11 @@
     "https://laforestaincantata.me/*",
     "https://www.ddlitalia.biz/*",
     "https://oltreilparadiso.fans/*",
+    "https://clubnews.biz/*",
+    "https://www.clubnews.biz/*",
+    "https://ctrlhits.online/*",
+    "https://mondowarezz.cz/*",
+    "https://lostplanet.online/*",
     "https://www.keeplinks.org/*",
     "https://keeplinks.org/*",
     "https://filecrypt.cc/*",
@@ -46,7 +51,17 @@
         "https://laforestaincantata.me/index.php*",
         "https://www.ddlitalia.biz/*.html",
         "https://oltreilparadiso.fans/film/*",
-        "https://oltreilparadiso.fans/serie-tv/*"
+        "https://oltreilparadiso.fans/serie-tv/*",
+        "https://clubnews.biz/*.html",
+        "https://clubnews.biz/index.php*",
+        "https://www.clubnews.biz/*.html",
+        "https://www.clubnews.biz/index.php*",
+        "https://ctrlhits.online/*.html",
+        "https://ctrlhits.online/index.php*",
+        "https://mondowarezz.cz/*.html",
+        "https://mondowarezz.cz/index.php*",
+        "https://lostplanet.online/*.html",
+        "https://lostplanet.online/index.php*"
       ],
       "js": [
         "content.js"
@@ -90,7 +105,12 @@
         "https://titanhd.space/*",
         "https://laforestaincantata.me/*",
         "https://www.ddlitalia.biz/*",
-        "https://oltreilparadiso.fans/*"
+        "https://oltreilparadiso.fans/*",
+        "https://clubnews.biz/*",
+        "https://www.clubnews.biz/*",
+        "https://ctrlhits.online/*",
+        "https://mondowarezz.cz/*",
+        "https://lostplanet.online/*"
       ]
     }
   ]

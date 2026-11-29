@@ -124,3 +124,7 @@ the build, `scripts/site-manifest.mjs` validates the catalog and generates site
 host permissions, content-script matches, and web-accessible-resource matches
 for `dist/manifest.json`. Invalid, duplicate, or cross-origin patterns stop the
 build.
+
+The ClubNews, CtrlHits, MondoWarezz and LostPlanet profiles share src/sites/dle for parsing, same-title discovery and selected-article thanks. Their selectors/category paths remain in separate JSON profiles. Pure title/year/season identity is shared in src/domain/release-identity.ts with Oltre il Paradiso. [Behavior and validation](sites-dle.md).
+
+Toolbar opening also uses resolveArticleModule: the registry, content script and browser action share the same site recognition.

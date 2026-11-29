@@ -1,5 +1,4 @@
-import { matchesUrl as matchesForesta } from '../sites/laforestaincantata/urls';
-import { matchesArticleUrl as matchesOltreIlParadiso } from '../sites/oltreilparadiso/urls';
+import { resolveArticleModule } from '../sites/registry';
 
 export interface ActionTab {
   id?: number | undefined;
@@ -18,10 +17,7 @@ export function isSupportedOverlayUrl(value: string): boolean {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
-    if (matchesOltreIlParadiso(value)) return true;
-    if (url.hostname === 'titanhd.space') return /^\/catalogo\/\d+\/?$/.test(url.pathname);
-    if (url.hostname === 'www.ddlitalia.biz') return /^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname);
-    return matchesForesta(value);
+    return resolveArticleModule(value) !== null;
   } catch {
     return false;
   }

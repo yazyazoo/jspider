@@ -1,0 +1,8 @@
+{
+  "maxRelated": 20,
+  "concurrency": 3,
+  "timeoutMs": 30000,
+  "thanksEndpoint": "/engine/ajax/thanks.php",
+  "maxSearchPages": 2,
+  "searchPageSize": 15
+}

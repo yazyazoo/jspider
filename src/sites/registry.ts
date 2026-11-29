@@ -1,10 +1,15 @@
+import { clubNewsModule } from './clubnews/module';
+import { ctrlHitsModule } from './ctrlhits/module';
+import { mondowarezzModule } from './mondowarezz/module';
+import { lostPlanetModule } from './lostplanet/module';
 import { oltreIlParadisoModule } from './oltreilparadiso/module';
 import { ddlItaliaModule } from './ddlitalia/module';
 import type { SearchProvider, SiteModule } from './contracts';
 import { laForestaModule } from './laforestaincantata/module';
 import { titanHdModule } from './titanhd/module';
 
-export const siteModules: readonly SiteModule[] = [titanHdModule, laForestaModule, ddlItaliaModule, oltreIlParadisoModule];
+export const siteModules: readonly SiteModule[] = [titanHdModule, laForestaModule, ddlItaliaModule, oltreIlParadisoModule,
+  clubNewsModule, ctrlHitsModule, mondowarezzModule, lostPlanetModule];
 
 export function resolveArticleModule(
   url: string,

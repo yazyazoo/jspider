@@ -37,7 +37,9 @@ In alternativa, clona la repository e carica la cartella già compilata
 crea `dist/config.local.json` dall’esempio incluso; il file locale rimane
 escluso da Git.
 
-Siti supportati: TitanHD, La Foresta Incantata, DDLItalia e Oltre il Paradiso. Su DDLItalia vengono letti i MediaInfo della scheda aperta e delle versioni collegate dello stesso titolo/stagione; il ringraziamento sblocca i link dei soli articoli selezionati. Non viene interrogato l’indice generale.
+Siti supportati: TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz e LostPlanet. Su DDLItalia vengono letti i MediaInfo della scheda aperta e delle versioni collegate dello stesso titolo/stagione; il ringraziamento sblocca i link dei soli articoli selezionati. Non viene interrogato l’indice generale.
+
+[Nuovi adapter film/serie e uso](docs/sites-dle.it.md).
 
 ## Sviluppo
 

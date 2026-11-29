@@ -2,6 +2,29 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleActionClick, isSupportedOverlayUrl } from '../../src/background/sidepanel';
 
 describe('JSpider action routing', () => {
+  it.each([
+    'https://clubnews.biz/film/filmhd-1080/123-film-2026.html',
+    'https://www.clubnews.biz/sezione-serie-tv/serie-tv-hd/124-serie-2026.html',
+    'https://ctrlhits.online/films-hd/1080p/125-film-2026.html',
+    'https://mondowarezz.cz/vetrina/126-film-2026.html',
+    'https://lostplanet.online/serie-tv/serie-tv-hd/127-serie-2026.html',
+  ])('opens the overlay from the extension icon on %s',async(url)=>{
+    const sendMessage=vi.fn().mockResolvedValue({ok:true});
+    expect(isSupportedOverlayUrl(url)).toBe(true);
+    await expect(handleActionClick({id:42,url},{sendMessage})).resolves.toBe(true);
+    expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.toggle'});
+  });
+
+  it('does not open the overlay on new site homes, catalogs or excluded sections',()=>{
+    for(const url of [
+      'https://clubnews.biz/index.php?do=sitemap',
+      'https://ctrlhits.online/',
+      'https://mondowarezz.cz/films/',
+      'https://lostplanet.online/musica/123-album.html',
+    ]) expect(isSupportedOverlayUrl(url),url).toBe(false);
+  });
+
+
   it('recognizes only exact supported title and article URLs', () => {
     expect(isSupportedOverlayUrl('https://titanhd.space/catalogo/14481')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/webdl-1080/123-film.html')).toBe(true);
