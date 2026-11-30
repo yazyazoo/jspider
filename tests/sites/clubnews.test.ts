@@ -26,12 +26,12 @@ describe('ClubNews article adapter', () => {
     expect(snapshot.variants[0]).toMatchObject({ season: 1, technicalSample: true, locked: true, technical: { codec: 'HEVC', width: 3840, height: 1600, videoBitrate: 14_000_000, overallBitrate: 15_200_000, bitDepth: 10, duration: 3720 } });
   });
 
-  it('accepts only film and TV article paths and normalizes the known WWW alias', () => {
+  it('accepts video article paths and normalizes the known WWW alias', () => {
     expect(adapter.normalizeUrl(primary.replace('https://clubnews.biz', 'https://www.clubnews.biz') + '#comment')).toBe(primary);
     for (const path of ['/film/micro-hd-1080p/123-test-2026.html', '/film/micro-hd-720p/123-test-2026.html', '/sezione-film-hevc/hd-1080p-hevc-x265/123-test-2026.html', '/film-4k-uhd/123-test-2026.html', '/serie-tv-hevc/123-test-2026.html', '/serie-tv-hdtv/123-test-2026.html']) {
       expect(adapter.matches('https://clubnews.biz' + path), path).toBe(true);
     }
-    for (const url of ['https://clubnews.biz/', 'https://clubnews.biz/index.php?do=sitemap', 'https://clubnews.biz/film/', 'https://clubnews.biz/sezione-software/utility/123-test.html', 'https://clubnews.biz/anime/123-test.html', 'https://clubnews.biz/streaming/anime-film/123-test.html', primary.replace('clubnews.biz', 'clubnews.biz.evil.test')]) {
+    for (const url of ['https://clubnews.biz/', 'https://clubnews.biz/index.php?do=sitemap', 'https://clubnews.biz/film/', 'https://clubnews.biz/sezione-software/utility/123-test.html', primary.replace('clubnews.biz', 'clubnews.biz.evil.test')]) {
       expect(adapter.matches(url), url).toBe(false);
     }
   });

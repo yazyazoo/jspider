@@ -100,8 +100,7 @@ describe('sidebar fallback action', () => {
     expect(manifest.host_permissions).not.toContain('https://laforestaincantata.org/*');
     expect(manifest.host_permissions).toContain('https://www.ddlitalia.biz/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.fans/*');
-    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/film/*');
-    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/serie-tv/*');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://www.ddlitalia.biz/*.html');
     expect(manifest.host_permissions).not.toContain('https://www.rottentomatoes.com/*');
   });

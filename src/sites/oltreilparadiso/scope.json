@@ -1,0 +1,16 @@
+{
+  "moviePaths": [
+    "/film/"
+  ],
+  "tvPaths": [
+    "/serie-tv/",
+    "/programmi-tv-spettacoli/programmitv/",
+    "/animazione-cartoon/serie-animate/"
+  ],
+  "videoPaths": [
+    "/programmi-tv-spettacoli/",
+    "/animazione-cartoon/",
+    "/musica-e-canzoni/concerti/",
+    "/musica-e-canzoni/video-musicali/"
+  ]
+}

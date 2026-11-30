@@ -8,18 +8,17 @@
     "/film/"
   ],
   "tvPaths": [
-    "/televisione-serie-tv/"
+    "/televisione-serie-tv/",
+    "/televisione-serie-tv/programmi-tv/",
+    "/programmi-tv/",
+    "/docuserie/"
   ],
-  "featuredPaths": [
-    "/"
-  ],
-  "excludedPaths": [
-    "/musica/",
-    "/software/",
-    "/giochi/",
-    "/anime/",
+  "excludedPaths": [],
+  "videoPaths": [
+    "/anime-e-cartoon/",
+    "/musica/video/",
     "/documentari/",
     "/sport/",
-    "/programmi-tv/"
+    "/anime/"
   ]
 }

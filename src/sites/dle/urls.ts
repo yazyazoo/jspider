@@ -1,11 +1,12 @@
 import type { MediaKind } from '../../domain/models';
 import type { SiteDefinition } from '../contracts';
 import type { DleProfile } from './profile';
+import { isNonVideoPath, videoMediaKind } from '../video-scope';
 
 export function createUrlPolicy(definition: SiteDefinition, profile: DleProfile) {
   const canonicalOrigin = definition.origins[0]!;
   const hosts = definition.origins.map(origin => new URL(origin).hostname);
-  const excluded = (path: string) => profile.excludedPaths.some(prefix => path.includes(prefix));
+  const excluded = (path: string) => isNonVideoPath(path) || profile.excludedPaths.some(prefix => path.includes(prefix));
   const kind = (path: string): MediaKind | null => {
     if (excluded(path)) return null;
     if (profile.tvPaths.some(prefix => path.startsWith(prefix))) return 'tv';
@@ -35,33 +36,31 @@ export function createUrlPolicy(definition: SiteDefinition, profile: DleProfile)
       }
       return canonicalOrigin + '/index.php?newsid=' + ids[0];
     }
-    if (!id(value) || excluded(url.pathname)
-      || (!kind(url.pathname) && !profile.featuredPaths.some(prefix => url.pathname.startsWith(prefix)))) {
-      throw new Error('Sono supportati soltanto articoli film e serie TV di ' + definition.siteName + '.');
+    if (!id(value) || excluded(url.pathname)) {
+      throw new Error('Apri un articolo video di ' + definition.siteName + '.');
     }
     return canonicalOrigin + url.pathname;
   }
-  function mediaKind(document: Document, value: string): MediaKind {
+  function mediaKind(document: Document, value: string, label = '', report = false): MediaKind {
     const fromPath = kind(new URL(value).pathname);
     const categories = new Set<MediaKind>();
+    const videoPath = (path: string) => (profile.videoPaths ?? []).some(prefix => path.startsWith(prefix));
+    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
     for (const anchor of document.querySelectorAll(profile.categorySelector)) {
       try {
         const url = checked(new URL(anchor.getAttribute('href') ?? '', value).href, true);
         if (excluded(url.pathname)) throw new Error('category_excluded');
+        knownVideo ||= videoPath(url.pathname);
         const match = kind(url.pathname);
         if (match) categories.add(match);
       } catch (reason) {
         if (reason instanceof Error && reason.message === 'category_excluded') {
-          throw new Error('Categoria fuori dalle sezioni film e serie TV.');
+          throw new Error('Categoria non video: libri, software, giochi e audio non sono supportati.');
         }
       }
     }
-    if (categories.size > 1 || (fromPath && categories.size && !categories.has(fromPath))) {
-      throw new Error('Categoria film/serie TV ambigua.');
-    }
-    const resolved = fromPath ?? [...categories][0];
-    if (!resolved) throw new Error('Categoria film/serie TV non verificata per questo articolo.');
-    return resolved;
+    const preferred = fromPath ?? (categories.has('tv') ? 'tv' : categories.has('movie') ? 'movie' : null);
+    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
   }
   return { normalize, kind, id, checked, mediaKind, canonicalOrigin };
 }

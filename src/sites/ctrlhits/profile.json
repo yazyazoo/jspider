@@ -12,17 +12,20 @@
   "tvPaths": [
     "/serie-tv/"
   ],
-  "featuredPaths": [
-    "/off-topic/in-evidenza/"
-  ],
-  "excludedPaths": [
+  "excludedPaths": [],
+  "videoPaths": [
+    "/anime/",
+    "/anime-hd/",
+    "/anime-sd/",
     "/documentari/",
-    "/sport/",
-    "/teatro/",
     "/documentari-sport-tv/",
     "/doc-sport-tv-dvd-sd/",
     "/doc-sport-tv-hd/",
+    "/sport/",
+    "/teatro/",
     "/teatro-dvdrip/",
-    "/teatro-dvd/"
+    "/teatro-dvd/",
+    "/concerti-video-hd/",
+    "/concerti-video-dvd-sd/"
   ]
 }

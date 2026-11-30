@@ -21,7 +21,7 @@ describe('JSpider action routing', () => {
       'https://clubnews.biz/index.php?do=sitemap',
       'https://ctrlhits.online/',
       'https://mondowarezz.cz/films/',
-      'https://lostplanet.online/musica/123-album.html',
+      'https://lostplanet.online/software/123-programma.html',
     ]) expect(isSupportedOverlayUrl(url),url).toBe(false);
   });
 

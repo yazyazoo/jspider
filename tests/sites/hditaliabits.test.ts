@@ -27,7 +27,7 @@ describe('HDItaliaBits',()=>{
    expect(adapter.normalizeUrl(url+'?utm_source=test#links')).toBe(url);
    expect(adapter.matches(origin+'/index.php?newsid=595093')).toBe(true);
    for(const bad of [origin+'/',origin+'/index.php?do=sitemap','https://titanhd.space/catalogo/595093',
-     origin+'/musica/123-album.html','http://hditaliabits.online/123-film.html',origin+'/index.php?newsid=1&do=delete'])
+     origin+'/software/123-programma.html','http://hditaliabits.online/123-film.html',origin+'/index.php?newsid=1&do=delete'])
      expect(adapter.matches(bad),bad).toBe(false);
  });
  it('reads hidden quality panels with their own report and stable key',()=>{
@@ -56,8 +56,8 @@ describe('HDItaliaBits',()=>{
    expect(s.variants[0]).toMatchObject({season:1,technicalSample:true,links:[rar('PaniniS01E01'),rar('PaniniS01E02')],locked:false});
    expect(s.mediaKind).toBe('tv');
  });
- it('refuses non-film/TV metadata even for flat numeric article paths',()=>{
-   expect(()=>adapter.readPage(doc(html(true,'','/musica/')),url)).toThrow(/Categoria/);
+ it('refuses software metadata even for flat numeric article paths',()=>{
+   expect(()=>adapter.readPage(doc(html(true,'','/software/')),url)).toThrow(/Categoria/);
  });
  it('thanks a multi-quality article once and confirms all requested panels freshly',async()=>{
    const fetcher=vi.fn(async(_target:unknown,init?:RequestInit)=>new Response(init?.method==='POST'?'ok':html(fetcher.mock.calls.length<3)));

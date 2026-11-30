@@ -2,7 +2,8 @@ import { normalizeArchiveUrl } from '../../domain/archive-links';
 import { normalizeInteractiveCollectorUrl, resolveCollector } from '../../collectors/registry';
 import type { MediaKind, PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { domText, parseTextReport } from '../../domain/text-report';
-import { articleId, definition, normalizeArticleUrl } from './urls';
+import { articleId, definition, normalizeArticleUrl, scope } from './urls';
+import { hasVideoReport, videoMediaKind } from '../video-scope';
 
 import { identityFromLabel, type Identity } from '../../domain/release-identity';
 export { identityFromLabel, potentialMatch, sameIdentity } from '../../domain/release-identity';
@@ -32,7 +33,11 @@ export function parseArticle(document: Document, value: string): ArticlePage {
         ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
     } catch { return []; }
   })[0] ?? '';
-  const mediaKind = new URL(sourceUrl).pathname.startsWith('/serie-tv/') ? 'tv' : 'movie';
+  const path = new URL(sourceUrl).pathname;
+  const preferred = scope.tvPaths.some(prefix => path.startsWith(prefix)) ? 'tv'
+    : scope.moviePaths.some(prefix => path.startsWith(prefix)) ? 'movie' : null;
+  const knownVideo = [...scope.moviePaths, ...scope.tvPaths, ...scope.videoPaths].some(prefix => path.startsWith(prefix));
+  const mediaKind = videoMediaKind(label, preferred, knownVideo, hasVideoReport(text));
   const identity = identityFromLabel(label, mediaKind, text, imdbId);
   const links = [...new Set(urls.map(normalizeArchiveUrl).filter((url): url is string => url !== null))];
   const containers = urls.filter(value => {

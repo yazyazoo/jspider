@@ -10,7 +10,7 @@ const definition: SiteDefinition = { siteId: 'test-dle', siteName: 'Test DLE', o
  articleMatches: [origin+'/*.html',origin+'/index.php*'], searchMatches:[], capabilities:{article:true,search:false} };
 const profile = { titleSelector:'#news-title',bodySelector:'.story_c',relatedSelector:'.relate2 a[href]',
  thanksSelector:'#thx [onclick*="tanksForNews"]',categorySelector:'.categories a[href]',
- moviePaths:['/films-hd/'],tvPaths:['/serie-tv/'],featuredPaths:['/vetrina/'],excludedPaths:['/documentari/','/teatro/'] };
+ moviePaths:['/films-hd/'],tvPaths:['/serie-tv/'],excludedPaths:['/music/'] };
 const report = 'General\nFile size : 2 GiB\nDuration : 1 h 30 min\nOverall bit rate : 3 Mb/s\nVideo\nFormat : HEVC\nWidth : 1 920 pixels\nHeight : 1 080 pixels\nBit rate : 2 Mb/s\nStream size : 1.5 GiB';
 function html(title='Alien (1979) 1080p HEVC', locked=true, extras='') {
  return '<span id="news-title">'+title+'</span><div class="story_c"><div id="thx">'
@@ -96,7 +96,7 @@ describe('shared DLE article adapter',()=>{
  });
  it('rejects unsafe and unsupported article URLs',()=>{
    const adapter=createDleAdapter(definition,profile);
-   for(const value of [origin+'/',origin+'/music/999-album.html',origin+'/serie-tv/documentari/998-doc.html',origin+'/index.php?do=logout',origin+'.evil/films-hd/1-title.html']){
+   for(const value of [origin+'/',origin+'/music/999-album.html',origin+'/ebooks/998-libro.html',origin+'/index.php?do=logout',origin+'.evil/films-hd/1-title.html']){
      expect(adapter.matches(value)).toBe(false);
    }
    expect(()=>adapter.readPage(doc('<form>Login</form>'),url)).toThrow();

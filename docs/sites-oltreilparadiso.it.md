@@ -2,7 +2,7 @@
 
 # Oltre il Paradiso
 
-JSpider supporta le singole schede sotto `/film/` e `/serie-tv/`. Le altre categorie e le pagine indice non aprono la sidebar.
+JSpider supporta tutte le singole schede video: film, serie, documentari, programmi TV, animazione, concerti, teatro e sport. Le categorie note e i report video identificano il contenuto. Libri, software, giochi e contenuti solo audio restano esclusi; le pagine indice non aprono la sidebar.
 
 Apri l’articolo con l’account del sito già connesso e fai clic su JSpider. L’estensione legge i report MediaInfo/AVInaptic, anche con BBCode non interpretato e spoiler chiusi. Link diretti Filestore/Terabytez, password RAR e riferimenti IMDb vengono estratti soltanto dal corpo dell’articolo. Per le serie i dati tecnici si riferiscono a un episodio campione.
 

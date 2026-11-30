@@ -35,7 +35,7 @@ describe('LostPlanet article adapter',()=>{
    expect(adapter.readPage(doc(movie),origin+'/index.php?newsid=186258').sourceUrl).toBe(url);
    expect(()=>adapter.readPage(doc(movie),origin+'/index.php?newsid=999')).toThrow(/corrisponde/);
  });
- it.each(['/','/index.php?do=sitemap','/musica/1-album.html','/serie-tv/documentari-sport-tv-hd/1-doc.html','/serie-tv/teatro/1-title.html'])('rejects non-film/TV article path %s',(path)=>{
+ it.each(['/','/index.php?do=sitemap','/software/1-programma.html','/ebook/1-libro.html'])('rejects non-video or non-article path %s',(path)=>{
    expect(adapter.matches(origin+path)).toBe(false);
  });
 });

@@ -10,14 +10,17 @@
     "/films-sd/"
   ],
   "tvPaths": [
-    "/serie-tv/"
+    "/serie-tv/",
+    "/programmi-tv/",
+    "/docuserie/"
   ],
-  "featuredPaths": [],
-  "excludedPaths": [
+  "excludedPaths": [],
+  "videoPaths": [
+    "/musica/video-hd-sd/",
     "/documentari/",
-    "/documentari-sport-tv-hd/",
-    "/documentari-sport-tv-sd/",
     "/sport/",
-    "/teatro/"
+    "/teatro/",
+    "/documentari-sport-tv-hd/",
+    "/documentari-sport-tv-sd/"
   ]
 }

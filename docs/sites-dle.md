@@ -3,8 +3,9 @@
 [Italiano](sites-dle.it.md)
 
 These four article adapters use the existing sidebar flow. They support films
-and TV series only; software, music, games, sport and documentary/theatre sections
-are excluded by each site's profile.
+and all other video content: documentaries, docuseries, TV programs, animation,
+concerts, theatre and sport. Books, software, games and audio-only content remain
+excluded. Mixed music sections need a specific video category or a video-track report.
 
 | Site | Current origins | Article body |
 | --- | --- | --- |
@@ -28,9 +29,9 @@ the default Articles/full-text search. Search
 results are filtered by the same film/TV scope and identity checks. There is no
 MultiSearch UI, cross-site aggregation or full-index scan.
 
-Some sites feature mixed categories. MondoWarezz vetrina and CtrlHits in-evidenza
-articles need a verified film/TV category link in their metadata; a year or a
-movie-looking heading is insufficient. MondoWarezz's disclaimer h1 is deliberately
+Mixed featured articles are accepted with recognized video categories or a real
+video-track report. Book/software/game categories remain excluded even when the
+body contains a copied report; a year in the title alone is insufficient. MondoWarezz's disclaimer h1 is deliberately
 ignored. Episode counts come from the current heading, never an outdated slug.
 
 **Ringrazia le versioni selezionate** operates only on selected article IDs.

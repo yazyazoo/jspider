@@ -51,8 +51,7 @@
       "https://oltreilparadiso.fans"
     ],
     "articleMatches": [
-      "https://oltreilparadiso.fans/film/*",
-      "https://oltreilparadiso.fans/serie-tv/*"
+      "https://oltreilparadiso.fans/*.html"
     ],
     "searchMatches": [],
     "capabilities": {

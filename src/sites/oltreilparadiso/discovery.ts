@@ -1,6 +1,6 @@
 import type { ArticlePage } from './read';
 import { identityFromLabel, parseArticle, plainText, potentialMatch, sameIdentity } from './read';
-import { articleId, normalizeArticleUrl } from './urls';
+import { articleId, normalizeArticleUrl, mediaKindHint } from './urls';
 
 const MAX_PAGES = 3;
 const MAX_ARTICLES = 20;
@@ -38,7 +38,7 @@ export async function discoverVersions(primary: ArticlePage, read: ReadDocument)
           if (new URL(url).origin !== new URL(primary.snapshot.sourceUrl).origin) continue;
           const id = articleId(url);
           if (id === primary.snapshot.variants[0]!.articleId) continue;
-          const kind = new URL(url).pathname.startsWith('/serie-tv/') ? 'tv' : 'movie';
+          const kind = mediaKindHint(url, anchor.textContent ?? '');
           if (potentialMatch(primary.identity, identityFromLabel(anchor.textContent ?? '', kind))) candidates.set(id, url);
         } catch { /* Not a supported article result. */ }
       }

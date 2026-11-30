@@ -9,15 +9,17 @@
     "/films-uhd/"
   ],
   "tvPaths": [
-    "/serie-tv/"
+    "/serie-tv/",
+    "/cartoni-anime/serie-animate/"
   ],
-  "featuredPaths": [
-    "/vetrina/"
-  ],
-  "excludedPaths": [
+  "excludedPaths": [],
+  "videoPaths": [
+    "/cartoni-anime/",
     "/documentari-sport-tv/",
     "/documentari/",
     "/sport/",
-    "/teatro/"
+    "/teatro/",
+    "/musica/concerti-video-hd/",
+    "/musica/concerti-video-dvd-sd/"
   ]
 }

@@ -17,6 +17,15 @@ const adapter = () => resolveArticleModule(primary)!.article!;
 const related = (label: string) => '<ul class="relate2"><li><a href="' + other + '"><span class="relatedtitle">' + label + '</span></a></li></ul>';
 afterEach(() => vi.unstubAllGlobals());
 describe('DDLItalia article integration', () => {
+  it('accepts documentary and TV-program titles but rejects audio/books/software without video evidence',()=>{
+    expect(adapter().readPage(doc(page('Docuserie (2026)')),primary).mediaKind).toBe('tv');
+    for(const name of ['Libro (2026) EPUB','Album (2026) FLAC','Software (2026)']) {
+      const d=doc(page(name));
+      d.querySelector('.text_spoiler')!.textContent='General\nFormat : FLAC\nAudio\nFormat : FLAC';
+      expect(()=>adapter().readPage(d,primary)).toThrow(/non video/i);
+    }
+  });
+
   it('registers exact article URLs and rejects index/home/lookalike domains', () => {
     expect(resolveArticleModule(primary)?.definition.siteId).toBe('ddlitalia');
     expect(resolveArticleModule(origin + '/indice-degli-articoli.html')).toBeNull();

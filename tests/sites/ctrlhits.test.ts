@@ -11,18 +11,15 @@ const adapter = ctrlHitsModule.article!;
 afterEach(() => vi.unstubAllGlobals());
 
 describe('CtrlHits article adapter', () => {
-  it('accepts exact HTTPS film/TV articles and rejects other site sections', () => {
+  it('accepts exact HTTPS video articles and rejects books/software', () => {
     expect(adapter.matches(movieUrl)).toBe(true);
     expect(adapter.matches(tvUrl)).toBe(true);
     for (const url of [
       'http://ctrlhits.online/films-sd/910001-title.html',
       'https://ctrlhits.online.evil.test/films-sd/910001-title.html',
       'https://ctrlhits.online:8443/films-sd/910001-title.html',
-      'https://ctrlhits.online/musica-audio-video/910001-title.html',
-      'https://ctrlhits.online/documentari/910001-title.html',
-      'https://ctrlhits.online/serie-tv/documentari/910001-title.html',
-      'https://ctrlhits.online/serie-tv/sport/910001-title.html',
-      'https://ctrlhits.online/serie-tv/teatro/910001-title.html',
+      'https://ctrlhits.online/software/910001-title.html',
+      'https://ctrlhits.online/libri/910001-title.html',
       'https://ctrlhits.online/films-sd/',
     ]) expect(adapter.matches(url), url).toBe(false);
     expect(ctrlHitsModule.search).toBeUndefined();
@@ -46,12 +43,14 @@ describe('CtrlHits article adapter', () => {
     expect(snapshot.variants[0]!.technical.videoBitrate).toBeCloseTo(3577353.307);
   });
 
-  it('requires film/TV category evidence on featured articles', () => {
+  it('accepts a video report on mixed featured articles but rejects missing video evidence', () => {
     const featuredUrl = 'https://ctrlhits.online/off-topic/in-evidenza/910001-fammi-il-piacere-2026.html';
     document.body.innerHTML = movieFixture;
     expect(adapter.readPage(document, featuredUrl).mediaKind).toBe('movie');
     document.querySelector('.desc')!.innerHTML = '<a href="/off-topic/">Off Topic</a>';
-    expect(() => adapter.readPage(document, featuredUrl)).toThrow();
+    expect(adapter.readPage(document, featuredUrl).mediaKind).toBe('movie');
+    document.querySelectorAll('#thx pre,#thx code,#thx .text_spoiler').forEach(node => node.remove());
+    expect(() => adapter.readPage(document, featuredUrl)).toThrow(/non video/i);
   });
 
   it('loads only deduplicated versions of the same movie and year from related anchors', async () => {
@@ -60,10 +59,15 @@ describe('CtrlHits article adapter', () => {
     vi.stubGlobal('fetch', async (url: string | URL, options?: RequestInit) => {
       expect(options?.method ?? 'GET').toBe('GET');
       requests.push(String(url));
-      return { ok: true, status: 200, url: String(url), text: async () => movieFixture.replaceAll('910001', '910002') };
+      const body = new DOMParser().parseFromString(movieFixture.replaceAll('910001', '910002'), 'text/html');
+      if (String(url).includes('/musica-audio-video/')) {
+        body.querySelector('.desc')!.innerHTML = '<a href="/musica-audio-video/">Musica</a>';
+        body.querySelector('#thx')!.innerHTML = '<pre>General\nFormat : FLAC\nAudio\nFormat : FLAC</pre>';
+      }
+      return { ok: true, status: 200, url: String(url), text: async () => body.documentElement.outerHTML };
     });
     const snapshot = await adapter.loadPage!(document, movieUrl);
-    expect(requests).toEqual(['https://ctrlhits.online/films-hd/hd-720p-news/910002-fammi-il-piacere-2026-720p.html']);
+    expect(requests).toEqual(['https://ctrlhits.online/films-hd/hd-720p-news/910002-fammi-il-piacere-2026-720p.html', 'https://ctrlhits.online/musica-audio-video/910005-fammi-il-piacere-2026.html']);
     expect(snapshot.variants).toHaveLength(2);
   });
 

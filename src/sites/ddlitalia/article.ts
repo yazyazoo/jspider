@@ -3,6 +3,7 @@ import { normalizeInteractiveCollectorUrl } from '../../collectors/registry';
 import type { PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { domText, parseTextReport } from '../../domain/text-report';
 import { requireSiteDefinition } from '../catalog';
+import { hasVideoReport, hasVideoReleaseHint, isEpisodicTitle } from '../video-scope';
 import type { ArticleAdapter, ThanksFailure, ThanksResult } from '../contracts';
 
 const definition = requireSiteDefinition('ddlitalia');
@@ -34,7 +35,7 @@ function identity(label: string, body = '') {
   }
   return {
     title, year: label.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? '',
-    mediaKind: seasons.length || /\bserie\s*tv\b/i.test(label) ? 'tv' as const : 'movie' as const,
+    mediaKind: seasons.length || isEpisodicTitle(label) ? 'tv' as const : 'movie' as const,
     seasons, aliases: aliases.map(normalized),
   };
 }
@@ -60,7 +61,11 @@ function readDocument(document: Document, value: string): PageSnapshot {
   const story = document.querySelector('#full-story');
   const raw = clean(document.querySelector('#news-title')?.textContent);
   if (!story || !raw) throw new Error('Articolo DDLItalia non leggibile: verifica accesso e pagina.');
-  const info = identity(raw, domText(story));
+  const text = domText(story);
+  if (!hasVideoReport(text) && !hasVideoReleaseHint(raw) && !isEpisodicTitle(raw)) {
+    throw new Error('Contenuto non video: libri, software e contenuti solo audio non sono supportati.');
+  }
+  const info = identity(raw, text);
   const urls = foundUrls(story);
   const imdbId = urls.flatMap(value => {
     try {

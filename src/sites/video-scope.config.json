@@ -1,0 +1,29 @@
+{
+  "nonVideoPaths": [
+    "/software/",
+    "/sezione-software/",
+    "/software-",
+    "/audio-software/",
+    "/audio-software-samples/",
+    "/video-software/",
+    "/libri/",
+    "/libreria/",
+    "/ebooks/",
+    "/e-books/",
+    "/ebook/",
+    "/fumetti/",
+    "/manga/",
+    "/riviste/",
+    "/audiolibri/",
+    "/audiobook/",
+    "/giochi/",
+    "/sezione-giochi/",
+    "/giochi-",
+    "/videogiochi/",
+    "/games/",
+    "/admin/",
+    "/account/",
+    "/login/",
+    "/logout/"
+  ]
+}

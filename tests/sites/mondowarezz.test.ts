@@ -32,17 +32,21 @@ describe('MondoWarezz article adapter', () => {
     expect(result.variants[0]).toMatchObject({key: 'mondowarezz:179276', season: 1, technicalSample: true, locked: true, technical: {codec: 'HEVC', resolution: 2160, bitDepth: 10, videoBitrate: 14_000_000, duration: 3720}});
   });
 
-  it('rejects featured articles without a verified film or TV category', () => {
+  it('uses video-report evidence on featured articles and still rejects non-video categories', () => {
     const missingCategory = doc(filmFixture);
     missingCategory.querySelector('.mw-info')!.remove();
+    expect(adapter.readPage(missingCategory, filmUrl).mediaKind).toBe('movie');
+    missingCategory.querySelectorAll('pre,code,.text_spoiler').forEach(node => node.remove());
     expect(() => adapter.readPage(missingCategory, filmUrl)).toThrow();
     const unrelated = filmFixture.replaceAll('/films/webdl-1080p/', '/giochi/giochi-pc/');
     expect(() => adapter.readPage(doc(unrelated), filmUrl)).toThrow();
     const foreign = filmFixture.replaceAll('https://mondowarezz.cz/films/webdl-1080p/', 'https://mondowarezz.cz.evil.test/films/webdl-1080p/');
-    expect(() => adapter.readPage(doc(foreign), filmUrl)).toThrow();
+    const foreignDoc = doc(foreign);
+    foreignDoc.querySelectorAll('pre,code,.text_spoiler').forEach(node => node.remove());
+    expect(() => adapter.readPage(foreignDoc, filmUrl)).toThrow();
   });
 
-  it.each(['/documentari-sport-tv/doc-sport-tv-hd/12-film.html', '/teatro/12-film.html', '/giochi/giochi-pc/12-film.html', '/films/', '/index.php', '/'])('rejects non-article or excluded path %s', (path) => {
+  it.each(['/software/12-programma.html', '/ebook/12-libro.html', '/giochi/giochi-pc/12-film.html', '/films/', '/index.php', '/'])('rejects non-article or excluded path %s', (path) => {
     expect(adapter.matches(origin + path)).toBe(false);
     expect(() => adapter.readPage(doc(filmFixture), origin + path)).toThrow();
   });

@@ -52,6 +52,8 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 
 ## Fase 1 — Trova e valida il titolo
 
+Sono supportati tutti i contenuti video dei siti configurati, inclusi documentari, docuserie, programmi TV, animazione, concerti, teatro e sport. Libri, software, giochi e contenuti solo audio sono esclusi. Film/Serie TV nel selettore indica il tipo di metadati TMDB, non una restrizione di genere.
+
 I generi TMDB in italiano compaiono sotto la locandina, con etichette a capo e senza troncamenti. Se il dato non è disponibile la sezione viene omessa. I cataloghi film e serie vengono riusati in memoria per evitare richieste ripetute; la loro indisponibilità non impedisce la ricerca o la validazione.
 
 

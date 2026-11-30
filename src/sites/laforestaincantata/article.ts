@@ -2,6 +2,7 @@ import { normalizeArchiveUrl } from '../../domain/archive-links';
 import { normalizeInteractiveCollectorUrl } from '../../collectors/registry';
 import type { MediaKind, PageSnapshot, ReleaseVariant } from '../../domain/models';
 import { requireSiteDefinition } from '../catalog';
+import { hasVideoReport, hasVideoReleaseHint, isEpisodicTitle } from '../video-scope';
 import type { ArticleAdapter, ThanksFailure, ThanksResult } from '../contracts';
 import { normalizeLfiCryptUrl, resolveLfiCrypt } from './lficrypt';
 import { domText, parseTextReport } from '../../domain/text-report';
@@ -38,7 +39,7 @@ function identity(raw: string, body = ''): Identity {
     && seasons[1]! > seasons[0]! && seasons[1]! - seasons[0]! < 100) {
     seasons = Array.from({ length: seasons[1]! - seasons[0]! + 1 }, (_, index) => seasons[0]! + index);
   }
-  const episodic = /\b(?:S\d{1,2}E?\d*|serie\s*tv|stagion[ei])\b/i.test(raw);
+  const episodic = isEpisodicTitle(raw);
   const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0])
     .replace(/\s*[-–—:]\s*$/, '');
   const aliases = [title];
@@ -47,7 +48,7 @@ function identity(raw: string, body = ''): Identity {
     if (match?.[1]) aliases.push(clean(match[1]));
   }
   const mediaKind: MediaKind | '' = episodic ? 'tv'
-    : /\b(?:web[ .-]?dl|blu[ .-]?ray|b[dr]rip|untouched|1080p|2160p|720p|4k|full\s*hd)\b/i.test(raw)
+    : hasVideoReport(body) || hasVideoReleaseHint(raw)
       ? 'movie' : '';
   return { title, year, seasons, aliases: aliases.map(normalized).filter(Boolean), mediaKind };
 }

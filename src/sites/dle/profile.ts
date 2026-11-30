@@ -7,6 +7,6 @@ export interface DleProfile {
   categorySelector: string;
   moviePaths: string[];
   tvPaths: string[];
-  featuredPaths: string[];
+  videoPaths?: string[];
   excludedPaths: string[];
 }

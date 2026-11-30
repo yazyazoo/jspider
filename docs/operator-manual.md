@@ -52,6 +52,8 @@ at the bottom reports operation progress and errors.
 
 ## Phase 1 — Find and validate the title
 
+All video categories on configured sites are supported, including documentaries, docuseries, TV programs, animation, concerts, theatre and sport. Books, software, games and audio-only content are excluded. Movie/TV in the selector is the TMDB metadata type, not a genre restriction.
+
 Italian TMDB genre labels appear below the poster and wrap without truncation. The section is omitted when unavailable. Movie and TV catalogs are reused in memory to avoid repeated requests; their failure does not prevent searching or validating a title.
 
 

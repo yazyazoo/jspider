@@ -5,6 +5,7 @@ import type { DleProfile } from './profile';
 import { createUrlPolicy } from './urls';
 import { parseDleArticle, type DlePage } from './read';
 import { createDleClient } from './network';
+import { isEpisodicTitle } from '../video-scope';
 import config from './config.json';
 
 interface State { primary: DlePage; pages: Map<string, DlePage>; fingerprint: string; warnings: string[] }
@@ -42,9 +43,9 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
           const target = policy.normalize(new URL(anchor.getAttribute('href') ?? '', value).href, true);
           const id = policy.id(target);
           if (id === primary.snapshot.variants[0]!.articleId) continue;
-          const kind = policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
           const label = anchor.querySelector('.relatedtitle')?.textContent
             ?? anchor.querySelector('img[alt]')?.getAttribute('alt') ?? anchor.textContent ?? '';
+          const kind = isEpisodicTitle(label) ? 'tv' : policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
           if (potentialMatch(primary.identity, identityFromLabel(label.trim(), kind))) targets.set(id, target);
         } catch { /* Ignore indexes, other categories and external links. */ }
       }

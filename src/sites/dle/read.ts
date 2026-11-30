@@ -6,6 +6,7 @@ import { identityFromLabel, type Identity } from '../../domain/release-identity'
 import type { SiteDefinition } from '../contracts';
 import type { DleProfile } from './profile';
 import { createUrlPolicy } from './urls';
+import { hasVideoReport } from '../video-scope';
 
 export interface DlePage { snapshot: PageSnapshot; identity: Identity }
 const clean = (value: unknown) => String(value ?? '').replace(/[\t \u00a0]+/g, ' ').trim();
@@ -27,8 +28,8 @@ export function parseDleArticle(document: Document, value: string, definition: S
   const label = clean(document.querySelector(profile.titleSelector)?.textContent);
   const body = document.querySelector(profile.bodySelector);
   if (!body || !label) throw new Error('Articolo ' + definition.siteName + ' non leggibile: verifica pagina e accesso.');
-  const mediaKind = policy.mediaKind(document, sourceUrl);
   const text = domText(body);
+  const mediaKind = policy.mediaKind(document, sourceUrl, label, hasVideoReport(text));
   const urlValues = [text, ...[...body.querySelectorAll('a[href],textarea,input[value]')]
     .map(element => element.getAttribute('href') ?? ('value' in element ? String(element.value) : ''))];
   const urls = [...new Set(urlValues.flatMap(value => value.match(/https?:\/\/[^\s<>"']+/gi) ?? [])

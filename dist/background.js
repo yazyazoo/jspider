@@ -743,8 +743,7 @@ var catalog_default = [
       "https://oltreilparadiso.fans"
     ],
     articleMatches: [
-      "https://oltreilparadiso.fans/film/*",
-      "https://oltreilparadiso.fans/serie-tv/*"
+      "https://oltreilparadiso.fans/*.html"
     ],
     searchMatches: [],
     capabilities: {
@@ -876,11 +875,52 @@ function potentialMatch(left, right) {
   return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
 }
 
+// src/sites/video-scope.config.json
+var video_scope_config_default = {
+  nonVideoPaths: [
+    "/software/",
+    "/sezione-software/",
+    "/software-",
+    "/audio-software/",
+    "/audio-software-samples/",
+    "/video-software/",
+    "/libri/",
+    "/libreria/",
+    "/ebooks/",
+    "/e-books/",
+    "/ebook/",
+    "/fumetti/",
+    "/manga/",
+    "/riviste/",
+    "/audiolibri/",
+    "/audiobook/",
+    "/giochi/",
+    "/sezione-giochi/",
+    "/giochi-",
+    "/videogiochi/",
+    "/games/",
+    "/admin/",
+    "/account/",
+    "/login/",
+    "/logout/"
+  ]
+};
+
+// src/sites/video-scope.ts
+var isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix) => path.toLowerCase().startsWith(prefix));
+var hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
+var isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
+var hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
+function videoMediaKind(label, preferred, knownVideo, report) {
+  if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+  return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
+}
+
 // src/sites/dle/urls.ts
 function createUrlPolicy(definition9, profile) {
   const canonicalOrigin = definition9.origins[0];
   const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
-  const excluded = (path) => profile.excludedPaths.some((prefix) => path.includes(prefix));
+  const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix) => path.includes(prefix));
   const kind = (path) => {
     if (excluded(path)) return null;
     if (profile.tvPaths.some((prefix) => path.startsWith(prefix))) return "tv";
@@ -907,32 +947,31 @@ function createUrlPolicy(definition9, profile) {
       }
       return canonicalOrigin + "/index.php?newsid=" + ids[0];
     }
-    if (!id(value) || excluded(url.pathname) || !kind(url.pathname) && !profile.featuredPaths.some((prefix) => url.pathname.startsWith(prefix))) {
-      throw new Error("Sono supportati soltanto articoli film e serie TV di " + definition9.siteName + ".");
+    if (!id(value) || excluded(url.pathname)) {
+      throw new Error("Apri un articolo video di " + definition9.siteName + ".");
     }
     return canonicalOrigin + url.pathname;
   }
-  function mediaKind(document, value) {
+  function mediaKind(document, value, label = "", report = false) {
     const fromPath = kind(new URL(value).pathname);
     const categories = /* @__PURE__ */ new Set();
+    const videoPath = (path) => (profile.videoPaths ?? []).some((prefix) => path.startsWith(prefix));
+    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
     for (const anchor of document.querySelectorAll(profile.categorySelector)) {
       try {
         const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
         if (excluded(url.pathname)) throw new Error("category_excluded");
+        knownVideo ||= videoPath(url.pathname);
         const match = kind(url.pathname);
         if (match) categories.add(match);
       } catch (reason) {
         if (reason instanceof Error && reason.message === "category_excluded") {
-          throw new Error("Categoria fuori dalle sezioni film e serie TV.");
+          throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
         }
       }
     }
-    if (categories.size > 1 || fromPath && categories.size && !categories.has(fromPath)) {
-      throw new Error("Categoria film/serie TV ambigua.");
-    }
-    const resolved = fromPath ?? [...categories][0];
-    if (!resolved) throw new Error("Categoria film/serie TV non verificata per questo articolo.");
-    return resolved;
+    const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
+    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
   }
   return { normalize: normalize3, kind, id, checked, mediaKind, canonicalOrigin };
 }
@@ -1247,8 +1286,8 @@ function parseDleArticle(document, value, definition9, profile) {
   const label = clean2(document.querySelector(profile.titleSelector)?.textContent);
   const body = document.querySelector(profile.bodySelector);
   if (!body || !label) throw new Error("Articolo " + definition9.siteName + " non leggibile: verifica pagina e accesso.");
-  const mediaKind = policy.mediaKind(document, sourceUrl2);
   const text = domText(body);
+  const mediaKind = policy.mediaKind(document, sourceUrl2, label, hasVideoReport(text));
   const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
   const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
   const imdbId = urls2.flatMap((value2) => {
@@ -1383,8 +1422,8 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
           const target = policy.normalize(new URL(anchor.getAttribute("href") ?? "", value).href, true);
           const id = policy.id(target);
           if (id === primary.snapshot.variants[0].articleId) continue;
-          const kind = policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
           const label = anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent ?? "";
+          const kind = isEpisodicTitle(label) ? "tv" : policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
           if (potentialMatch(primary.identity, identityFromLabel(label.trim(), kind))) targets.set(id, target);
         } catch {
         }
@@ -1574,19 +1613,18 @@ var profile_default = {
     "/film/"
   ],
   tvPaths: [
-    "/televisione-serie-tv/"
+    "/televisione-serie-tv/",
+    "/televisione-serie-tv/programmi-tv/",
+    "/programmi-tv/",
+    "/docuserie/"
   ],
-  featuredPaths: [
-    "/"
-  ],
-  excludedPaths: [
-    "/musica/",
-    "/software/",
-    "/giochi/",
-    "/anime/",
+  excludedPaths: [],
+  videoPaths: [
+    "/anime-e-cartoon/",
+    "/musica/video/",
     "/documentari/",
     "/sport/",
-    "/programmi-tv/"
+    "/anime/"
   ]
 };
 
@@ -1617,19 +1655,18 @@ var profile_default2 = {
   tvPaths: [
     "/sezione-serie-tv/",
     "/serie-tv-hdtv/",
-    "/serie-tv-hevc/"
+    "/serie-tv-hevc/",
+    "/programmi-tv/"
   ],
-  featuredPaths: [
-    "/vetrina-news/"
-  ],
-  excludedPaths: [
+  excludedPaths: [],
+  searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]",
+  videoPaths: [
     "/anime-cartoni-animati/",
     "/anime/",
     "/streaming/",
     "/documentari-sport/",
-    "/programmi-tv/"
-  ],
-  searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]"
+    "/sezione-musica-audiovideo/video-musicali/"
+  ]
 };
 
 // src/sites/clubnews/module.ts
@@ -1654,18 +1691,21 @@ var profile_default3 = {
   tvPaths: [
     "/serie-tv/"
   ],
-  featuredPaths: [
-    "/off-topic/in-evidenza/"
-  ],
-  excludedPaths: [
+  excludedPaths: [],
+  videoPaths: [
+    "/anime/",
+    "/anime-hd/",
+    "/anime-sd/",
     "/documentari/",
-    "/sport/",
-    "/teatro/",
     "/documentari-sport-tv/",
     "/doc-sport-tv-dvd-sd/",
     "/doc-sport-tv-hd/",
+    "/sport/",
+    "/teatro/",
     "/teatro-dvdrip/",
-    "/teatro-dvd/"
+    "/teatro-dvd/",
+    "/concerti-video-hd/",
+    "/concerti-video-dvd-sd/"
   ]
 };
 
@@ -1688,16 +1728,18 @@ var profile_default4 = {
     "/films-uhd/"
   ],
   tvPaths: [
-    "/serie-tv/"
+    "/serie-tv/",
+    "/cartoni-anime/serie-animate/"
   ],
-  featuredPaths: [
-    "/vetrina/"
-  ],
-  excludedPaths: [
+  excludedPaths: [],
+  videoPaths: [
+    "/cartoni-anime/",
     "/documentari-sport-tv/",
     "/documentari/",
     "/sport/",
-    "/teatro/"
+    "/teatro/",
+    "/musica/concerti-video-hd/",
+    "/musica/concerti-video-dvd-sd/"
   ]
 };
 
@@ -1721,15 +1763,18 @@ var profile_default5 = {
     "/films-sd/"
   ],
   tvPaths: [
-    "/serie-tv/"
+    "/serie-tv/",
+    "/programmi-tv/",
+    "/docuserie/"
   ],
-  featuredPaths: [],
-  excludedPaths: [
+  excludedPaths: [],
+  videoPaths: [
+    "/musica/video-hd-sd/",
     "/documentari/",
-    "/documentari-sport-tv-hd/",
-    "/documentari-sport-tv-sd/",
     "/sport/",
-    "/teatro/"
+    "/teatro/",
+    "/documentari-sport-tv-hd/",
+    "/documentari-sport-tv-sd/"
   ]
 };
 
@@ -1737,12 +1782,30 @@ var profile_default5 = {
 var definition5 = requireSiteDefinition("lostplanet");
 var lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
 
+// src/sites/oltreilparadiso/scope.json
+var scope_default = {
+  moviePaths: [
+    "/film/"
+  ],
+  tvPaths: [
+    "/serie-tv/",
+    "/programmi-tv-spettacoli/programmitv/",
+    "/animazione-cartoon/serie-animate/"
+  ],
+  videoPaths: [
+    "/programmi-tv-spettacoli/",
+    "/animazione-cartoon/",
+    "/musica-e-canzoni/concerti/",
+    "/musica-e-canzoni/video-musicali/"
+  ]
+};
+
 // src/sites/oltreilparadiso/urls.ts
 var definition6 = requireSiteDefinition("oltreilparadiso");
 function normalizeArticleUrl(value) {
   const url = new URL(value);
-  if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || !/^\/(?:film|serie-tv)\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
-    throw new Error("Apri una scheda Film o Serie TV di Oltre il Paradiso.");
+  if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || (isNonVideoPath(url.pathname) || !/^\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname))) {
+    throw new Error("Apri una scheda video di Oltre il Paradiso.");
   }
   return url.origin + url.pathname;
 }
@@ -1752,6 +1815,9 @@ function matchesArticleUrl(value) {
   } catch {
     return false;
   }
+}
+function mediaKindHint(value, label) {
+  return isEpisodicTitle(label) || scope_default.tvPaths.some((prefix) => new URL(value).pathname.startsWith(prefix)) ? "tv" : "movie";
 }
 function articleId(value) {
   return new URL(normalizeArticleUrl(value)).pathname.match(/\/(\d+)-[^/]+\.html$/)[1];
@@ -1779,7 +1845,10 @@ function parseArticle(document, value) {
       return [];
     }
   })[0] ?? "";
-  const mediaKind = new URL(sourceUrl2).pathname.startsWith("/serie-tv/") ? "tv" : "movie";
+  const path = new URL(sourceUrl2).pathname;
+  const preferred = scope_default.tvPaths.some((prefix) => path.startsWith(prefix)) ? "tv" : scope_default.moviePaths.some((prefix) => path.startsWith(prefix)) ? "movie" : null;
+  const knownVideo = [...scope_default.moviePaths, ...scope_default.tvPaths, ...scope_default.videoPaths].some((prefix) => path.startsWith(prefix));
+  const mediaKind = videoMediaKind(label, preferred, knownVideo, hasVideoReport(text));
   const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
   const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
   const containers = urls2.filter((value2) => {
@@ -1880,7 +1949,7 @@ async function discoverVersions(primary, read) {
           if (new URL(url).origin !== new URL(primary.snapshot.sourceUrl).origin) continue;
           const id = articleId(url);
           if (id === primary.snapshot.variants[0].articleId) continue;
-          const kind = new URL(url).pathname.startsWith("/serie-tv/") ? "tv" : "movie";
+          const kind = mediaKindHint(url, anchor.textContent ?? "");
           if (potentialMatch(primary.identity, identityFromLabel(anchor.textContent ?? "", kind))) candidates2.set(id, url);
         } catch {
         }
@@ -2005,7 +2074,7 @@ function identity(label, body = "") {
   return {
     title,
     year: label.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "",
-    mediaKind: seasons.length || /\bserie\s*tv\b/i.test(label) ? "tv" : "movie",
+    mediaKind: seasons.length || isEpisodicTitle(label) ? "tv" : "movie",
     seasons,
     aliases: aliases.map(normalized)
   };
@@ -2025,7 +2094,11 @@ function readDocument(document, value) {
   const story = document.querySelector("#full-story");
   const raw = clean4(document.querySelector("#news-title")?.textContent);
   if (!story || !raw) throw new Error("Articolo DDLItalia non leggibile: verifica accesso e pagina.");
-  const info = identity(raw, domText(story));
+  const text = domText(story);
+  if (!hasVideoReport(text) && !hasVideoReleaseHint(raw) && !isEpisodicTitle(raw)) {
+    throw new Error("Contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+  }
+  const info = identity(raw, text);
   const urls2 = foundUrls(story);
   const imdbId = urls2.flatMap((value2) => {
     try {
@@ -2046,7 +2119,7 @@ function readDocument(document, value) {
       return false;
     }
   });
-  const report = [...story.querySelectorAll(".text_spoiler,pre,code")].map(domText).filter((text) => /\b(?:Video|Traccia video|Video track)\b/i.test(text)).join("\n");
+  const report = [...story.querySelectorAll(".text_spoiler,pre,code")].map(domText).filter((text2) => /\b(?:Video|Traccia video|Video track)\b/i.test(text2)).join("\n");
   const hint = raw.replace(/\buntouche\b/gi, "untouched");
   const password2 = domText(story).match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "";
   const articleId2 = new URL(sourceUrl2).pathname.match(/^\/(\d+)-/)[1];
@@ -2282,14 +2355,14 @@ function identity2(raw, body = "") {
   if (seasonText && seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
     seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, index) => seasons[0] + index);
   }
-  const episodic = /\b(?:S\d{1,2}E?\d*|serie\s*tv|stagion[ei])\b/i.test(raw);
+  const episodic = isEpisodicTitle(raw);
   const title = clean5(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
   const aliases = [title];
   for (const line of body.split("\n")) {
     const match = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i);
     if (match?.[1]) aliases.push(clean5(match[1]));
   }
-  const mediaKind = episodic ? "tv" : /\b(?:web[ .-]?dl|blu[ .-]?ray|b[dr]rip|untouched|1080p|2160p|720p|4k|full\s*hd)\b/i.test(raw) ? "movie" : "";
+  const mediaKind = episodic ? "tv" : hasVideoReport(body) || hasVideoReleaseHint(raw) ? "movie" : "";
   return { title, year, seasons, aliases: aliases.map(normalized2).filter(Boolean), mediaKind };
 }
 function sameTitle2(left, right) {

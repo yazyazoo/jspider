@@ -17,17 +17,16 @@
   "tvPaths": [
     "/sezione-serie-tv/",
     "/serie-tv-hdtv/",
-    "/serie-tv-hevc/"
+    "/serie-tv-hevc/",
+    "/programmi-tv/"
   ],
-  "featuredPaths": [
-    "/vetrina-news/"
-  ],
-  "excludedPaths": [
+  "excludedPaths": [],
+  "searchResultSelector": "#dle-content h2.basetitle .titledefault > a[href]",
+  "videoPaths": [
     "/anime-cartoni-animati/",
     "/anime/",
     "/streaming/",
     "/documentari-sport/",
-    "/programmi-tv/"
-  ],
-  "searchResultSelector": "#dle-content h2.basetitle .titledefault > a[href]"
+    "/sezione-musica-audiovideo/video-musicali/"
+  ]
 }

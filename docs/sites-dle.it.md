@@ -3,8 +3,10 @@
 [English](sites-dle.md)
 
 I quattro adapter usano il flusso già presente nella sidebar. Sono supportati
-soltanto film e serie TV; software, musica, giochi, sport e sezioni documentari
-e teatro sono esclusi dal profilo del singolo sito.
+tutti i contenuti video: film, serie, documentari, docuserie, programmi TV,
+animazione, concerti, teatro e sport. Libri, software, giochi e contenuti solo audio
+restano esclusi. Le sezioni musicali miste richiedono una categoria video specifica
+o un report con traccia video.
 
 | Sito | Origini attuali | Corpo dell’articolo |
 | --- | --- | --- |
@@ -27,9 +29,7 @@ full_search=1 e titleonly=3 (Titles), mai la ricerca predefinita Articles nel te
 e le stesse verifiche d’identità. Non ci sono UI MultiSearch, aggregazione tra
 siti o scansione dell’indice completo.
 
-Le vetrine sono miste. Gli articoli MondoWarezz in vetrina e CtrlHits in evidenza
-devono avere nei metadati un link a una categoria film/serie verificata; un anno
-o un’intestazione simile al titolo di un film non bastano. Su MondoWarezz l’h1
+Le vetrine sono miste. Una categoria video riconosciuta oppure un report con traccia video costituiscono evidenza sufficiente. Libri, software e giochi restano esclusi anche se il testo contiene un report copiato; il solo anno nel titolo non basta. Su MondoWarezz l’h1
 di avvertimento viene ignorato. Il numero di episodi viene dal titolo corrente,
 non dallo slug eventualmente rimasto vecchio.
 

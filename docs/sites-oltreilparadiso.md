@@ -2,7 +2,7 @@ English | [Italiano](sites-oltreilparadiso.it.md)
 
 # Oltre il Paradiso
 
-JSpider supports single articles under `/film/` and `/serie-tv/`. Other categories and index pages do not open the sidebar.
+JSpider supports individual video articles, including documentaries, docuseries, TV programs, animation, concerts, theatre and sport. Known video categories or a video-track report establish the scope. Books, software, games and audio-only content remain excluded; index pages do not open the sidebar.
 
 Open the article while logged in and click JSpider. The extension reads the article's MediaInfo/AVInaptic report, including raw BBCode and closed spoilers. Direct Filestore/Terabytez links, RAR passwords and IMDb references are extracted only from the article body. TV technical data describe a sample episode.
 

@@ -17,10 +17,10 @@ const adapter=()=>resolveArticleModule(primary)!.article!;
 const result=(url=alternate,title='Mutiny (2026) WEB-DL 1080p HEVC')=>'<main><h2 class="card__title"><a href="'+url+'">'+title+'</a></h2></main>';
 afterEach(()=>vi.unstubAllGlobals());
 describe('Oltre il Paradiso current article',()=>{
- it('accepts only film/TV article routes with exact configured origins',()=>{
+ it('accepts video article routes with exact configured origins',()=>{
   expect(resolveArticleModule(primary)?.definition.siteId).toBe('oltreilparadiso');
   expect(adapter().matches(origin+'/serie-tv/123-serie.html')).toBe(true);
-  for(const url of [origin+'/',origin+'/film/',origin+'/libreria/123-libro.html',origin+'/sport/123-gara.html','https://oltreilparadiso.fans.evil.test/film/123-film.html','https://u:p@oltreilparadiso.fans/film/123-film.html'])
+  for(const url of [origin+'/',origin+'/film/',origin+'/libreria/123-libro.html',origin+'/software/123-programma.html','https://oltreilparadiso.fans.evil.test/film/123-film.html','https://u:p@oltreilparadiso.fans/film/123-film.html'])
    expect(adapter().matches(url)).toBe(false);
   expect(adapter().normalizeUrl(primary+'?utm=test#x')).toBe(primary);
   expect(listSearchProviders()).toEqual([]);
