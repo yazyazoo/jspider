@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "minimum_chrome_version": "120",
   "description": "Seleziona versioni, valida TMDB e crea workflow TaskFlow.",
-  "permissions": ["storage", "tabs"],
+  "permissions": [
+    "storage",
+    "tabs",
+    "contextMenus"
+  ],
   "host_permissions": [
     "https://api.themoviedb.org/*",
     "https://api.mdblist.com/*",
@@ -27,16 +31,21 @@
   "content_scripts": [
     {
       "matches": [],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src https: http: wss: ws:; img-src 'self' https://image.tmdb.org data:"
   },
-  "web_accessible_resources": [{
-    "resources": ["sidebar.html"],
-    "matches": []
-  }]
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "sidebar.html"
+      ],
+      "matches": []
+    }
+  ]
 }
-

@@ -1,0 +1,48 @@
+# Global search (prototype)
+Choose **Ricerca globale** in JSpider's toolbar to start from the current title. To open an empty search from any browser page, **right-click JSpider's extension icon → Ricerca globale**. A dedicated tab opens with the current title, year and media type. Edit these fields as needed; specify the season for TV series.
+
+Search uses each site's internal title search and reads matching articles with the existing MediaInfo adapters. HDItaliaBits title search does not require an exact phrase, which can hide composite titles; local identity checks still filter the results. Site cards progress independently through queue, search, analysis and completion. Completed empty sites are hidden; failures and login requirements remain visible. Log into a site in the same browser profile and retry when needed.
+
+## Views and columns
+Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Each offer appears once and checkbox choices remain the same across views.
+
+Choose 1, 2, 3 or 4 columns. The page uses the available width and adapts to fewer columns on narrow windows to keep filenames readable. View and column preferences are remembered locally. Groups with fewer offers expand to fill the available width.
+
+## Candidates
+- Dark green with a yellow border: global recommendation, initially checked.
+- Light green: recommendation within that site.
+- Gray: alternative.
+- **Identità da verificare**: incomplete identity; manual selection only.
+- **Terabytez da verificare**: protected links whose host must be checked after unlocking.
+
+Each offer labels the known delivery method: **Link diretti**, **Keeplinks**, **Filecrypt**, or **LFiCrypt**, including mixed methods. Hidden URLs are explicitly marked as unverified.
+
+A missing source IMDb ID does not make an exact title, year and media-type match uncertain. A conflicting source IMDb ID is always rejected.
+
+The search year is optional: automatic recommendations work without it when source articles identify one known release year. If matching titles have conflicting years or IMDb IDs, specify a year or IMDb before automatic selection. Numbered titles such as Alien and Alien³ remain distinct.
+
+Ranking reuses the sidebar rules, including video bitrate, the empirical HEVC/AVC factor and the total bitrate limit. Manual checkbox choices remain stable as late results arrive. The reset button restores automatic recommendations.
+
+Only **Terabytez** is supported by this prototype. Confirmed Filestore-only offers are excluded. Protected containers remain provisional.
+
+## Articles hiding technical data
+The initial search never thanks automatically. A card hiding releases or MediaInfo shows **Ringrazia e carica le versioni**, instead of a selectable placeholder. It is excluded from comparison until unlocked and appears under **Articoli da leggere** in the quality view.
+
+This explicit action uses the current site account (the hint explains any credits), reloads the same article and replaces the placeholder with real releases. After each successful thanks, all available releases are compared again and checkboxes follow the new recommendations, replacing any previous manual selection. A failed thanks keeps the previous selection. Errors appear in the originating card and allow retry. For readable MediaInfo with hidden links, use **Ringrazia e rileggi articolo**. Only the clicked source version is requested; sites unlocking a whole article can reveal several releases.
+
+No links are sent to JD or TaskFlow. Interactive Filecrypt/Keeplinks CAPTCHA controls remain in the collection. The Terabytez filter still applies after unlocking; releases containing only other hosts are excluded.
+
+## Import and workflow
+Choose **Importa nella raccolta**. Any pending searches are cancelled. The same tab opens JSpider with the selected releases and their source article links. Validate the TMDB title, then confirm/thank the selected releases. Only selected articles are thanked. Existing manual CAPTCHA controls remain available. Unlock articles hiding their releases in global search before importing the actual releases.
+
+If an unlocked offer lacks Terabytez, it cannot be submitted. Different RAR passwords require an explicit operator decision: the current workflow API accepts one password per workflow.
+
+Quick Workflow remains manual, using Submission → Create → Start. Existing phase JSON logs are preserved; `sources` records each collection package's provenance. Identical mirror archive sets are deduplicated; partially overlapping sets require choosing a source.
+
+**Follow season** remains restricted to the normal single-page flow.
+
+## Optional local diagnostics
+To let the Local Bridge read this page, set `diagnosticBridgeExtensionId` in JSpider's `config.local.json` to the companion ID, and `jspiderExtensionId` in the bridge config to JSpider's ID. Both example values are disabled. The channel only reads the already open global page, returning visible HTML and site status summaries; it exposes no settings, API tokens or action commands. Normal JSpider operation does not depend on the bridge.
+
+## Boundaries
+Search never submits to JD or TaskFlow. No production dependency on the Local Bridge. Responsive authenticated site tabs are borrowed without navigation. A stale or unresponsive content context uses a fresh temporary tab; readiness depends on the document response, not on ads finishing their loads. Otherwise at most one inactive temporary tab per active site is created and removed afterwards. Bounds live in `src/search/config.json`, and truncated searches are marked. Results are temporary, scoped to the browser session. Interrupted searches are reported as interrupted, never as missing content.

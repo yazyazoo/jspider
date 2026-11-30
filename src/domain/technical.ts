@@ -91,10 +91,11 @@ export function parseTechnicalReport(report: unknown, label = '', summary = ''):
   const depth = String(video['bit depth'] ?? summary).match(/\b(8|10|12)\s*bits?\b/i);
   const width = Number((video.width ?? '').replace(/\D/g, '')) || null;
   const height = Number((video.height ?? '').replace(/\D/g, '')) || null;
-  const namedResolution = Number(label.match(/\b(2160|1080|720|576|480)p\b/i)?.[1]);
+  const named = label.match(/(?:\b|FHD)(2160|1080|720|576|480)p\b/i)?.[1];
+  const namedResolution = named ? Number(named) : null;
   const resolution = resolutionFromDimensions(width, height)
     ?? namedResolution
-    ?? (/\b4K\b/i.test(label) ? 2160 : null);
+    ?? (/\b(?:4K)+\b/i.test(label) ? 2160 : null);
   const videoBytes = parseQuantity(video['stream size'], 'bytes', italianReport);
   const duration = parseDuration(video.duration ?? general.duration);
   const explicitVideoBitrate = parseQuantity(video['bit rate'] ?? video['nominal bit rate'], 'bitrate')

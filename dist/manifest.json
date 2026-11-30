@@ -6,7 +6,8 @@
   "description": "Seleziona versioni, valida TMDB e crea workflow TaskFlow.",
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://api.themoviedb.org/*",
@@ -49,21 +50,31 @@
     {
       "matches": [
         "https://titanhd.space/catalogo/*",
+        "https://titanhd.space/*",
         "https://laforestaincantata.me/index.php*",
+        "https://laforestaincantata.me/*",
         "https://www.ddlitalia.biz/*.html",
+        "https://www.ddlitalia.biz/*",
         "https://oltreilparadiso.fans/*.html",
+        "https://oltreilparadiso.fans/*",
         "https://clubnews.biz/*.html",
         "https://clubnews.biz/index.php*",
         "https://www.clubnews.biz/*.html",
         "https://www.clubnews.biz/index.php*",
+        "https://clubnews.biz/*",
+        "https://www.clubnews.biz/*",
         "https://ctrlhits.online/*.html",
         "https://ctrlhits.online/index.php*",
+        "https://ctrlhits.online/*",
         "https://mondowarezz.cz/*.html",
         "https://mondowarezz.cz/index.php*",
+        "https://mondowarezz.cz/*",
         "https://lostplanet.online/*.html",
         "https://lostplanet.online/index.php*",
+        "https://lostplanet.online/*",
         "https://hditaliabits.online/*.html",
-        "https://hditaliabits.online/index.php*"
+        "https://hditaliabits.online/index.php*",
+        "https://hditaliabits.online/*"
       ],
       "js": [
         "content.js"

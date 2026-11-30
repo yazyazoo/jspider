@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ricerca globale · JSpider</title>
+  <link rel="stylesheet" href="search.css">
+  <script type="module" src="search.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div><span class="eyebrow">JSPIDER <span class="dot">●</span></span><h1>Ricerca globale</h1></div>
+    <p class="muted">Confronta le versioni di tutti i siti, poi continua nella raccolta.</p>
+  </header>
+  <main>
+    <form id="search-form" class="search-panel" aria-label="Ricerca su tutti i siti">
+      <div class="query-fields">
+        <label class="title-field">Titolo<input id="title" name="title" required maxlength="200" autocomplete="off" placeholder="Titolo del film o della serie"></label>
+        <label>Anno<input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}|" maxlength="4" placeholder="Qualsiasi"></label>
+        <label>Tipo<select id="media-kind" name="mediaKind"><option value="movie">Film</option><option value="tv">Serie TV</option></select></label>
+        <label>Stagione<input id="season" name="season" type="number" min="1" step="1" placeholder="Tutte"></label>
+      </div>
+      <div class="option-fields">
+        <label>Profilo<select id="profile" name="profile"><option value="4k1080">4K + 1080p</option><option value="1080dual">1080p sorgente + codifica</option><option value="manual">Scelta manuale</option></select></label>
+        <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
+        <label>IMDb (facoltativo)<input id="imdb" name="imdbId" pattern="tt[0-9]+|" placeholder="tt1234567"></label>
+      </div>
+      <div class="actions"><button type="submit" id="start-search">Cerca in tutti i siti</button><button type="button" class="secondary" id="cancel-search" disabled>Interrompi ricerca</button></div>
+    </form>
+    <p id="page-error" class="error-message" role="alert" hidden></p>
+    <section class="results-section" aria-labelledby="results-title">
+      <div class="results-heading"><h2 id="results-title" tabindex="-1">Risultati</h2><p id="search-status" class="muted" role="status" aria-live="polite">Inserisci un titolo per iniziare.</p></div>
+      <div class="results-toolbar" aria-label="Presentazione risultati">
+        <label>Vista<select id="result-view"><option value="site">Per sito</option><option value="quality">Per qualità</option></select></label>
+        <label>Colonne<select id="result-columns" title="Su finestre strette le colonne si adattano per non tagliare i nomi."><option value="1">1 colonna</option><option value="2">2 colonne</option><option value="3">3 colonne</option><option value="4">4 colonne</option></select></label>
+        <p class="layout-hint muted small">Giallo: migliori globali · Verde chiaro: migliori del sito · Grigio: alternative</p>
+      </div>
+      <p id="provisional-notice" class="notice" hidden>La ricerca legge i siti senza ringraziare. Usa il pulsante nella card per sbloccare un articolo e aggiornare le proposte; il sito può consumare crediti. I contenitori con CAPTCHA si sbloccano nella raccolta. Verifica le versioni con identità incerta prima di selezionarle.</p>
+      <p id="ranking-notes" class="muted small" hidden></p>
+      <div id="sites" class="sites"></div>
+      <p id="empty-results" class="muted" hidden>Nessuna versione trovata per questa ricerca.</p>
+    </section>
+  </main>
+  <footer class="selection-bar">
+    <div><strong id="selection-count">0 versioni selezionate</strong><p id="selection-mode" class="muted small">Le proposte globali vengono preselezionate.</p></div>
+    <div class="actions"><button id="reset-selection" type="button" class="secondary" disabled>Usa proposte globali</button><button id="import-selected" type="button" disabled>Importa nella raccolta</button></div>
+  </footer>
+</body>
+</html>

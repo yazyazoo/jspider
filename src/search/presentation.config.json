@@ -1,0 +1,15 @@
+{
+  "views": [
+    "site",
+    "quality"
+  ],
+  "columns": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "defaultView": "site",
+  "defaultColumns": 1,
+  "storageKey": "jspider.globalSearch.presentation"
+}

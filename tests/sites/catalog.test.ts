@@ -3,7 +3,7 @@ import { requireSiteDefinition, siteDefinitions } from '../../src/sites/catalog'
 import { siteModules } from '../../src/sites/registry';
 
 describe('site catalog', () => {
-  it('declares the current article-only sites', () => {
+  it('declares article and global-search capabilities', () => {
     expect(siteDefinitions.map(({ siteId }) => siteId)).toEqual([
       'titanhd',
       'laforestaincantata',
@@ -17,8 +17,8 @@ describe('site catalog', () => {
     ]);
 
     for (const definition of siteDefinitions) {
-      expect(definition.capabilities).toEqual({ article: true, search: false });
-      expect(definition.searchMatches).toEqual([]);
+      expect(definition.capabilities).toEqual({ article: true, search: true });
+      expect(definition.searchMatches).toEqual(definition.origins.map(origin => origin + '/*').filter(pattern => !definition.articleMatches.includes(pattern)));
     }
   });
 

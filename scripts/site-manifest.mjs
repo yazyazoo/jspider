@@ -68,7 +68,7 @@ export function createExtensionManifest(baseManifest, catalog) {
   validateSiteCatalog(catalog);
   const manifest = structuredClone(baseManifest);
   const origins = catalog.flatMap((definition) => definition.origins);
-  const articleMatches = catalog.flatMap((definition) => definition.articleMatches);
+  const contentMatches = catalog.flatMap((definition) => [...definition.articleMatches, ...definition.searchMatches]);
   const sitePermissions = origins.map((origin) => `${origin}/*`);
 
   manifest.host_permissions = unique([
@@ -81,7 +81,7 @@ export function createExtensionManifest(baseManifest, catalog) {
   }
   manifest.content_scripts[0] = {
     ...manifest.content_scripts[0],
-    matches: unique(articleMatches),
+    matches: unique(contentMatches),
   };
 
   if (!Array.isArray(manifest.web_accessible_resources)

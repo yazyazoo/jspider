@@ -1,0 +1,34 @@
+import {describe,it,expect} from 'vitest';
+import {linkDeliveryLabels,normalizePresentation,resultGroups,offerTier} from '../src/search/presentation';
+import type {GlobalOffer,SiteProgress} from '../src/search/contracts';
+import type {GlobalRanking} from '../src/search/selection';
+const offer=(id:string,siteId='one')=>({id,siteId} as GlobalOffer);
+const ranking={global:{keys:['best']},bySite:{one:{keys:['best','local']}},duplicateOf:{}} as unknown as GlobalRanking;
+describe('search presentation',()=>{
+ it('groups every offer exactly once, in global/site/alternative order',()=>{
+  const sites=[{siteId:'one',siteName:'One',status:'complete',offers:[offer('other'),offer('local'),offer('best')]}] as SiteProgress[];
+  const groups=resultGroups(sites,ranking,'quality');
+  expect(groups.map(group=>group.id)).toEqual(['global','site','alternative']);
+  expect(groups.map(group=>group.offers.map(offer=>offer.id))).toEqual([['best'],['local'],['other']]);
+  expect(offerTier(offer('best'),ranking)).toBe('global');
+ });
+ it('retains site status and does not mutate selection or offers when regrouping',()=>{
+  const sites=[{siteId:'one',siteName:'One',status:'error',message:'Timeout',offers:[offer('best')]}] as SiteProgress[];
+  const before=JSON.stringify(sites);expect(resultGroups(sites,ranking,'site')[0]).toMatchObject({status:'error',message:'Timeout'});
+  resultGroups(sites,ranking,'quality');expect(JSON.stringify(sites)).toBe(before);
+ });
+ it('handles invalid persisted view/column values',()=>{
+  expect(normalizePresentation({view:'bad',columns:20})).toEqual({view:'site',columns:1});
+  expect(normalizePresentation({view:'quality',columns:4})).toEqual({view:'quality',columns:4});
+ });
+ it('shows direct links and each known collector without deduplicated labels',()=>{
+  expect(linkDeliveryLabels({links:['https://terabytez.org/abcdefghijkl/file.rar'],collectors:['https://www.keeplinks.org/p32/abcdefghijkl','https://filecrypt.cc/Container/ABCDEF1234.html','https://lficrypt.org/abcdef1234.html','https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Link diretti','Keeplinks','Filecrypt','LFiCrypt']);
+ });
+ it('identifies a known collector even when its container format is unsupported',()=>{
+  expect(linkDeliveryLabels({links:[],unsupportedCollectors:['https://filecrypt.cc/Container/ABC.html'],linksLoaded:true})).toEqual(['Filecrypt · formato non supportato']);
+ });
+ it('never assumes hidden URLs are direct links',()=>{
+  expect(linkDeliveryLabels({links:[],locked:true,linksLoaded:false})).toEqual(['Tipo link da verificare · nascosti']);
+  expect(linkDeliveryLabels({links:[],linksLoaded:true})).toEqual(['Link non disponibili']);
+ });
+});

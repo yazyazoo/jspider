@@ -21,6 +21,7 @@ export interface QuickWorkflowLogDocument {
   runId: string;
   workflowName: string;
   sourceUrl: string;
+  sources?: Array<{ key: string; siteId: string; articleUrl: string; sourceVariantKey: string }>;
   follow?: FollowSeasonLogContext;
   followRun?: FollowRunLog;
   fileName: string;
@@ -106,7 +107,7 @@ export class QuickWorkflowLogStore {
     return null;
   }
 
-  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext, followRun?: FollowRunLog): Promise<string> {
+  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext, followRun?: FollowRunLog, sources?: QuickWorkflowLogDocument['sources']): Promise<string> {
     const sourceUrl = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl) {
       throw new Error('L’articolo Segui non corrisponde all’articolo Quick Workflow.');
@@ -118,6 +119,7 @@ export class QuickWorkflowLogStore {
         runId,
         workflowName,
         sourceUrl,
+        ...(sources ? { sources: serializable(sources) as NonNullable<QuickWorkflowLogDocument['sources']> } : {}),
         ...(follow ? { follow: serializable({ ...follow, sourceUrl }) as FollowSeasonLogContext } : {}),
         fileName: follow
           ? createFollowLogFilename(follow, timestamp)

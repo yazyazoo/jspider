@@ -23,7 +23,7 @@ describe('Oltre il Paradiso current article',()=>{
   for(const url of [origin+'/',origin+'/film/',origin+'/libreria/123-libro.html',origin+'/software/123-programma.html','https://oltreilparadiso.fans.evil.test/film/123-film.html','https://u:p@oltreilparadiso.fans/film/123-film.html'])
    expect(adapter().matches(url)).toBe(false);
   expect(adapter().normalizeUrl(primary+'?utm=test#x')).toBe(primary);
-  expect(listSearchProviders()).toEqual([]);
+  expect(listSearchProviders().some(provider => provider.siteId === 'oltreilparadiso')).toBe(true);
  });
  it('reads scoped AVInaptic and direct links without thanks or external DOM links',()=>{
   const d=doc(page(undefined,undefined,'<b>Password RAR:</b> TEST<br>')+'<a href="https://filestore.me/xxxxxxxxxxxx/bad.rar">outside</a>');

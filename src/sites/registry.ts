@@ -25,6 +25,12 @@ export function resolveArticleModule(
 export function listSearchProviders(
   modules: readonly SiteModule[] = siteModules,
 ): readonly SearchProvider[] {
-  return modules.flatMap((module) => module.search ? [module.search] : []);
+  return modules.flatMap((module) => module.search ? [module.search] : module.definition.capabilities.search ? [{
+    siteId: module.definition.siteId,
+    search: async (query, read, onProgress) => {
+      const { searchSite } = await import('../search/providers');
+      return searchSite(module.definition.siteId, query, read, onProgress);
+    },
+  } satisfies SearchProvider] : []);
 }
 

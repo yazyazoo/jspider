@@ -53,15 +53,11 @@ tecnici, versioni, link agli archivi e funzioni di ringraziamento/sblocco. Il
 registro rifiuta corrispondenze assenti o ambigue invece di scegliere in base
 all’ordine. Il controllo dell’origine esatta rimane anche dentro ogni adapter.
 
-`SearchProvider` è un contratto opzionale riservato a una futura interfaccia
-MultiSearch. Nessuno dei moduli attuali lo implementa: JSpider continua a
-lavorare soltanto sulla pagina supportata già aperta e la ricerca non condivide
-il percorso delle azioni articolo. Il content script gestisce inoltre l’overlay
-portabile usato dai browser Chromium.
+Il registro espone anche i provider della Ricerca globale. `src/search/` separa ricerca configurabile, trasporto autenticato nel browser, orchestrazione delle sessioni, confronto/selezione e importazione nella raccolta. I provider riusano `ArticleAdapter.readPage` senza richiamare la scoperta ricorsiva delle versioni. Le origini restano quelle del catalogo e i parametri delle ricerche interne sono in `providers.config.json`. La ricerca è in sola lettura; il ringraziamento è un'azione distinta sui soli articoli selezionati. Il content script gestisce inoltre l’overlay portabile Chromium. [Uso e limiti](global-search.it.md).
 
 DDLItalia ha un adapter autonomo: scopre le altre versioni dai titoli e dalle immagini degli articoli collegati, senza interrogare l’indice globale. Verifica titolo, anno, tipo, stagione e gli eventuali ID IMDb prima di aggregare; legge al massimo 20 collegati con tre richieste contemporanee. Conferma il ringraziamento rileggendo l’articolo. Il parser testuale MediaInfo/AVInaptic è condiviso con Foresta in `src/domain/text-report.ts`; selettori ed endpoint rimangono nei rispettivi adapter. I contenitori riconosciuti sono passati ai moduli separati in src/collectors/: Keeplinks usa il CAPTCHA testuale nella sidebar, Filecrypt mantiene la verifica nella sua pagina originale e decifra localmente i dati dopo lo sblocco. I contenitori non sono trattati come URL di archivi.
 
-Oltre il Paradiso separa URL autorizzati, parsing della scheda e scoperta delle codifiche del titolo aperto. La ricerca interna rimane privata dell’adapter articolo; non espone un provider MultiSearch. [Dettagli e cambi di dominio](sites-oltreilparadiso.it.md).
+Oltre il Paradiso separa URL autorizzati, parsing della scheda e scoperta delle codifiche del titolo aperto. La scoperta interna resta disponibile nell’adapter articolo; il provider globale riusa il parsing degli articoli con un trasporto separato. [Dettagli e cambi di dominio](sites-oltreilparadiso.it.md).
 
 Foresta usa soltanto il dominio attuale `laforestaincantata.me`. Le origini sono definite nel catalogo; riconoscimento della scheda e apertura dall’icona condividono `laforestaincantata/urls.ts`. Letture, risoluzione LFiCrypt e ringraziamenti usano l’origine dell’articolo aperto.
 

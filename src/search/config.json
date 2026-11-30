@@ -1,0 +1,11 @@
+{
+  "parallelSites": 3,
+  "requestTimeoutMs": 30000,
+  "siteTimeoutMs": 120000,
+  "tabReadyTimeoutMs": 30000,
+  "pollIntervalMs": 1000,
+  "maxArticlesPerSite": 24,
+  "maxSearchPages": 3,
+  "sessionLifetimeMs": 3600000,
+  "existingTabProbeTimeoutMs": 2000
+}

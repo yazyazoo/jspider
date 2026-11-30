@@ -46,6 +46,7 @@ export interface PageSnapshot {
   siteName: string;
   sourceUrl: string;
   title: string;
+  titleAliases?: string[];
   year: string;
   imdbId: string;
   mediaKind: MediaKind | '';

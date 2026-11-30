@@ -22,6 +22,17 @@ function memoryStorage(): QuickWorkflowLogStorage & { values: Record<string, unk
 }
 
 describe('QuickWorkflowLogStore', () => {
+  it('stores collection provenance once while preserving each phase payload', async () => {
+    const store = new QuickWorkflowLogStore(memoryStorage());
+    const sources = [{ key: 'offer-a', siteId: 'titanhd', articleUrl: sourceUrl, sourceVariantKey: 'release-a' }];
+    const id = await store.start('Collection', sourceUrl, undefined, undefined, sources);
+    await store.append({ phase: 'submission', kind: 'request', payload: { packages: [{ name: 'Alien', links: ['link'] }] } }, id);
+    await store.append({ phase: 'create', kind: 'request', payload: { preset: 'default' } }, id);
+    const log = await store.read();
+    expect(log?.sources).toEqual(sources);
+    expect(log?.entries.map(entry => entry.payload)).toEqual([{ packages: [{ name: 'Alien', links: ['link'] }] }, { preset: 'default' }]);
+    expect(log?.entries.every(entry => !Object.hasOwn(entry, 'sources'))).toBe(true);
+  });
   it('mirrors enriched Follow metadata and updates processing only on accepted Start', async () => {
     const storage=memoryStorage();const written:QuickWorkflowLogDocument[]=[];
     const context:FollowSeasonLogContext={mediaKind:'tv',tmdbId:12345,season:1,hosts:['terabytez.org'],title:'Panini',sourceUrl};

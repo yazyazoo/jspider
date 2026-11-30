@@ -53,15 +53,11 @@ metadata, release versions, archive links, and thank/unlock capabilities. The
 registry rejects zero or ambiguous matches instead of selecting an adapter by
 order. Exact origin checks remain inside each adapter as a second boundary.
 
-`SearchProvider` is an optional contract reserved for a future MultiSearch
-frontend. No current module implements it: JSpider still works only on the
-supported page already open, and search never shares the article action path.
-The content script also owns the portable in-page overlay used by Chromium
-browsers.
+The registry also exposes Global Search providers. `src/search/` separates configured search parsing, authenticated browser transport, session orchestration, ranking/selection and collection handoff. Providers reuse `ArticleAdapter.readPage` without recursively running related-article discovery. Origins still come from the catalog; internal search parameters live in `providers.config.json`. Search is read-only; thanks is a distinct action for selected articles only. The content script also owns the portable Chromium overlay. [Usage and boundaries](global-search.md).
 
 DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Recognized containers are handled by separate src/collectors/ modules: Keeplinks uses inline textual CAPTCHA entry, while Filecrypt keeps verification on its original page and decrypts page data locally after unlocking. Containers are never passed off as archive URLs.
 
-Oltre il Paradiso separates allowed URLs, article parsing and current-title version discovery. Internal search remains private to the article adapter and exposes no MultiSearch provider. [Details and domain changes](sites-oltreilparadiso.md).
+Oltre il Paradiso separates allowed URLs, article parsing and current-title version discovery. Related-version discovery remains available in the article adapter; its global provider reuses article parsing through a separate transport. [Details and domain changes](sites-oltreilparadiso.md).
 
 Foresta uses only the current `laforestaincantata.me` domain. Origins come from the site catalog; article recognition and toolbar routing share `laforestaincantata/urls.ts`. Reads, LFiCrypt resolution and thanks use the open article’s origin.
 

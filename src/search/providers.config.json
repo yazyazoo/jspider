@@ -1,0 +1,120 @@
+{
+  "titanhd": {
+    "path": "/catalogo",
+    "queryParameter": "q",
+    "pageParameter": "page",
+    "pageSize": 24,
+    "parameters": {},
+    "resultSelector": ".cc__title[href]"
+  },
+  "laforestaincantata": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content .title a[href], #dle-content h2 a[href], #dle-content .short-title a[href]"
+  },
+  "ddlitalia": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]"
+  },
+  "oltreilparadiso": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "0"
+    },
+    "resultSelector": "main .card__title a[href]"
+  },
+  "clubnews": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 15,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content h2.basetitle .titledefault > a[href]"
+  },
+  "ctrlhits": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #maincontent h2.postheader a[href]"
+  },
+  "mondowarezz": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content h2 a[href], #dle-content .short-title a[href], #dle-content .short .fone a[href], #dle-content .short .title a[href], #dle-content .th-item a.th-in[href]"
+  },
+  "lostplanet": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "1"
+    },
+    "resultSelector": "#dle-content h2.story_h a[href], #dle-content h2 a[href]"
+  },
+  "hditaliabits": {
+    "path": "/index.php",
+    "queryParameter": "story",
+    "pageParameter": "search_start",
+    "pageSize": 10,
+    "parameters": {
+      "do": "search",
+      "subaction": "search",
+      "full_search": "1",
+      "titleonly": "3",
+      "all_word_seach": "0"
+    },
+    "resultSelector": "#dle-content .short-title a[href], #dle-content h2 a[href], .short-item .short-head h2 a[href], .short-item .short-head h1 a[href], #dle-content a.sres-wrap[href]"
+  }
+}

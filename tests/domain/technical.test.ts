@@ -34,6 +34,12 @@ const variant = (
 });
 
 describe('parseTechnicalReport', () => {
+  it('uses compact FHD and repeated 4K labels only when MediaInfo dimensions are absent', () => {
+    expect(parseTechnicalReport('', 'Alien — FHD1080p · Blu-ray 1:1H.264').resolution).toBe(1080);
+    expect(parseTechnicalReport('', 'Alien — 4K4K · Blu-ray').resolution).toBe(2160);
+    expect(parseTechnicalReport('', 'Alien').resolution).toBeNull();
+    expect(parseTechnicalReport('Video\nWidth : 1280 pixels\nHeight : 720 pixels', 'FHD1080p').resolution).toBe(720);
+  });
   it.each([
     [640, 360, 360],
     [864, 480, 480],

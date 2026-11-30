@@ -1,0 +1,48 @@
+# Ricerca globale (prototipo)
+Apri **Ricerca globale** nella barra di JSpider per partire dal titolo della scheda. Per una ricerca vuota, usa **clic destro sull’icona JSpider → Ricerca globale**, anche se sei su una pagina qualsiasi. Si apre una scheda dedicata, precompilata con titolo, anno e tipo della pagina corrente. Puoi modificarli; per le serie indica la stagione per evitare di confrontare stagioni diverse.
+
+La ricerca usa le ricerche interne dei siti e legge i MediaInfo degli articoli compatibili. Su HDItaliaBits cerca nei titoli senza imporre la frase esatta, che può escludere titoli composti; i risultati vengono poi filtrati localmente per identità. Ogni sito avanza indipendentemente: in coda, ricerca, analisi e completamento. Un sito senza risultati scompare; un sito non raggiungibile o che richiede accesso rimane visibile. Se necessario accedi al sito nello stesso profilo browser e ripeti la ricerca. Non vengono copiate password di login.
+
+## Viste e colonne
+Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
+
+Il selettore **Colonne** consente 1, 2, 3 o 4 colonne. La pagina usa tutta la larghezza disponibile; su finestre strette il numero si riduce per mantenere leggibili i nomi. Vista e numero scelto vengono ricordati localmente. I gruppi con poche versioni occupano l’intera larghezza invece di lasciare colonne vuote.
+
+## Candidati
+- Verde scuro con cornice gialla: proposta globale, inizialmente selezionata.
+- Verde chiaro: proposta migliore del singolo sito.
+- Grigio: alternativa.
+- **Identità da verificare**: dati insufficienti per una selezione automatica; selezione manuale consentita.
+- **Terabytez da verificare**: link ancora nascosti o dentro contenitori; disponibilità da verificare dopo lo sblocco.
+
+Ogni versione mostra il tipo di collegamento rilevato: **Link diretti**, **Keeplinks**, **Filecrypt** o **LFiCrypt**, anche combinati. Se gli URL sono ancora nascosti, il tipo viene indicato come da verificare.
+
+L’assenza dell’ID IMDb nell’articolo non rende incerta una corrispondenza esatta di titolo, anno e tipo. Un ID IMDb presente ma discordante viene sempre scartato.
+
+L’anno di ricerca è facoltativo: se gli articoli identificano un unico film con anno noto, le proposte automatiche funzionano anche lasciandolo vuoto. Se invece emergono film omonimi con anni o ID IMDb diversi, viene richiesto di precisare anno o IMDb prima di preselezionare versioni. I titoli numerati, per esempio Alien e Alien³, restano distinti.
+
+Il confronto usa le stesse regole della sidebar, compresi bitrate video, equivalenza empirica HEVC/AVC e soglia sul bitrate totale. Puoi cambiare i flag. Dopo la prima modifica manuale, i risultati tardivi non cambiano la selezione. Puoi ripristinare le proposte automatiche con il pulsante dedicato.
+
+In questo prototipo è ammesso solo **Terabytez**. Le versioni con il solo Filestore sono escluse. I link protetti non vengono trattati come disponibilità certa.
+
+## Articoli con dati nascosti
+La ricerca iniziale non ringrazia automaticamente. Se un articolo nasconde versioni o MediaInfo, la card mostra **Ringrazia e carica le versioni** al posto di una versione fittizia. Fino allo sblocco non è selezionabile né confrontato; nella vista per qualità compare in **Articoli da leggere**.
+
+Il pulsante usa il ringraziamento del sito con l’account corrente (eventuali crediti o dobloni sono indicati nel suggerimento), rilegge lo stesso articolo e sostituisce il contenitore con le versioni reali. Dopo ogni ringraziamento riuscito il confronto viene rifatto su tutte le versioni disponibili e i flag vengono riallineati alle nuove proposte, anche se erano stati modificati manualmente. Un ringraziamento fallito conserva la selezione precedente. Gli errori restano nella card e consentono un nuovo tentativo. Se i MediaInfo sono già leggibili ma i link sono nascosti, puoi usare **Ringrazia e rileggi articolo**. Viene richiesta solo la versione cliccata: sui siti che sbloccano l’intero articolo possono comparire più versioni.
+
+Non vengono inviati link a JD o TaskFlow. Filecrypt e Keeplinks con CAPTCHA restano nei controlli della raccolta. Dopo lo sblocco rimane il filtro Terabytez: le versioni che hanno soltanto altri host vengono escluse.
+
+## Importazione in JSpider
+Premi **Importa nella raccolta**. Le ricerche ancora pendenti vengono interrotte. JSpider si apre nella stessa scheda con le sole versioni scelte, anche provenienti da siti diversi. Ogni versione mostra il collegamento al suo articolo. Conferma il titolo TMDB, poi conferma/ringrazia le versioni selezionate. Soltanto gli articoli scelti vengono ringraziati; gli eventuali CAPTCHA restano manuali nei controlli esistenti. Gli articoli che nascondono le versioni vanno prima sbloccati nella ricerca globale; si importano le versioni effettive.
+
+Se dopo lo sblocco Terabytez manca, JSpider blocca l'invio della versione e indica di scegliere un'alternativa. Se le password RAR differiscono, il normale controllo password richiede una scelta esplicita: il backend attuale riceve una sola password per workflow.
+
+Il successivo Quick Workflow resta manuale e segue Submission → Create → Start. I log per fase rimangono disponibili; il campo `sources` conserva la provenienza di ciascun package della raccolta. I mirror con archivi identici vengono deduplicati; sovrapposizioni parziali richiedono una scelta esplicita.
+
+**Segui stagione** rimane disponibile nel flusso normale della singola pagina; non è attivo sulle raccolte globali.
+
+## Diagnostica locale facoltativa
+Per consentire al Local Bridge di leggere questa pagina, imposta `diagnosticBridgeExtensionId` in `config.local.json` con l’ID della companion locale e `jspiderExtensionId` nel config del bridge con l’ID JSpider. Le due voci sono disabilitate negli example. Il canale risponde solo a una richiesta di lettura della pagina globale già aperta: restituisce HTML visibile e riepilogo degli stati dei siti, senza impostazioni, token o comandi di azione. Il normale funzionamento di JSpider non dipende dal bridge.
+
+## Confini
+Nessun invio a JD/TaskFlow durante la ricerca. Nessun uso del Local Bridge in produzione. JSpider riusa una scheda autenticata e rispondente del sito senza navigarla. Se il contenuto dell’estensione nella scheda è obsoleto o non risponde, usa una nuova scheda temporanea. Attende la risposta del documento, senza dipendere dalla fine del caricamento delle risorse pubblicitarie. Quando serve apre al massimo una scheda temporanea in secondo piano per sito attivo e la chiude al termine. Le ricerche sono limitate da `src/search/config.json`: un limite raggiunto viene segnalato. I risultati sono temporanei e vanno ricercati di nuovo dopo il riavvio del browser. Se il processo del browser interrompe una ricerca, lo stato diventa interrotto e non viene segnalato come assenza di risultati.

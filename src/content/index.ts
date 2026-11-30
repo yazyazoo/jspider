@@ -1,8 +1,9 @@
+import { handleSearchContent } from '../search/content-transport';
 import type { ArticleAdapter } from '../sites/contracts';
 import { resolveArticleModule } from '../sites/registry';
 import { createOverlayController } from './overlay';
 
-type Message = { target?: string; action?: string; variantKeys?: string[]; width?: number };
+type Message = Parameters<typeof handleSearchContent>[0] & { target?: string; width?: number };
 
 const overlay = createOverlayController(
   document,
@@ -14,6 +15,7 @@ const overlay = createOverlayController(
 );
 
 async function handle(message: Message): Promise<unknown> {
+  if (message.action?.startsWith('search.')) return handleSearchContent(message, location.origin);
   const adapter = resolveContentArticle(location.href);
   if (!adapter) throw new Error('Questa pagina non è supportata da JSpider.');
   if (message.action === 'overlay.toggle') return overlay.toggle();

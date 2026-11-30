@@ -1,6 +1,5 @@
-import type { MediaKind, PageSnapshot, TechnicalInfo } from '../domain/models';
-
-export type SearchTransportKind = 'http' | 'rendered-tab' | 'current-document';
+import type { PageSnapshot } from '../domain/models';
+import type { DocumentReader, GlobalQuery, SiteSearchResult } from '../search/contracts';
 
 export interface SiteDefinition {
   siteId: string;
@@ -12,7 +11,6 @@ export interface SiteDefinition {
     article: boolean;
     search: boolean;
   };
-  searchTransport?: SearchTransportKind;
 }
 
 export interface ThanksFailure {
@@ -45,41 +43,9 @@ export interface ArticleAdapter {
   ): Promise<ThanksResult>;
 }
 
-export interface SearchQuery {
-  title: string;
-  year: string;
-  mediaKind: 'movie' | 'tv';
-}
-
-export interface SearchOffer {
-  offerId: string;
-  siteId: string;
-  articleUrl: string;
-  sourceVariantKey: string;
-  packageName: string;
-  technical: TechnicalInfo;
-  technicalCompleteness: 'complete' | 'partial' | 'unknown';
-}
-
-export interface SearchArticle {
-  siteId: string;
-  articleUrl: string;
-  title: string;
-  year: string;
-  mediaKind: MediaKind;
-  imdbId?: string;
-  tmdbId?: number;
-  offers: SearchOffer[];
-}
-
-export type SearchProviderResult =
-  | { status: 'success'; articles: SearchArticle[] }
-  | { status: 'empty'; articles: [] }
-  | { status: 'unavailable' | 'authentication-required'; message: string };
-
 export interface SearchProvider {
   siteId: string;
-  search(query: SearchQuery): Promise<SearchProviderResult>;
+  search(query: GlobalQuery, read: DocumentReader, onProgress?: () => void): Promise<SiteSearchResult>;
 }
 
 export interface SiteModule {

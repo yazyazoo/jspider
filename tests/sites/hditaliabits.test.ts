@@ -37,6 +37,14 @@ describe('HDItaliaBits',()=>{
    expect(snapshot.variants[0]).toMatchObject({key:'hditaliabits:595093:v1',articleUrl:url,locked:true,technical:{resolution:2160,videoBitrate:65000000}});
    expect(snapshot.variants[1]).toMatchObject({key:'hditaliabits:595093:v2',locked:true,technical:{resolution:1080,videoBitrate:5000000}});
  });
+ it('uses package quality when the tooltip title omits the resolution',()=>{
+   const d=doc();const button=d.querySelectorAll('.dl-picker__version')[1]!;
+   button.setAttribute('title','Coyote vs. Acme (2026) Full BluRay AVC');
+   d.querySelectorAll('.dl-picker__raw')[1]?.remove();
+   const variant=adapter.readPage(d,url).variants[1]!;
+   expect(variant.technical.resolution).toBe(1080);
+   expect(variant.packageName).toBe('Coyote vs. Acme (2026) - 1080p HEVC');
+ });
  it('keeps archives and collectors confined to their own panel',()=>{
    const snapshot=adapter.readPage(doc(html(false,'<aside>'+rar('outside')+'</aside>')),url);
    expect(snapshot.variants[0]?.links).toEqual([rar('v1')]);

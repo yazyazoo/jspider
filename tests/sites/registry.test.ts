@@ -32,7 +32,7 @@ describe('site registry', () => {
   });
 
   it('lists no search providers until a module explicitly exposes one', () => {
-    expect(listSearchProviders()).toEqual([]);
+    expect(listSearchProviders().map(provider => provider.siteId)).toEqual(siteModules.map(module => module.definition.siteId));
   });
 });
 

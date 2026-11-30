@@ -8,10 +8,12 @@
     "articleMatches": [
       "https://titanhd.space/catalogo/*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://titanhd.space/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -23,10 +25,12 @@
     "articleMatches": [
       "https://laforestaincantata.me/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://laforestaincantata.me/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -38,10 +42,12 @@
     "articleMatches": [
       "https://www.ddlitalia.biz/*.html"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://www.ddlitalia.biz/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -53,10 +59,12 @@
     "articleMatches": [
       "https://oltreilparadiso.fans/*.html"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://oltreilparadiso.fans/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -72,10 +80,13 @@
       "https://www.clubnews.biz/*.html",
       "https://www.clubnews.biz/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://clubnews.biz/*",
+      "https://www.clubnews.biz/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -88,10 +99,12 @@
       "https://ctrlhits.online/*.html",
       "https://ctrlhits.online/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://ctrlhits.online/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -104,10 +117,12 @@
       "https://mondowarezz.cz/*.html",
       "https://mondowarezz.cz/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://mondowarezz.cz/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -120,10 +135,12 @@
       "https://lostplanet.online/*.html",
       "https://lostplanet.online/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://lostplanet.online/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   },
   {
@@ -136,10 +153,12 @@
       "https://hditaliabits.online/*.html",
       "https://hditaliabits.online/index.php*"
     ],
-    "searchMatches": [],
+    "searchMatches": [
+      "https://hditaliabits.online/*"
+    ],
     "capabilities": {
       "article": true,
-      "search": false
+      "search": true
     }
   }
 ]

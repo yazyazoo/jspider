@@ -1,7 +1,7 @@
 import type { MediaKind } from './models';
 
 const clean = (value: unknown) => String(value ?? '').replace(/[\t \u00a0]+/g, ' ').trim();
-const normalize = (value: string) => clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const normalize = (value: string) => clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export interface Identity {

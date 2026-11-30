@@ -1,5 +1,352 @@
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+
+// src/sites/catalog.json
+var catalog_default;
+var init_catalog = __esm({
+  "src/sites/catalog.json"() {
+    catalog_default = [
+      {
+        siteId: "titanhd",
+        siteName: "TitanHD",
+        origins: [
+          "https://titanhd.space"
+        ],
+        articleMatches: [
+          "https://titanhd.space/catalogo/*"
+        ],
+        searchMatches: [
+          "https://titanhd.space/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "laforestaincantata",
+        siteName: "La Foresta Incantata",
+        origins: [
+          "https://laforestaincantata.me"
+        ],
+        articleMatches: [
+          "https://laforestaincantata.me/index.php*"
+        ],
+        searchMatches: [
+          "https://laforestaincantata.me/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "ddlitalia",
+        siteName: "DDLItalia",
+        origins: [
+          "https://www.ddlitalia.biz"
+        ],
+        articleMatches: [
+          "https://www.ddlitalia.biz/*.html"
+        ],
+        searchMatches: [
+          "https://www.ddlitalia.biz/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "oltreilparadiso",
+        siteName: "Oltre il Paradiso",
+        origins: [
+          "https://oltreilparadiso.fans"
+        ],
+        articleMatches: [
+          "https://oltreilparadiso.fans/*.html"
+        ],
+        searchMatches: [
+          "https://oltreilparadiso.fans/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "clubnews",
+        siteName: "ClubNews",
+        origins: [
+          "https://clubnews.biz",
+          "https://www.clubnews.biz"
+        ],
+        articleMatches: [
+          "https://clubnews.biz/*.html",
+          "https://clubnews.biz/index.php*",
+          "https://www.clubnews.biz/*.html",
+          "https://www.clubnews.biz/index.php*"
+        ],
+        searchMatches: [
+          "https://clubnews.biz/*",
+          "https://www.clubnews.biz/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "ctrlhits",
+        siteName: "CtrlHits",
+        origins: [
+          "https://ctrlhits.online"
+        ],
+        articleMatches: [
+          "https://ctrlhits.online/*.html",
+          "https://ctrlhits.online/index.php*"
+        ],
+        searchMatches: [
+          "https://ctrlhits.online/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "mondowarezz",
+        siteName: "MondoWarezz",
+        origins: [
+          "https://mondowarezz.cz"
+        ],
+        articleMatches: [
+          "https://mondowarezz.cz/*.html",
+          "https://mondowarezz.cz/index.php*"
+        ],
+        searchMatches: [
+          "https://mondowarezz.cz/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "lostplanet",
+        siteName: "LostPlanet",
+        origins: [
+          "https://lostplanet.online"
+        ],
+        articleMatches: [
+          "https://lostplanet.online/*.html",
+          "https://lostplanet.online/index.php*"
+        ],
+        searchMatches: [
+          "https://lostplanet.online/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      },
+      {
+        siteId: "hditaliabits",
+        siteName: "HDItaliaBits",
+        origins: [
+          "https://hditaliabits.online"
+        ],
+        articleMatches: [
+          "https://hditaliabits.online/*.html",
+          "https://hditaliabits.online/index.php*"
+        ],
+        searchMatches: [
+          "https://hditaliabits.online/*"
+        ],
+        capabilities: {
+          article: true,
+          search: true
+        }
+      }
+    ];
+  }
+});
+
+// src/sites/catalog.ts
+function requireSiteDefinition(siteId) {
+  const definition9 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
+  if (!definition9) throw new Error(`Unknown site definition: ${siteId}`);
+  return definition9;
+}
+var siteDefinitions;
+var init_catalog2 = __esm({
+  "src/sites/catalog.ts"() {
+    "use strict";
+    init_catalog();
+    siteDefinitions = catalog_default;
+  }
+});
+
+// src/domain/release-identity.ts
+function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
+  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+  const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
+  const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+  let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+  if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
+    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
+  }
+  seasons = [...new Set(seasons)].sort((a, b) => a - b);
+  const aliases = [title];
+  const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
+  for (const line of intro.split("\n")) {
+    const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
+    if (alias) aliases.push(alias);
+  }
+  return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
+}
+function sameScope(left, right) {
+  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && left.seasons.join(",") === right.seasons.join(","));
+}
+function sameIdentity(left, right) {
+  if (!sameScope(left, right) || left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
+  return Boolean(left.imdbId && left.imdbId === right.imdbId) || left.aliases.some((alias) => right.aliases.includes(alias));
+}
+function potentialMatch(left, right) {
+  return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
+}
+var clean, normalize;
+var init_release_identity = __esm({
+  "src/domain/release-identity.ts"() {
+    "use strict";
+    clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    normalize = (value) => clean(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+});
+
+// src/sites/video-scope.config.json
+var video_scope_config_default;
+var init_video_scope_config = __esm({
+  "src/sites/video-scope.config.json"() {
+    video_scope_config_default = {
+      nonVideoPaths: [
+        "/software/",
+        "/sezione-software/",
+        "/software-",
+        "/audio-software/",
+        "/audio-software-samples/",
+        "/video-software/",
+        "/libri/",
+        "/libreria/",
+        "/ebooks/",
+        "/e-books/",
+        "/ebook/",
+        "/fumetti/",
+        "/manga/",
+        "/riviste/",
+        "/audiolibri/",
+        "/audiobook/",
+        "/giochi/",
+        "/sezione-giochi/",
+        "/giochi-",
+        "/videogiochi/",
+        "/games/",
+        "/admin/",
+        "/account/",
+        "/login/",
+        "/logout/"
+      ]
+    };
+  }
+});
+
+// src/sites/video-scope.ts
+function videoMediaKind(label, preferred, knownVideo, report) {
+  if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+  return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
+}
+var isNonVideoPath, hasVideoReport, isEpisodicTitle, hasVideoReleaseHint;
+var init_video_scope = __esm({
+  "src/sites/video-scope.ts"() {
+    "use strict";
+    init_release_identity();
+    init_video_scope_config();
+    isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix2) => path.toLowerCase().startsWith(prefix2));
+    hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
+    isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
+    hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
+  }
+});
+
+// src/sites/dle/urls.ts
+function createUrlPolicy(definition9, profile) {
+  const canonicalOrigin = definition9.origins[0];
+  const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
+  const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix2) => path.includes(prefix2));
+  const kind = (path) => {
+    if (excluded(path)) return null;
+    if (profile.tvPaths.some((prefix2) => path.startsWith(prefix2))) return "tv";
+    if (profile.moviePaths.some((prefix2) => path.startsWith(prefix2))) return "movie";
+    return null;
+  };
+  function checked(value, legacy = false) {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
+      throw new Error("Origine " + definition9.siteName + " non autorizzata.");
+    }
+    return url;
+  }
+  function id(value) {
+    const url = new URL(value);
+    return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
+  }
+  function normalize3(value, legacy = false) {
+    const url = checked(value, legacy);
+    if (url.pathname === "/index.php") {
+      const ids = url.searchParams.getAll("newsid");
+      if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
+        throw new Error("Apri un articolo " + definition9.siteName + ".");
+      }
+      return canonicalOrigin + "/index.php?newsid=" + ids[0];
+    }
+    if (!id(value) || excluded(url.pathname)) {
+      throw new Error("Apri un articolo video di " + definition9.siteName + ".");
+    }
+    return canonicalOrigin + url.pathname;
+  }
+  function mediaKind(document, value, label = "", report = false) {
+    const fromPath = kind(new URL(value).pathname);
+    const categories = /* @__PURE__ */ new Set();
+    const videoPath = (path) => (profile.videoPaths ?? []).some((prefix2) => path.startsWith(prefix2));
+    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
+    for (const anchor of document.querySelectorAll(profile.categorySelector)) {
+      try {
+        const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
+        if (excluded(url.pathname)) throw new Error("category_excluded");
+        knownVideo ||= videoPath(url.pathname);
+        const match = kind(url.pathname);
+        if (match) categories.add(match);
+      } catch (reason) {
+        if (reason instanceof Error && reason.message === "category_excluded") {
+          throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
+        }
+      }
+    }
+    const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
+    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
+  }
+  return { normalize: normalize3, kind, id, checked, mediaKind, canonicalOrigin };
+}
+var init_urls = __esm({
+  "src/sites/dle/urls.ts"() {
+    "use strict";
+    init_video_scope();
+  }
+});
+
 // src/domain/archive-links.ts
-var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
 function normalizeArchiveUrl(value) {
   if (typeof value !== "string") return null;
   try {
@@ -19,6 +366,3039 @@ function selectArchiveLinks(values, hosts) {
   const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
   return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
 }
+var ARCHIVE_HOSTS;
+var init_archive_links = __esm({
+  "src/domain/archive-links.ts"() {
+    "use strict";
+    ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
+  }
+});
+
+// src/collectors/keeplinks/config.json
+var config_default;
+var init_config = __esm({
+  "src/collectors/keeplinks/config.json"() {
+    config_default = {
+      origins: [
+        "https://www.keeplinks.org",
+        "https://keeplinks.org"
+      ],
+      matches: [
+        "https://www.keeplinks.org/p*/*",
+        "https://keeplinks.org/p*/*"
+      ],
+      containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+      captchaPath: "/coolcaptcha/captcha.php",
+      timeoutMs: 12e3,
+      maxHtmlBytes: 2097152,
+      maxImageBytes: 262144
+    };
+  }
+});
+
+// src/collectors/keeplinks/protocol.ts
+function normalizeKeeplinksUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+    return config_default.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+var init_protocol = __esm({
+  "src/collectors/keeplinks/protocol.ts"() {
+    "use strict";
+    init_config();
+    init_archive_links();
+  }
+});
+
+// src/collectors/filecrypt/config.json
+var config_default2;
+var init_config2 = __esm({
+  "src/collectors/filecrypt/config.json"() {
+    config_default2 = {
+      origins: [
+        "https://filecrypt.cc",
+        "https://www.filecrypt.cc",
+        "https://filecrypt.co",
+        "https://www.filecrypt.co",
+        "https://filecrypt.to",
+        "https://www.filecrypt.to"
+      ],
+      matches: [
+        "https://filecrypt.cc/Container/*",
+        "https://www.filecrypt.cc/Container/*",
+        "https://filecrypt.co/Container/*",
+        "https://www.filecrypt.co/Container/*",
+        "https://filecrypt.to/Container/*",
+        "https://www.filecrypt.to/Container/*"
+      ],
+      containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+      maxPayloadBytes: 2097152,
+      maxLinks: 1e4,
+      pollMs: 1500,
+      sessionTimeoutMs: 3e5,
+      readyTimeoutMs: 15e3
+    };
+  }
+});
+
+// src/collectors/filecrypt/protocol.ts
+function normalizeFilecryptUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch {
+    return null;
+  }
+}
+function sameFilecryptContainer(left, right) {
+  const a = normalizeFilecryptUrl(left);
+  const b = normalizeFilecryptUrl(right);
+  return Boolean(a && b && new URL(a).pathname.toLowerCase() === new URL(b).pathname.toLowerCase());
+}
+var init_protocol2 = __esm({
+  "src/collectors/filecrypt/protocol.ts"() {
+    "use strict";
+    init_config2();
+  }
+});
+
+// src/collectors/registry.ts
+function resolveCollector(value) {
+  const keeplinks2 = normalizeKeeplinksUrl(value);
+  if (keeplinks2) return { id: "keeplinks", label: "Keeplinks", url: keeplinks2 };
+  const filecrypt2 = normalizeFilecryptUrl(value);
+  return filecrypt2 ? { id: "filecrypt", label: "Filecrypt", url: filecrypt2 } : null;
+}
+function normalizeInteractiveCollectorUrl(value) {
+  return resolveCollector(value)?.url ?? null;
+}
+var init_registry = __esm({
+  "src/collectors/registry.ts"() {
+    "use strict";
+    init_protocol();
+    init_protocol2();
+  }
+});
+
+// src/domain/technical.ts
+function resolutionFromDimensions(width, height) {
+  if (width === null || height === null || width <= 0 || height <= 0) return null;
+  return RESOLUTION_PROFILES.find(
+    (profile) => width <= profile.maxWidth && height <= profile.maxHeight
+  )?.resolution ?? null;
+}
+function parseQuantity(text, type, italianGrouping = false) {
+  const match = String(text ?? "").match(
+    /([\d][\d\s.,]*)\s*(kb\/s|Mb\/s|Gb\/s|b\/s|kbps|Mbps|Gbps|bps|GiB|MiB|GB|MB)\b/i
+  );
+  if (!match?.[1] || !match[2]) return null;
+  const unit = match[2].toLowerCase().replace(/^(k|m|g)?bps$/, (_all, prefix2) => `${prefix2 || ""}b/s`);
+  let digits = match[1].replace(/\s/g, "");
+  if (digits.includes(",")) digits = digits.replace(/\./g, "").replace(",", ".");
+  else if ((type === "bitrate" && ["kb/s", "b/s"].includes(unit) || type === "bytes" && italianGrouping && ["mib", "mb"].includes(unit)) && /^\d{1,3}(?:\.\d{3})+$/.test(digits)) digits = digits.replace(/\./g, "");
+  const value = Number(digits);
+  const units = type === "bytes" ? { gib: 1024 ** 3, mib: 1024 ** 2, gb: 1e9, mb: 1e6 } : { "b/s": 1, "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9 };
+  const multiplier = units[unit];
+  return value > 0 && multiplier ? value * multiplier : null;
+}
+function parseDuration(text) {
+  let total = 0;
+  const pattern = /(\d+(?:[.,]\d+)?)\s*(hours?|ore|ora|h|o|minut[oi]|minutes?|min|m|second[oi]|seconds?|sec|s)(?=\s|\d|$)/gi;
+  for (const match of String(text ?? "").matchAll(pattern)) {
+    const amount = Number(match[1]?.replace(",", "."));
+    const unit = match[2]?.toLowerCase() ?? "";
+    total += amount * (/^(?:h|o)/.test(unit) ? 3600 : /^m/.test(unit) ? 60 : 1);
+  }
+  return total || null;
+}
+function classifySource(label) {
+  if (/\b(?:untouched|remux|bdremux)\b/i.test(label)) return "untouched";
+  if (/\bweb[ .-]?dl\b/i.test(label)) return "source";
+  if (/\b(?:re-?encode|encode|codifica|web-?rip|bd-?rip|br-?rip|x264|x265)\b/i.test(label)) return "encode";
+  return "unknown";
+}
+function parseTechnicalReport(report, label = "", summary = "") {
+  const sections = { general: {}, video: {} };
+  let section = "general";
+  const italianReport = /^\s*Generale\s*$/im.test(String(report ?? ""));
+  const aliases = {
+    formato: "format",
+    dimensione: "file size",
+    "dimensione file": "file size",
+    durata: "duration",
+    "bitrate totale": "overall bit rate",
+    bitrate: "bit rate",
+    "bitrate nominale": "nominal bit rate",
+    larghezza: "width",
+    altezza: "height",
+    "profondit\xE0 bit": "bit depth",
+    "dimensione traccia": "stream size",
+    "dimensione della traccia": "stream size",
+    "frequenza fotogrammi": "frame rate",
+    "formato hdr": "hdr format"
+  };
+  for (const line of String(report ?? "").split(/\r?\n/)) {
+    const heading = line.trim();
+    if (/^Video(?: #\d+)?$/i.test(heading)) {
+      section = "video";
+      continue;
+    }
+    if (/^(?:General|Generale)$/i.test(heading)) {
+      section = "general";
+      continue;
+    }
+    if (/^(?:Audio|Text|Testo|Menu|Image|Immagine|Other|Altro)(?: #\d+)?$/i.test(heading)) {
+      section = "other";
+      continue;
+    }
+    const pair = line.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
+    if (pair?.[1] && pair[2] && section !== "other") {
+      const key = pair[1].trim().toLowerCase();
+      sections[section][aliases[key] ?? key] = pair[2].trim();
+    }
+  }
+  const general = sections.general;
+  const video = sections.video;
+  const hint = `${video.format ?? ""} ${label} ${summary}`;
+  const codec = /\b(?:HEVC|H[. ]?265|x265)\b/i.test(hint) ? "HEVC" : /\b(?:AVC|H[. ]?264|x264)\b/i.test(hint) ? "H264" : /\bAV1\b/i.test(hint) ? "AV1" : "";
+  const depth = String(video["bit depth"] ?? summary).match(/\b(8|10|12)\s*bits?\b/i);
+  const width = Number((video.width ?? "").replace(/\D/g, "")) || null;
+  const height = Number((video.height ?? "").replace(/\D/g, "")) || null;
+  const named = label.match(/(?:\b|FHD)(2160|1080|720|576|480)p\b/i)?.[1];
+  const namedResolution = named ? Number(named) : null;
+  const resolution = resolutionFromDimensions(width, height) ?? namedResolution ?? (/\b(?:4K)+\b/i.test(label) ? 2160 : null);
+  const videoBytes = parseQuantity(video["stream size"], "bytes", italianReport);
+  const duration = parseDuration(video.duration ?? general.duration);
+  const explicitVideoBitrate = parseQuantity(video["bit rate"] ?? video["nominal bit rate"], "bitrate") ?? parseQuantity(summary, "bitrate");
+  const videoBitrate = explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
+  const totalBytes = parseQuantity(general["file size"], "bytes", italianReport);
+  const overallBitrate = parseQuantity(general["overall bit rate"], "bitrate") ?? (totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null);
+  const hdrHint = [video["hdr format"], label, summary].filter(Boolean).join(" ");
+  const hdr = [
+    /Dolby Vision|\bDV\b/i.test(hdrHint) ? "DV" : "",
+    /HDR10\+|HDR10 Plus/i.test(hdrHint) ? "HDR10+" : "",
+    /\bHDR10\b/i.test(hdrHint) ? "HDR10" : "",
+    /\bHLG\b/i.test(hdrHint) ? "HLG" : ""
+  ].filter(Boolean).join(" / ") || (/\bHDR\b/i.test(hdrHint) ? "HDR" : /\bSDR\b/i.test(hdrHint) ? "SDR" : "");
+  const sourceFamily = /blu[ .-]?ray|bdremux|bdrip|br-?rip/i.test(label) ? "bluray" : /\bweb[ .-]?(?:dl|rip)\b/i.test(label) ? "web" : "";
+  const provider = /\b(?:AMZN|Amazon)\b/i.test(label) ? "amazon" : /\b(?:Netflix|NF)\b/i.test(label) ? "netflix" : /\b(?:iTunes|iT[ .-]WEB)\b/i.test(label) ? "itunes" : /\b(?:Movies Anywhere|MA[ .-]WEB)\b/i.test(label) ? "movies-anywhere" : /\b(?:DSNP|Disney)\b/i.test(label) ? "disney" : /\b(?:ATVP|Apple TV)\b/i.test(label) ? "apple" : "";
+  const fpsMatch = video["frame rate"]?.match(/\d+(?:[.,]\d+)?/);
+  return {
+    codec,
+    bitDepth: depth?.[1] ? Number(depth[1]) : null,
+    resolution,
+    width,
+    height,
+    videoBitrate,
+    overallBitrate,
+    videoBytes,
+    totalBytes,
+    duration,
+    fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null,
+    hdr,
+    category: classifySource(label),
+    sourceFamily,
+    provider,
+    bitrateEstimated: explicitVideoBitrate === null && videoBitrate !== null
+  };
+}
+var RESOLUTION_PROFILES;
+var init_technical = __esm({
+  "src/domain/technical.ts"() {
+    "use strict";
+    RESOLUTION_PROFILES = [
+      { maxWidth: 640, maxHeight: 360, resolution: 360 },
+      { maxWidth: 864, maxHeight: 480, resolution: 480 },
+      { maxWidth: 776, maxHeight: 592, resolution: 576 },
+      { maxWidth: 960, maxHeight: 544, resolution: 540 },
+      { maxWidth: 1024, maxHeight: 576, resolution: 576 },
+      { maxWidth: 1332, maxHeight: 720, resolution: 720 },
+      { maxWidth: 1998, maxHeight: 1080, resolution: 1080 },
+      { maxWidth: 2664, maxHeight: 1440, resolution: 1440 },
+      { maxWidth: 4096, maxHeight: 2160, resolution: 2160 }
+    ];
+  }
+});
+
+// src/domain/text-report.ts
+function domText(node) {
+  if (!node) return "";
+  if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? "";
+  const element = node;
+  if (/^(?:SCRIPT|STYLE|NOSCRIPT)$/.test(element.nodeName)) return "";
+  if (element.nodeName === "BR") return "\n";
+  const value = [...node.childNodes].map(domText).join("");
+  return /^(?:DIV|P|PRE|LI|TR|SECTION|ARTICLE|H[1-6])$/.test(element.nodeName) ? `
+${value}
+` : value;
+}
+function bytes(value) {
+  const match = String(value ?? "").match(/([\d][\d\s.,]*)\s*bytes\b/i);
+  return match?.[1] ? Number(match[1].replace(/\D/g, "")) || null : null;
+}
+function seconds(value) {
+  const text = String(value ?? "");
+  const explicit = text.match(/\(([\d.,]+)\s*s\)/i);
+  const clock = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
+  if (explicit?.[1]) return Number(explicit[1].replace(",", ".")) || null;
+  return clock?.[1] && clock[2] && clock[3] ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3].replace(",", ".")) : null;
+}
+function parseTextReport(report, label) {
+  const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
+  const base = parseTechnicalReport(report, hint);
+  if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
+    return base;
+  }
+  const sections = {
+    general: {},
+    video: {},
+    relevant: {}
+  };
+  let current = "general";
+  for (const line of report.split(/\r?\n/)) {
+    const header = line.match(/^\s*\[\s*(.*?)\s*\]\s*$/);
+    if (header?.[1]) {
+      current = /^(?:Info sul file|About file|Info generiche|Generic infos)$/i.test(header[1]) ? "general" : /^(?:Traccia video|Video track)$/i.test(header[1]) ? "video" : /^(?:Dati rilevanti|Relevant data)$/i.test(header[1]) ? "relevant" : "other";
+      continue;
+    }
+    const pair = line.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
+    if (pair?.[1] && pair[2] && current !== "other") sections[current][pair[1].trim().toLowerCase()] = pair[2].trim();
+  }
+  const general = sections.general;
+  const video = sections.video;
+  const relevant = sections.relevant;
+  const duration = seconds(general.durata ?? general.duration) ?? seconds(video.durata ?? video["duration (bs)"]);
+  const videoBytes = bytes(video["dimensione stream"] ?? video["stream size"]);
+  const totalBytes = bytes(general.dimensione ?? general.size);
+  const explicitVideoBitrate = parseQuantity(video["bitrate (bs)"] ?? video.bitrate, "bitrate");
+  const resolutionText = String(video.risoluzione ?? video.resolution ?? relevant.risoluzione ?? relevant.resolution ?? "");
+  const resolutionMatch = resolutionText.match(/(\d+)\s*x\s*(\d+)/i);
+  const width = resolutionMatch?.[1] ? Number(resolutionMatch[1]) : null;
+  const height = resolutionMatch?.[2] ? Number(resolutionMatch[2]) : null;
+  const codec = parseTechnicalReport("", String(video["codec id"] ?? "")).codec || base.codec;
+  const fpsMatch = String(video.framerate ?? "").match(/\d+(?:[.,]\d+)?/);
+  return {
+    ...base,
+    codec,
+    width,
+    height,
+    resolution: resolutionFromDimensions(width, height) ?? base.resolution,
+    duration,
+    totalBytes,
+    videoBytes,
+    videoBitrate: explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null),
+    bitrateEstimated: explicitVideoBitrate === null && videoBytes !== null && duration !== null,
+    overallBitrate: totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null,
+    fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null
+  };
+}
+var init_text_report = __esm({
+  "src/domain/text-report.ts"() {
+    "use strict";
+    init_technical();
+  }
+});
+
+// src/sites/dle/read.ts
+function parseDleArticle(document, value, definition9, profile) {
+  const policy = createUrlPolicy(definition9, profile);
+  let sourceUrl2 = policy.normalize(value);
+  const id = policy.id(sourceUrl2);
+  const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? document.querySelector('meta[property="og:url"]')?.getAttribute("content");
+  if (canonical) {
+    let target;
+    try {
+      target = policy.normalize(new URL(canonical, value).href, true);
+    } catch {
+    }
+    if (target) {
+      if (policy.id(target) !== id) throw new Error("L\u2019articolo restituito non corrisponde alla scheda richiesta.");
+      sourceUrl2 = target;
+    }
+  }
+  const label = clean2(document.querySelector(profile.titleSelector)?.textContent);
+  const body = document.querySelector(profile.bodySelector);
+  if (!body || !label) throw new Error("Articolo " + definition9.siteName + " non leggibile: verifica pagina e accesso.");
+  const text = domText(body);
+  const mediaKind = policy.mediaKind(document, sourceUrl2, label, hasVideoReport(text));
+  const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
+  const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
+  const imdbId = urls2.flatMap((value2) => {
+    try {
+      const url = new URL(value2);
+      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
+    } catch {
+      return [];
+    }
+  })[0] ?? "";
+  const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
+  const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].filter((node) => node.id !== "thanks").map(domText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
+  const report = reports[0] ?? "";
+  const technical = parseTextReport(report, label);
+  const warnings = report ? [] : ["MediaInfo assente o incompleto per questa versione."];
+  if (reports.length > 1) warnings.push("Pi\xF9 report nello stesso articolo: dati tecnici del primo come riferimento.");
+  const locked = Boolean(document.querySelector(profile.thanksSelector)) || /(?:testo nascosto.{0,80}ringrazi|per vedere i links.{0,80}ringrazi|necessario ringraziare)/i.test(text);
+  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+  const collectors = [...new Set(urls2.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null))];
+  const unsupportedCollectors = urls2.filter((value2) => {
+    try {
+      return /(?:^|\.)(?:filecrypt\.(?:cc|co|to)|keeplinks\.[a-z]+|lficrypt\.[a-z]+)$/i.test(new URL(value2).hostname) && !normalizeInteractiveCollectorUrl(value2);
+    } catch {
+      return false;
+    }
+  });
+  const password2 = clean2(text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "");
+  const variant = {
+    key: definition9.siteId + ":" + id,
+    articleId: id,
+    articleUrl: sourceUrl2,
+    packageName: label,
+    password: password2,
+    links,
+    linksLoaded: !locked,
+    locked,
+    technical,
+    collectors,
+    unsupportedCollectors,
+    ...mediaKind === "tv" ? { technicalSample: true } : {},
+    ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
+    ...!locked && !links.length && (collectors.length || unsupportedCollectors.length) ? {
+      linkError: collectors.length ? "Link protetti: sblocca " + [...new Set(collectors.map((url) => resolveCollector(url).label))].join("/") + " nella versione selezionata." : "Contenitore non supportato: servono link diretti Filestore o Terabytez."
+    } : {}
+  };
+  return { identity: identity3, snapshot: {
+    siteId: definition9.siteId,
+    siteName: definition9.siteName,
+    sourceUrl: sourceUrl2,
+    title: identity3.title,
+    year: identity3.year,
+    mediaKind,
+    imdbId,
+    variants: [variant],
+    supportsThanks: true,
+    thanksMode: "selection",
+    warnings
+  } };
+}
+var clean2;
+var init_read = __esm({
+  "src/sites/dle/read.ts"() {
+    "use strict";
+    init_archive_links();
+    init_registry();
+    init_text_report();
+    init_release_identity();
+    init_urls();
+    init_video_scope();
+    clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+  }
+});
+
+// src/sites/dle/config.json
+var config_default3;
+var init_config3 = __esm({
+  "src/sites/dle/config.json"() {
+    config_default3 = {
+      maxRelated: 20,
+      concurrency: 3,
+      timeoutMs: 3e4,
+      thanksEndpoint: "/engine/ajax/thanks.php",
+      maxSearchPages: 2,
+      searchPageSize: 15
+    };
+  }
+});
+
+// src/sites/dle/network.ts
+function createDleClient(document, value, definition9, profile, reader = parseDleArticle) {
+  const policy = createUrlPolicy(definition9, profile);
+  const origin = policy.checked(value).origin;
+  const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
+  async function request2(value2, init = {}) {
+    const canonical = new URL(value2);
+    if (canonical.origin !== policy.canonicalOrigin) throw new Error("Destinazione del sito non autorizzata.");
+    const target = new URL(canonical.pathname + canonical.search, origin).href;
+    const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? ((url, options) => globalThis.fetch(url, options));
+    const response = await fetcher(target, {
+      ...init,
+      method: init.method ?? "GET",
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(config_default3.timeoutMs)
+    });
+    if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
+    if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
+    return response.text();
+  }
+  const readDocument4 = async (url) => new parser().parseFromString(await request2(url), "text/html");
+  const read = async (url) => {
+    const target = policy.normalize(url);
+    return reader(await readDocument4(target), target, definition9, profile);
+  };
+  return { request: request2, read, readDocument: readDocument4 };
+}
+var init_network = __esm({
+  "src/sites/dle/network.ts"() {
+    "use strict";
+    init_urls();
+    init_read();
+    init_config3();
+  }
+});
+
+// src/sites/dle/article.ts
+function createDleAdapter(definition9, profile, reader = parseDleArticle) {
+  const policy = createUrlPolicy(definition9, profile);
+  const states4 = /* @__PURE__ */ new WeakMap();
+  const revisions2 = /* @__PURE__ */ new WeakMap();
+  const fingerprint = (document) => [profile.titleSelector, profile.bodySelector, profile.categorySelector].map((selector) => [...document.querySelectorAll(selector)].map((node) => node.innerHTML).join("\n")).join("\n");
+  const snapshot = (state) => ({
+    ...state.primary.snapshot,
+    variants: [...state.pages.values()].flatMap((page) => page.snapshot.variants),
+    warnings: [.../* @__PURE__ */ new Set([...state.warnings, ...[...state.pages.values()].flatMap((page) => page.snapshot.warnings ?? [])])]
+  });
+  function stateFor(document, value) {
+    const url = policy.normalize(value);
+    const old = states4.get(document);
+    if (old && old.fingerprint === fingerprint(document) && policy.id(old.primary.snapshot.sourceUrl) === policy.id(url)) return old;
+    const primary = reader(document, value, definition9, profile);
+    return { primary, pages: /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]), fingerprint: fingerprint(document), warnings: [] };
+  }
+  function readPage5(document, value) {
+    return snapshot(stateFor(document, value));
+  }
+  async function loadPage4(document, value) {
+    const state = stateFor(document, value);
+    const revision = (revisions2.get(document) ?? 0) + 1;
+    revisions2.set(document, revision);
+    const primary = state.primary;
+    const targets = /* @__PURE__ */ new Map();
+    const canDiscover = primary.identity.year && (primary.identity.mediaKind !== "tv" || primary.identity.seasons.length);
+    function collect(document2, selector) {
+      for (const anchor of document2.querySelectorAll(selector)) {
+        try {
+          const target = policy.normalize(new URL(anchor.getAttribute("href") ?? "", value).href, true);
+          const id = policy.id(target);
+          if (id === primary.snapshot.variants[0].articleId) continue;
+          const label = anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent ?? "";
+          const kind = isEpisodicTitle(label) ? "tv" : policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
+          if (potentialMatch(primary.identity, identityFromLabel(label.trim(), kind))) targets.set(id, target);
+        } catch {
+        }
+      }
+    }
+    if (canDiscover) collect(document, profile.relatedSelector);
+    else state.warnings.push("Altre codifiche non aggregate: anno o stagione non identificati.");
+    const client3 = createDleClient(document, value, definition9, profile, reader);
+    if (canDiscover && !targets.size && profile.searchResultSelector) {
+      let pages2 = 1;
+      for (let page = 1; page <= Math.min(pages2, config_default3.maxSearchPages); page++) {
+        const url = new URL("/index.php", policy.canonicalOrigin);
+        url.search = new URLSearchParams({
+          do: "search",
+          subaction: "search",
+          story: primary.identity.title,
+          titleonly: "3",
+          full_search: "1",
+          all_word_seach: "1",
+          search_start: String(page),
+          result_from: String((page - 1) * config_default3.searchPageSize + 1)
+        }).toString();
+        try {
+          const results2 = await client3.readDocument(url.href);
+          collect(results2, profile.searchResultSelector);
+          for (const control of results2.querySelectorAll("[onclick]")) {
+            const number = Number(control.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
+            if (Number.isInteger(number) && number > pages2) pages2 = number;
+          }
+          if (targets.size >= config_default3.maxRelated) break;
+        } catch (reason) {
+          state.warnings.push("Ricerca codifiche del titolo non disponibile: " + (reason instanceof Error ? reason.message : "errore"));
+          break;
+        }
+      }
+      if (pages2 > config_default3.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default3.maxSearchPages + " pagine.");
+    }
+    if (targets.size > config_default3.maxRelated) state.warnings.push("Lettura limitata a " + config_default3.maxRelated + " codifiche dello stesso titolo.");
+    const selected = [...targets.values()].slice(0, config_default3.maxRelated);
+    const results = new Array(selected.length);
+    let next = 0;
+    async function worker() {
+      while (next < selected.length) {
+        const index = next++;
+        try {
+          const page = await client3.read(selected[index]);
+          if (sameIdentity(primary.identity, page.identity)) results[index] = page;
+        } catch (reason) {
+          state.warnings.push("Codifica collegata non letta: " + (reason instanceof Error ? reason.message : "errore"));
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(config_default3.concurrency, selected.length) }, worker));
+    if (revisions2.get(document) !== revision || fingerprint(document) !== state.fingerprint) return readPage5(document, value);
+    const pages = /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]);
+    for (const page of results) if (page) pages.set(page.snapshot.sourceUrl, page);
+    const updated = { ...state, pages };
+    states4.set(document, updated);
+    return snapshot(updated);
+  }
+  async function thankSelected4(document, value, variantKeys) {
+    const state = stateFor(document, value);
+    const selected = [...new Set(variantKeys)];
+    const variants = snapshot(state).variants;
+    if (!selected.length || selected.some((key) => !variants.some((variant) => variant.key === key))) {
+      throw new Error("Seleziona versioni disponibili prima di ringraziare.");
+    }
+    const revision = (revisions2.get(document) ?? 0) + 1;
+    revisions2.set(document, revision);
+    const client3 = createDleClient(document, value, definition9, profile, reader);
+    const thanked = [], already = [], failed = [];
+    const groups = /* @__PURE__ */ new Map();
+    for (const key of selected) {
+      const url = variants.find((variant) => variant.key === key).articleUrl;
+      groups.set(url, [...groups.get(url) ?? [], key]);
+    }
+    const remember = (page) => {
+      state.pages.set(page.snapshot.sourceUrl, page);
+      if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
+    };
+    for (const [articleUrl, keys] of groups) {
+      const variant = variants.find((variant2) => variant2.key === keys[0]);
+      try {
+        let page = await client3.read(articleUrl);
+        if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
+        if (fingerprint(document) !== state.fingerprint) throw new Error("Articolo modificato: aggiorna JSpider.");
+        remember(page);
+        const selectedVariants = () => keys.map((key) => {
+          const fresh = page.snapshot.variants.find((variant2) => variant2.key === key);
+          if (!fresh) throw new Error("Versione non pi\xF9 disponibile: aggiorna JSpider.");
+          return fresh;
+        });
+        const locked = selectedVariants().some((variant2) => variant2.locked);
+        if (locked) {
+          let postError;
+          try {
+            await client3.request(policy.canonicalOrigin + config_default3.thanksEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+              body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
+            });
+          } catch (reason) {
+            postError = reason;
+          }
+          page = await client3.read(articleUrl);
+          if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
+          remember(page);
+          if (selectedVariants().some((variant2) => variant2.locked)) {
+            throw postError ?? new Error("Ringraziamento non confermato da " + definition9.siteName + ".");
+          }
+        }
+        (locked ? thanked : already).push(...keys);
+      } catch (reason) {
+        failed.push(...keys.map((key) => ({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." })));
+      }
+    }
+    if (revisions2.get(document) === revision && fingerprint(document) === state.fingerprint) states4.set(document, state);
+    return { context: readPage5(document, value), thanks: { thanked, already, failed } };
+  }
+  return {
+    id: definition9.siteId,
+    name: definition9.siteName,
+    patterns: [...definition9.articleMatches],
+    matches(value) {
+      try {
+        return Boolean(policy.normalize(value));
+      } catch {
+        return false;
+      }
+    },
+    normalizeUrl: (value) => policy.normalize(value),
+    readPage: readPage5,
+    loadPage: loadPage4,
+    thankSelected: thankSelected4
+  };
+}
+var init_article = __esm({
+  "src/sites/dle/article.ts"() {
+    "use strict";
+    init_release_identity();
+    init_urls();
+    init_read();
+    init_network();
+    init_video_scope();
+    init_config3();
+  }
+});
+
+// src/sites/hditaliabits/read.ts
+function parseHdiArticle(document, value, definition9, profile) {
+  const primary = parseDleArticle(document, value, definition9, profile);
+  const picker = document.querySelector(profile.bodySelector)?.querySelector(".dl-picker");
+  if (!picker) return primary;
+  const articleId2 = primary.snapshot.variants[0].articleId;
+  if (picker.getAttribute("data-dl-page") !== articleId2) throw new Error("Selettore versioni di un altro articolo.");
+  const panels = [...picker.querySelectorAll(".dl-picker__detail[data-dl-quality]")];
+  if (!panels.length) throw new Error("Versioni HDItaliaBits non leggibili.");
+  const seen = /* @__PURE__ */ new Set();
+  const warnings = [];
+  const variants = panels.map((panel) => {
+    const quality = panel.getAttribute("data-dl-quality")?.trim() ?? "";
+    const seasonPanel = panel.closest(".dl-picker__season[data-dl-season]");
+    const rawSeason = seasonPanel?.getAttribute("data-dl-season");
+    const season = primary.snapshot.mediaKind === "tv" && rawSeason != null ? Number(rawSeason) : void 0;
+    if (season !== void 0 && (!/^[0-9]+$/.test(rawSeason) || !Number.isSafeInteger(season))) {
+      throw new Error("Stagione HDItaliaBits non valida.");
+    }
+    const suffix = (season === void 0 ? "" : "s" + season + ":") + quality;
+    if (!quality || seen.has(suffix)) throw new Error("Identificatore versione HDItaliaBits ambiguo.");
+    seen.add(suffix);
+    const button = [...(seasonPanel ?? picker).querySelectorAll(".dl-picker__version[data-dl-quality]")].find((node) => node.getAttribute("data-dl-quality") === quality);
+    const packageName = panel.getAttribute("data-dl-package")?.trim() || button?.getAttribute("title")?.trim();
+    const label = [button?.getAttribute("title")?.trim(), packageName].filter(Boolean).join(" ");
+    if (!label) throw new Error("Nome versione HDItaliaBits mancante.");
+    const copy = document.cloneNode(true);
+    copy.querySelector(profile.titleSelector).textContent = label;
+    copy.querySelector(profile.bodySelector).replaceChildren(panel.cloneNode(true));
+    const parsed = parseDleArticle(copy, value, definition9, profile);
+    warnings.push(...(parsed.snapshot.warnings ?? []).map((warning) => label + ": " + warning));
+    return {
+      ...parsed.snapshot.variants[0],
+      packageName,
+      key: definition9.siteId + ":" + articleId2 + ":" + suffix,
+      ...season === void 0 ? {} : { season }
+    };
+  });
+  return { identity: primary.identity, snapshot: { ...primary.snapshot, variants, warnings: [...new Set(warnings)] } };
+}
+var init_read2 = __esm({
+  "src/sites/hditaliabits/read.ts"() {
+    "use strict";
+    init_read();
+  }
+});
+
+// src/sites/hditaliabits/profile.json
+var profile_default;
+var init_profile = __esm({
+  "src/sites/hditaliabits/profile.json"() {
+    profile_default = {
+      titleSelector: ".short-item .short-head h1",
+      bodySelector: ".short-item .full-text",
+      relatedSelector: ".oq-item a[href]",
+      thanksSelector: '#thx [onclick*="tanksForNews"], .dl-picker__locked [data-dl-action="thanks"]',
+      categorySelector: ".short-item .short-bottom a[href]",
+      moviePaths: [
+        "/film/"
+      ],
+      tvPaths: [
+        "/televisione-serie-tv/",
+        "/televisione-serie-tv/programmi-tv/",
+        "/programmi-tv/",
+        "/docuserie/"
+      ],
+      excludedPaths: [],
+      videoPaths: [
+        "/anime-e-cartoon/",
+        "/musica/video/",
+        "/documentari/",
+        "/sport/",
+        "/anime/"
+      ]
+    };
+  }
+});
+
+// src/sites/hditaliabits/module.ts
+var definition, hdiItaliaBitsModule;
+var init_module = __esm({
+  "src/sites/hditaliabits/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article();
+    init_read2();
+    init_profile();
+    definition = requireSiteDefinition("hditaliabits");
+    hdiItaliaBitsModule = {
+      definition,
+      article: createDleAdapter(definition, profile_default, parseHdiArticle)
+    };
+  }
+});
+
+// src/sites/clubnews/profile.json
+var profile_default2;
+var init_profile2 = __esm({
+  "src/sites/clubnews/profile.json"() {
+    profile_default2 = {
+      titleSelector: "#news-title",
+      bodySelector: "#dle-content > .Dwrapper:first-child .entry-content",
+      relatedSelector: "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
+      thanksSelector: '#thx [onclick*="tanksForNews"]',
+      categorySelector: "#dle-content > .Dwrapper:first-child .section_bg > a[href]",
+      moviePaths: [
+        "/film/",
+        "/film-4k-uhd/",
+        "/film-4k-uhd-video-untouched/",
+        "/film-4k-uhd-bdrip-2160p/",
+        "/film-bluray-full-hdr-4k/",
+        "/sezione-film-hevc/",
+        "/micro-hd-1080p/",
+        "/micro-hd-720p/"
+      ],
+      tvPaths: [
+        "/sezione-serie-tv/",
+        "/serie-tv-hdtv/",
+        "/serie-tv-hevc/",
+        "/programmi-tv/"
+      ],
+      excludedPaths: [],
+      searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]",
+      videoPaths: [
+        "/anime-cartoni-animati/",
+        "/anime/",
+        "/streaming/",
+        "/documentari-sport/",
+        "/sezione-musica-audiovideo/video-musicali/"
+      ]
+    };
+  }
+});
+
+// src/sites/clubnews/module.ts
+var definition2, clubNewsModule;
+var init_module2 = __esm({
+  "src/sites/clubnews/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article();
+    init_profile2();
+    definition2 = requireSiteDefinition("clubnews");
+    clubNewsModule = {
+      definition: definition2,
+      article: createDleAdapter(definition2, profile_default2)
+    };
+  }
+});
+
+// src/sites/ctrlhits/profile.json
+var profile_default3;
+var init_profile3 = __esm({
+  "src/sites/ctrlhits/profile.json"() {
+    profile_default3 = {
+      titleSelector: "#news-title",
+      bodySelector: "#thx",
+      relatedSelector: ".relate2 > li > a[href]",
+      thanksSelector: ".thanksbtn[onclick]",
+      categorySelector: ".postpadding > .desc a[href]",
+      moviePaths: [
+        "/films-sd/",
+        "/films-hd/",
+        "/films-uhd/"
+      ],
+      tvPaths: [
+        "/serie-tv/"
+      ],
+      excludedPaths: [],
+      videoPaths: [
+        "/anime/",
+        "/anime-hd/",
+        "/anime-sd/",
+        "/documentari/",
+        "/documentari-sport-tv/",
+        "/doc-sport-tv-dvd-sd/",
+        "/doc-sport-tv-hd/",
+        "/sport/",
+        "/teatro/",
+        "/teatro-dvdrip/",
+        "/teatro-dvd/",
+        "/concerti-video-hd/",
+        "/concerti-video-dvd-sd/"
+      ]
+    };
+  }
+});
+
+// src/sites/ctrlhits/module.ts
+var definition3, ctrlHitsModule;
+var init_module3 = __esm({
+  "src/sites/ctrlhits/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article();
+    init_profile3();
+    definition3 = requireSiteDefinition("ctrlhits");
+    ctrlHitsModule = {
+      definition: definition3,
+      article: createDleAdapter(definition3, profile_default3)
+    };
+  }
+});
+
+// src/sites/mondowarezz/profile.json
+var profile_default4;
+var init_profile4 = __esm({
+  "src/sites/mondowarezz/profile.json"() {
+    profile_default4 = {
+      titleSelector: "#dle-content article.full .fone",
+      bodySelector: "#dle-content article.full .locandina-short > #thx",
+      relatedSelector: "#dle-content article.full ul.relate2 > li > a",
+      thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
+      categorySelector: "#dle-content article.full .mw-info a",
+      moviePaths: [
+        "/films/",
+        "/films-uhd/"
+      ],
+      tvPaths: [
+        "/serie-tv/",
+        "/cartoni-anime/serie-animate/"
+      ],
+      excludedPaths: [],
+      videoPaths: [
+        "/cartoni-anime/",
+        "/documentari-sport-tv/",
+        "/documentari/",
+        "/sport/",
+        "/teatro/",
+        "/musica/concerti-video-hd/",
+        "/musica/concerti-video-dvd-sd/"
+      ]
+    };
+  }
+});
+
+// src/sites/mondowarezz/module.ts
+var definition4, mondowarezzModule;
+var init_module4 = __esm({
+  "src/sites/mondowarezz/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article();
+    init_profile4();
+    definition4 = requireSiteDefinition("mondowarezz");
+    mondowarezzModule = {
+      definition: definition4,
+      article: createDleAdapter(definition4, profile_default4)
+    };
+  }
+});
+
+// src/sites/lostplanet/profile.json
+var profile_default5;
+var init_profile5 = __esm({
+  "src/sites/lostplanet/profile.json"() {
+    profile_default5 = {
+      titleSelector: "#news-title",
+      bodySelector: "#dle-content article.story.full .story_c",
+      relatedSelector: "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
+      thanksSelector: '#dle-content article.story.full #thx [onclick*="tanksForNews"]',
+      categorySelector: "article.story.full .cat a[href]",
+      moviePaths: [
+        "/films-hd/",
+        "/films-uhd/",
+        "/films-sd/"
+      ],
+      tvPaths: [
+        "/serie-tv/",
+        "/programmi-tv/",
+        "/docuserie/"
+      ],
+      excludedPaths: [],
+      videoPaths: [
+        "/musica/video-hd-sd/",
+        "/documentari/",
+        "/sport/",
+        "/teatro/",
+        "/documentari-sport-tv-hd/",
+        "/documentari-sport-tv-sd/"
+      ]
+    };
+  }
+});
+
+// src/sites/lostplanet/module.ts
+var definition5, lostPlanetModule;
+var init_module5 = __esm({
+  "src/sites/lostplanet/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article();
+    init_profile5();
+    definition5 = requireSiteDefinition("lostplanet");
+    lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
+  }
+});
+
+// src/sites/oltreilparadiso/scope.json
+var scope_default;
+var init_scope = __esm({
+  "src/sites/oltreilparadiso/scope.json"() {
+    scope_default = {
+      moviePaths: [
+        "/film/"
+      ],
+      tvPaths: [
+        "/serie-tv/",
+        "/programmi-tv-spettacoli/programmitv/",
+        "/animazione-cartoon/serie-animate/"
+      ],
+      videoPaths: [
+        "/programmi-tv-spettacoli/",
+        "/animazione-cartoon/",
+        "/musica-e-canzoni/concerti/",
+        "/musica-e-canzoni/video-musicali/"
+      ]
+    };
+  }
+});
+
+// src/sites/oltreilparadiso/urls.ts
+function normalizeArticleUrl(value) {
+  const url = new URL(value);
+  if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || (isNonVideoPath(url.pathname) || !/^\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname))) {
+    throw new Error("Apri una scheda video di Oltre il Paradiso.");
+  }
+  return url.origin + url.pathname;
+}
+function matchesArticleUrl(value) {
+  try {
+    return Boolean(normalizeArticleUrl(value));
+  } catch {
+    return false;
+  }
+}
+function mediaKindHint(value, label) {
+  return isEpisodicTitle(label) || scope_default.tvPaths.some((prefix2) => new URL(value).pathname.startsWith(prefix2)) ? "tv" : "movie";
+}
+function articleId(value) {
+  return new URL(normalizeArticleUrl(value)).pathname.match(/\/(\d+)-[^/]+\.html$/)[1];
+}
+var definition6;
+var init_urls2 = __esm({
+  "src/sites/oltreilparadiso/urls.ts"() {
+    "use strict";
+    init_catalog2();
+    init_video_scope();
+    init_scope();
+    definition6 = requireSiteDefinition("oltreilparadiso");
+  }
+});
+
+// src/sites/oltreilparadiso/read.ts
+function plainText(node) {
+  return domText(node).replace(/\[\/?(?:b|i|u)\]/gi, "").replace(/\[\/?(?:center|code|quote|spoiler)(?:[=\s][^\]]*)?\]/gi, "\n");
+}
+function parseArticle(document, value) {
+  const sourceUrl2 = normalizeArticleUrl(value);
+  const article = document.querySelector("article.page");
+  const body = article?.querySelector(".page__text");
+  const label = clean3(article?.querySelector(".page__header h1")?.textContent);
+  if (!body || !label) throw new Error("Scheda non leggibile: verifica l\u2019accesso a Oltre il Paradiso.");
+  const text = plainText(body);
+  const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
+  const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
+  const imdbId = urls2.flatMap((value2) => {
+    try {
+      const url = new URL(value2);
+      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
+    } catch {
+      return [];
+    }
+  })[0] ?? "";
+  const path = new URL(sourceUrl2).pathname;
+  const preferred = scope_default.tvPaths.some((prefix2) => path.startsWith(prefix2)) ? "tv" : scope_default.moviePaths.some((prefix2) => path.startsWith(prefix2)) ? "movie" : null;
+  const knownVideo = [...scope_default.moviePaths, ...scope_default.tvPaths, ...scope_default.videoPaths].some((prefix2) => path.startsWith(prefix2));
+  const mediaKind = videoMediaKind(label, preferred, knownVideo, hasVideoReport(text));
+  const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
+  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+  const containers = urls2.filter((value2) => {
+    try {
+      return /(?:^|\.)filecrypt\.(?:cc|co|to)$|(?:^|\.)keeplinks\.(?:org|co)$/i.test(new URL(value2).hostname);
+    } catch {
+      return false;
+    }
+  });
+  const collectors = containers.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
+  const unsupportedCollectors = containers.filter((url) => !normalizeInteractiveCollectorUrl(url));
+  const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].map(plainText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
+  const hasVideoSection = (value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2);
+  const report = reports[0] ?? (hasVideoSection(text) ? text : "");
+  const technical = parseTextReport(report, label);
+  if (!Number.isFinite(technical.resolution)) technical.resolution = null;
+  const warnings = [];
+  if (!report.trim() || technical.videoBitrate === null && technical.width === null) warnings.push("MediaInfo assente o incompleto per questa versione.");
+  if (reports.length > 1) warnings.push("Pi\xF9 report nello stesso articolo: dati tecnici della prima versione come riferimento.");
+  const id = articleId(sourceUrl2);
+  const passwordLabel = [...body.querySelectorAll("b,strong")].find((node) => /^(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*$/i.test(clean3(node.textContent)));
+  let labelledPassword = "";
+  for (let node = passwordLabel?.nextSibling; node; node = node.nextSibling) {
+    if (/^(?:BR|DIV|P)$/.test(node.nodeName)) break;
+    labelledPassword += plainText(node);
+  }
+  const password2 = clean3(labelledPassword) || text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] || "";
+  const variant = {
+    key: definition6.siteId + ":" + id,
+    articleId: id,
+    articleUrl: sourceUrl2,
+    packageName: label,
+    password: clean3(password2),
+    links,
+    linksLoaded: true,
+    technical,
+    collectors,
+    unsupportedCollectors,
+    ...mediaKind === "tv" ? { technicalSample: true } : {},
+    ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
+    ...!links.length && containers.length ? {
+      linkError: collectors.length ? "Link protetti: sblocca " + [...new Set(collectors.map((url) => resolveCollector(url).label))].join("/") + " nella versione selezionata." : "Filecrypt non supportato: servono link diretti Filestore o Terabytez."
+    } : {}
+  };
+  return {
+    identity: identity3,
+    snapshot: {
+      siteId: definition6.siteId,
+      siteName: definition6.siteName,
+      sourceUrl: sourceUrl2,
+      title: identity3.title,
+      year: identity3.year,
+      mediaKind,
+      imdbId,
+      variants: [variant],
+      supportsThanks: false,
+      thanksMode: "validate-selection",
+      warnings,
+      thanksHint: "I link sono gi\xE0 leggibili. Questo pulsante conferma soltanto le versioni selezionate, senza scrivere sul sito."
+    }
+  };
+}
+var clean3;
+var init_read3 = __esm({
+  "src/sites/oltreilparadiso/read.ts"() {
+    "use strict";
+    init_archive_links();
+    init_registry();
+    init_text_report();
+    init_urls2();
+    init_video_scope();
+    init_release_identity();
+    init_release_identity();
+    clean3 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+  }
+});
+
+// src/sites/oltreilparadiso/discovery.ts
+function searchUrl(primary, page) {
+  const url = new URL("/index.php", primary.snapshot.sourceUrl);
+  const title = primary.identity.title;
+  url.search = new URLSearchParams({
+    do: "search",
+    subaction: "search",
+    story: title.length < 3 ? title + " " + primary.identity.year : title,
+    search_start: String(page),
+    full_search: "0"
+  }).toString();
+  return url.href;
+}
+async function discoverVersions(primary, read) {
+  const warnings = [], pages = [];
+  if (!primary.identity.year) return { pages, warnings: ["Ricerca delle altre codifiche saltata: anno dell\u2019articolo non identificato."] };
+  if (primary.identity.mediaKind === "tv" && !primary.identity.seasons.length) {
+    return { pages, warnings: ["Altre codifiche non aggregate: stagione non identificata nel titolo. La versione corrente resta disponibile."] };
+  }
+  const candidates2 = /* @__PURE__ */ new Map();
+  let pageCount = 1;
+  for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
+    try {
+      const document = await read(searchUrl(primary, page));
+      const anchors = [...document.querySelectorAll("main .card__title a[href]")];
+      if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document.querySelector("main")))) {
+        throw new Error("risultati non leggibili o ricerca temporaneamente limitata dal sito");
+      }
+      for (const anchor of anchors) {
+        try {
+          const url = normalizeArticleUrl(new URL(anchor.getAttribute("href") ?? "", primary.snapshot.sourceUrl).href);
+          if (new URL(url).origin !== new URL(primary.snapshot.sourceUrl).origin) continue;
+          const id = articleId(url);
+          if (id === primary.snapshot.variants[0].articleId) continue;
+          const kind = mediaKindHint(url, anchor.textContent ?? "");
+          if (potentialMatch(primary.identity, identityFromLabel(anchor.textContent ?? "", kind))) candidates2.set(id, url);
+        } catch {
+        }
+      }
+      for (const element of document.querySelectorAll("[onclick]")) {
+        const number = Number(element.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
+        if (Number.isInteger(number) && number > pageCount) pageCount = number;
+      }
+      if (candidates2.size >= MAX_ARTICLES) break;
+    } catch (reason) {
+      warnings.push("Altre codifiche non disponibili: " + (reason instanceof Error ? reason.message : "errore di lettura"));
+      break;
+    }
+  }
+  if (pageCount > MAX_PAGES || candidates2.size > MAX_ARTICLES) warnings.push("Ricerca limitata a 3 pagine e 20 articoli dello stesso titolo.");
+  const targets = [...candidates2.values()].slice(0, MAX_ARTICLES);
+  const results = new Array(targets.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < targets.length) {
+      const index = next++;
+      try {
+        const target = targets[index];
+        const candidate2 = parseArticle(await read(target), target);
+        if (sameIdentity(primary.identity, candidate2.identity)) results[index] = candidate2;
+      } catch (reason) {
+        warnings.push("Codifica collegata non letta: " + (reason instanceof Error ? reason.message : "errore di lettura"));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
+  for (const result2 of results) if (result2) pages.push(result2);
+  return { pages, warnings };
+}
+var MAX_PAGES, MAX_ARTICLES, CONCURRENCY;
+var init_discovery = __esm({
+  "src/sites/oltreilparadiso/discovery.ts"() {
+    "use strict";
+    init_read3();
+    init_urls2();
+    MAX_PAGES = 3;
+    MAX_ARTICLES = 20;
+    CONCURRENCY = 3;
+  }
+});
+
+// src/sites/oltreilparadiso/article.ts
+function readPage(document, value) {
+  const live = parseArticle(document, value);
+  const state = states.get(document);
+  if (!state || state.sourceUrl !== live.snapshot.sourceUrl || state.markup !== markup(document) || !sameIdentity(state.primary.identity, live.identity)) return live.snapshot;
+  return {
+    ...live.snapshot,
+    variants: [live, ...state.pages].flatMap((page) => page.snapshot.variants),
+    warnings: [
+      ...live.snapshot.warnings ?? [],
+      ...state.warnings,
+      ...state.pages.flatMap((page) => page.snapshot.warnings ?? [])
+    ]
+  };
+}
+async function loadPage(document, value) {
+  const primary = parseArticle(document, value);
+  const originalMarkup = markup(document);
+  const revision = (revisions.get(document) ?? 0) + 1;
+  revisions.set(document, revision);
+  const origin = new URL(primary.snapshot.sourceUrl).origin;
+  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
+  const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
+  const read = async (url) => {
+    if (new URL(url).origin !== origin) throw new Error("Origine del sito non autorizzata.");
+    const response = await fetcher(url, {
+      method: "GET",
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(3e4)
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return new parser().parseFromString(await response.text(), "text/html");
+  };
+  const found = await discoverVersions(primary, read);
+  if (revisions.get(document) === revision && markup(document) === originalMarkup) {
+    states.set(document, {
+      sourceUrl: primary.snapshot.sourceUrl,
+      markup: originalMarkup,
+      primary,
+      pages: found.pages,
+      warnings: found.warnings
+    });
+  }
+  return readPage(document, value);
+}
+var states, revisions, markup, oltreIlParadisoAdapter;
+var init_article2 = __esm({
+  "src/sites/oltreilparadiso/article.ts"() {
+    "use strict";
+    init_discovery();
+    init_read3();
+    init_urls2();
+    states = /* @__PURE__ */ new WeakMap();
+    revisions = /* @__PURE__ */ new WeakMap();
+    markup = (document) => (document.querySelector("article.page .page__header")?.innerHTML ?? "") + "\n" + (document.querySelector("article.page .page__text")?.innerHTML ?? "");
+    oltreIlParadisoAdapter = {
+      id: definition6.siteId,
+      name: definition6.siteName,
+      patterns: [...definition6.articleMatches],
+      matches: matchesArticleUrl,
+      normalizeUrl: normalizeArticleUrl,
+      readPage,
+      loadPage
+    };
+  }
+});
+
+// src/sites/oltreilparadiso/module.ts
+var oltreIlParadisoModule;
+var init_module6 = __esm({
+  "src/sites/oltreilparadiso/module.ts"() {
+    "use strict";
+    init_article2();
+    init_urls2();
+    oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
+  }
+});
+
+// src/sites/ddlitalia/article.ts
+function normalizeUrl(value) {
+  const url = new URL(value);
+  if (url.origin !== ORIGIN || url.username || url.password || url.port || !/^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
+    throw new Error("Apri un articolo DDLItalia.");
+  }
+  return ORIGIN + url.pathname;
+}
+function identity(label, body = "") {
+  const seasonText = label.match(/\bstagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1] ?? label.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+  const seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+  const title = clean4(label.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+  const aliases = [title];
+  for (const line of body.split("\n")) {
+    const alias = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i)?.[1];
+    if (alias) aliases.push(alias);
+  }
+  return {
+    title,
+    year: label.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "",
+    mediaKind: seasons.length || isEpisodicTitle(label) ? "tv" : "movie",
+    seasons,
+    aliases: aliases.map(normalized)
+  };
+}
+function sameTitle(left, right) {
+  if (left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
+  const a = identity(left.variants[0]?.packageName ?? "");
+  const b = identity(right.variants[0]?.packageName ?? "");
+  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && normalized(left.title) === normalized(right.title) && a.seasons.join(",") === b.seasons.join(","));
+}
+function foundUrls(node) {
+  const values = [domText(node), ...[...node.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
+  return [...new Set(values.flatMap((value) => value.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value) => value.replace(/[),.;]+$/, "")))];
+}
+function readDocument(document, value) {
+  const sourceUrl2 = normalizeUrl(value);
+  const story = document.querySelector("#full-story");
+  const raw = clean4(document.querySelector("#news-title")?.textContent);
+  if (!story || !raw) throw new Error("Articolo DDLItalia non leggibile: verifica accesso e pagina.");
+  const text = domText(story);
+  if (!hasVideoReport(text) && !hasVideoReleaseHint(raw) && !isEpisodicTitle(raw)) {
+    throw new Error("Contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+  }
+  const info = identity(raw, text);
+  const urls2 = foundUrls(story);
+  const imdbId = urls2.flatMap((value2) => {
+    try {
+      const url = new URL(value2);
+      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
+    } catch {
+      return [];
+    }
+  })[0] ?? "";
+  const locked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]')) || /necessario ringraziare per visualizzare/i.test(domText(story));
+  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
+  const collectors = urls2.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
+  const unsupportedCollectors = urls2.filter((value2) => {
+    if (normalizeInteractiveCollectorUrl(value2)) return false;
+    try {
+      return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(value2).hostname);
+    } catch {
+      return false;
+    }
+  });
+  const report = [...story.querySelectorAll(".text_spoiler,pre,code")].map(domText).filter((text2) => /\b(?:Video|Traccia video|Video track)\b/i.test(text2)).join("\n");
+  const hint = raw.replace(/\buntouche\b/gi, "untouched");
+  const password2 = domText(story).match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "";
+  const articleId2 = new URL(sourceUrl2).pathname.match(/^\/(\d+)-/)[1];
+  const variant = {
+    key: "ddlitalia:" + articleId2,
+    packageName: raw,
+    articleUrl: sourceUrl2,
+    articleId: articleId2,
+    password: clean4(password2),
+    links,
+    linksLoaded: !locked,
+    locked,
+    technical: parseTextReport(report, hint),
+    collectors,
+    unsupportedCollectors,
+    ...unsupportedCollectors.length ? { linkError: "Filecrypt non \xE8 supportato da JSpider." } : {},
+    ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
+  };
+  return {
+    siteId: definition7.siteId,
+    siteName: definition7.siteName,
+    sourceUrl: sourceUrl2,
+    title: info.title,
+    year: info.year,
+    mediaKind: info.mediaKind,
+    imdbId,
+    variants: [variant],
+    supportsThanks: true,
+    thanksMode: "selection",
+    warnings: []
+  };
+}
+function markup2(document) {
+  return document.querySelector("#full-story")?.innerHTML ?? "";
+}
+function readPage2(document, value) {
+  const live = readDocument(document, value);
+  const state = states2.get(document);
+  if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle(live, state.pages.get(live.sourceUrl))) return live;
+  if (state.markup !== markup2(document)) {
+    state.pages.set(live.sourceUrl, live);
+    state.markup = markup2(document);
+  }
+  return { ...state.pages.get(live.sourceUrl), variants: [...state.pages.values()].flatMap((page) => page.variants), warnings: [...state.warnings] };
+}
+function client(document) {
+  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
+  const request2 = async (url, init = {}) => {
+    if (new URL(url).origin !== ORIGIN) throw new Error("Destinazione DDLItalia non autorizzata.");
+    const response = await fetcher(url, {
+      ...init,
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(3e4)
+    });
+    if (!response.ok) throw new Error("DDLItalia non disponibile (" + response.status + ").");
+    return response.text();
+  };
+  const page = async (url) => {
+    const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
+    const target = normalizeUrl(url);
+    const d = new parser().parseFromString(await request2(target), "text/html");
+    return { document: d, snapshot: readDocument(d, target) };
+  };
+  return { request: request2, page };
+}
+function related(document, primary) {
+  const reference = identity(primary.variants[0].packageName, domText(document.querySelector("#full-story")));
+  return [...new Set([...document.querySelectorAll(".relate2 a[href],a.small_news[href],#full-story a[href]")].flatMap((anchor) => {
+    try {
+      const target = normalizeUrl(new URL(anchor.getAttribute("href") ?? "", primary.sourceUrl).href);
+      if (target === primary.sourceUrl) return [];
+      const label = clean4(anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent);
+      const candidate2 = identity(label);
+      return candidate2.year === reference.year && candidate2.mediaKind === reference.mediaKind && candidate2.seasons.join(",") === reference.seasons.join(",") && reference.aliases.includes(normalized(candidate2.title)) ? [target] : [];
+    } catch {
+      return [];
+    }
+  }))];
+}
+async function loadPage2(document, value) {
+  const live = readDocument(document, value);
+  const previous = states2.get(document);
+  const primary = previous?.sourceUrl === live.sourceUrl && previous.markup === markup2(document) && sameTitle(live, previous.pages.get(live.sourceUrl)) ? previous.pages.get(live.sourceUrl) : live;
+  const state = { sourceUrl: primary.sourceUrl, markup: markup2(document), pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]), warnings: [] };
+  const targets = related(document, primary);
+  if (targets.length > MAX_RELATED) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
+  const network = client(document);
+  let next = 0;
+  const results = new Array(Math.min(targets.length, MAX_RELATED));
+  const reader = async () => {
+    while (next < results.length) {
+      const index = next++;
+      try {
+        const fresh = await network.page(targets[index]);
+        if (sameTitle(primary, fresh.snapshot)) results[index] = fresh.snapshot;
+      } catch (reason) {
+        state.warnings.push("Articolo collegato non letto: " + (reason instanceof Error ? reason.message : "errore sconosciuto"));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, results.length) }, reader));
+  for (const page of results) if (page) state.pages.set(page.sourceUrl, page);
+  if (markup2(document) !== state.markup) return readPage2(document, value);
+  const latest = states2.get(document);
+  if (latest?.sourceUrl === state.sourceUrl && latest.markup === state.markup && sameTitle(primary, latest.pages.get(state.sourceUrl))) {
+    for (const [target, page] of latest.pages) {
+      const captured = state.pages.get(target);
+      const requested = target === state.sourceUrl || targets.slice(0, MAX_RELATED).includes(target);
+      if (requested && (!captured || captured.variants.some((variant) => variant.locked)) && !page.variants.some((variant) => variant.locked) && sameTitle(primary, page)) {
+        state.pages.set(target, page);
+      }
+    }
+  }
+  states2.set(document, state);
+  return readPage2(document, value);
+}
+async function thankSelected(document, value, variantKeys) {
+  const current = readPage2(document, value);
+  const keys = [...new Set(variantKeys)];
+  if (!keys.length || keys.some((key) => !current.variants.some((variant) => variant.key === key))) {
+    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
+  }
+  const existing = states2.get(document);
+  const state = existing?.sourceUrl === current.sourceUrl && sameTitle(current, existing.pages.get(current.sourceUrl)) ? existing : {
+    sourceUrl: current.sourceUrl,
+    markup: markup2(document),
+    pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
+    warnings: []
+  };
+  const network = client(document);
+  const thanked = [], already = [];
+  const failed = [];
+  for (const key of keys) {
+    const variant = current.variants.find((item2) => item2.key === key);
+    try {
+      let fresh = (await network.page(variant.articleUrl)).snapshot;
+      if (!sameTitle(current, fresh)) throw new Error("Titolo, anno o stagione cambiati. Aggiorna il pannello.");
+      const wasLocked = fresh.variants[0].locked;
+      if (wasLocked) {
+        let postError;
+        try {
+          await network.request(ORIGIN + "/engine/ajax/thankspro.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
+          });
+        } catch (reason) {
+          postError = reason;
+        }
+        fresh = (await network.page(variant.articleUrl)).snapshot;
+        if (!sameTitle(current, fresh) || fresh.variants[0].locked) {
+          throw postError ?? new Error("Ringraziamento non confermato da DDLItalia.");
+        }
+      }
+      state.pages.set(fresh.sourceUrl, fresh);
+      (wasLocked ? thanked : already).push(key);
+    } catch (reason) {
+      failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
+    }
+  }
+  states2.set(document, state);
+  return { context: readPage2(document, value), thanks: { thanked, already, failed } };
+}
+var definition7, ORIGIN, MAX_RELATED, states2, clean4, normalized, ddlItaliaAdapter;
+var init_article3 = __esm({
+  "src/sites/ddlitalia/article.ts"() {
+    "use strict";
+    init_archive_links();
+    init_registry();
+    init_text_report();
+    init_catalog2();
+    init_video_scope();
+    definition7 = requireSiteDefinition("ddlitalia");
+    ORIGIN = definition7.origins[0];
+    MAX_RELATED = 20;
+    states2 = /* @__PURE__ */ new WeakMap();
+    clean4 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    normalized = (value) => clean4(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    ddlItaliaAdapter = {
+      id: definition7.siteId,
+      name: definition7.siteName,
+      patterns: [...definition7.articleMatches],
+      matches(value) {
+        try {
+          return Boolean(normalizeUrl(value));
+        } catch {
+          return false;
+        }
+      },
+      normalizeUrl,
+      readPage: readPage2,
+      loadPage: loadPage2,
+      thankSelected
+    };
+  }
+});
+
+// src/sites/ddlitalia/module.ts
+var ddlItaliaModule;
+var init_module7 = __esm({
+  "src/sites/ddlitalia/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article3();
+    ddlItaliaModule = {
+      definition: requireSiteDefinition("ddlitalia"),
+      article: ddlItaliaAdapter
+    };
+  }
+});
+
+// src/sites/laforestaincantata/lficrypt.ts
+function normalizeLfiCryptUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
+    return `https://lficrypt.org${url.pathname}`;
+  } catch {
+    return null;
+  }
+}
+async function resolveLfiCrypt(value, request2) {
+  const collectorUrl = normalizeLfiCryptUrl(value);
+  if (!collectorUrl) throw new Error("Raccoglitore LFiCrypt non valido.");
+  const raw = await request2(collectorUrl);
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw) || raw.ok !== true || !Array.isArray(raw.links) || raw.links.length > 1e4) {
+    throw new Error("LFiCrypt non ha restituito una lista di link valida.");
+  }
+  const links = [...new Set(raw.links.map(normalizeArchiveUrl).filter((link) => link !== null))];
+  if (!links.length) throw new Error("Nessun link Filestore o Terabytez disponibile nel raccoglitore LFiCrypt.");
+  return links;
+}
+var init_lficrypt = __esm({
+  "src/sites/laforestaincantata/lficrypt.ts"() {
+    "use strict";
+    init_archive_links();
+  }
+});
+
+// src/sites/laforestaincantata/urls.ts
+function normalizeUrl2(value) {
+  const url = new URL(value);
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
+    throw new Error("Apri un articolo della Foresta Incantata.");
+  }
+  url.protocol = "https:";
+  if (!definition8.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
+  return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
+}
+var definition8;
+var init_urls3 = __esm({
+  "src/sites/laforestaincantata/urls.ts"() {
+    "use strict";
+    init_catalog2();
+    definition8 = requireSiteDefinition("laforestaincantata");
+  }
+});
+
+// src/sites/laforestaincantata/article.ts
+function identity2(raw, body = "") {
+  const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? "";
+  const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
+  let seasons = seasonText ? [...new Set((seasonText.match(/\d+/g) ?? []).map(Number))] : [];
+  if (seasonText && seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
+    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, index) => seasons[0] + index);
+  }
+  const episodic = isEpisodicTitle(raw);
+  const title = clean5(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+  const aliases = [title];
+  for (const line of body.split("\n")) {
+    const match = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i);
+    if (match?.[1]) aliases.push(clean5(match[1]));
+  }
+  const mediaKind = episodic ? "tv" : hasVideoReport(body) || hasVideoReleaseHint(raw) ? "movie" : "";
+  return { title, year, seasons, aliases: aliases.map(normalized2).filter(Boolean), mediaKind };
+}
+function sameTitle2(left, right) {
+  return Boolean(left.title && right.title && left.mediaKind && left.mediaKind === right.mediaKind && left.year && left.year === right.year && left.seasons.join(",") === right.seasons.join(",") && left.aliases.some((alias) => right.aliases.includes(alias)));
+}
+function urls(node) {
+  const values = [...node.querySelectorAll('a[href],textarea,input[name="urls"],[data-jd-link]')].flatMap((element) => [element.getAttribute("href"), "value" in element ? element.value : null, element.getAttribute("data-jd-link")]).filter((value) => Boolean(value));
+  values.push(domText(node));
+  return [...new Set(values.flatMap((value) => value.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value) => value.replace(/[),.;]+$/, "")))];
+}
+function password(node) {
+  const explicit = [...node.querySelectorAll('input[name="passwords"],textarea[name="passwords"]')].map((element) => element.value).find(Boolean);
+  if (explicit) return clean5(explicit);
+  const found = domText(node).match(/^\s*(?:password(?:\s+(?:archivio|rar|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im);
+  return found?.[1] ? clean5(found[1]) : "";
+}
+function readDocument2(document, value) {
+  const sourceUrl2 = normalizeUrl2(value);
+  const articleId2 = new URL(sourceUrl2).searchParams.get("newsid") ?? "";
+  const story = document.querySelector("#full-story");
+  if (!story) throw new Error("Articolo non leggibile: verifica di essere connesso alla Foresta.");
+  const raw = clean5(document.querySelector('meta[property="og:title"]')?.content ?? document.querySelector("#dle-content .title")?.textContent ?? document.title.split(" \xBB ")[0]);
+  if (!raw) throw new Error("Titolo articolo non disponibile.");
+  const info = identity2(raw, domText(story));
+  const cards = [...story.querySelectorAll("[data-film-version-card]")];
+  const articleLocked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]'));
+  const allCodings = /\btutte\s+le\s+codifiche(?:\s+disponibili)?\b/i.test(raw);
+  const outsideCards = story.cloneNode(true);
+  outsideCards.querySelectorAll("[data-film-version-card]").forEach((element) => element.remove());
+  const commonPassword = password(outsideCards);
+  const seen = /* @__PURE__ */ new Map();
+  const variants = (cards.length ? cards : [story]).map((card) => {
+    const label = clean5(card.querySelector(".film-version-card-read__badge,.film-version-card-read__title,.film-version-name,.film-version-title,.film-version-card__title")?.textContent ?? card.querySelector("[data-report-panel] .film-version-report__title")?.textContent?.replace(/^Report\s*-\s*/i, "") ?? (cards.length ? domText(card).trim().split("\n").find((line) => clean5(line)) : ""));
+    const foundUrls2 = urls(card);
+    const directLinks = foundUrls2.map(normalizeArchiveUrl).filter((link) => link !== null);
+    const collectors = foundUrls2.map((value2) => normalizeLfiCryptUrl(value2) ?? normalizeInteractiveCollectorUrl(value2)).filter((link) => link !== null);
+    const unsupportedCollectors = foundUrls2.filter((url) => {
+      if (normalizeInteractiveCollectorUrl(url)) return false;
+      try {
+        return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(url).hostname);
+      } catch {
+        return false;
+      }
+    });
+    const slug = cards.length ? normalized2(label || "versione").replace(/ /g, "-") : "article";
+    const count = (seen.get(slug) ?? 0) + 1;
+    seen.set(slug, count);
+    const key = `foresta:${articleId2}:${slug}${count > 1 ? `-${count}` : ""}`;
+    const reportNodes = cards.length ? [...card.querySelectorAll("[data-report-panel]")] : [...card.querySelectorAll(".text_spoiler,pre")];
+    const report = reportNodes.map(domText).filter((text) => /\b(?:Video|Traccia video|Video track|Codec ID|Format|Formato)\b/i.test(text)).join("\n");
+    const technical = parseTextReport(report, cards.length ? `${label} ${raw}` : raw);
+    return {
+      key,
+      packageName: cards.length ? `${info.title}${info.year ? ` (${info.year})` : ""} \u2014 ${label}` : raw,
+      articleUrl: sourceUrl2,
+      articleId: articleId2,
+      password: password(card) || commonPassword,
+      links: [...new Set(directLinks)],
+      collectors: [...new Set(collectors)],
+      unsupportedCollectors,
+      linksLoaded: !articleLocked || cards.length > 0 || directLinks.length > 0 || collectors.length > 0,
+      technical,
+      ...!cards.length && articleLocked && directLinks.length === 0 && collectors.length === 0 ? { locked: true } : {},
+      ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
+    };
+  });
+  const imdbId = [...story.querySelectorAll("a[href]")].flatMap((anchor) => {
+    try {
+      const url = new URL(anchor.href);
+      const match = /^(?:www\.)?imdb\.com$/.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)\/?$/) : null;
+      return match?.[1] ? [match[1]] : [];
+    } catch {
+      return [];
+    }
+  })[0] ?? "";
+  return {
+    siteId: "laforestaincantata",
+    siteName: "La Foresta Incantata",
+    sourceUrl: sourceUrl2,
+    title: info.title,
+    year: info.year,
+    mediaKind: info.mediaKind,
+    imdbId,
+    supportsThanks: true,
+    thanksMode: allCodings ? articleLocked && cards.length === 0 ? "unlock-container" : "validate-selection" : "selection",
+    thanksHint: "Il ringraziamento pu\xF2 costare 1 doblone per articolo. Pi\xF9 versioni dello stesso articolo vengono sbloccate insieme.",
+    variants,
+    warnings: []
+  };
+}
+function snapshotIdentity(snapshot) {
+  return identity2(`${snapshot.title} (${snapshot.year}) ${snapshot.mediaKind === "tv" ? "serie tv" : "WEB-DL"}`);
+}
+function markup3(document) {
+  return document.querySelector("#full-story")?.innerHTML;
+}
+function readPage3(document, value) {
+  const live = readDocument2(document, value);
+  const state = states3.get(document);
+  if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle2(state.identity, snapshotIdentity(live))) return live;
+  if (state.liveMarkup !== markup3(document)) {
+    state.liveMarkup = markup3(document);
+    state.pages.set(live.sourceUrl, live);
+  }
+  const primary = state.pages.get(live.sourceUrl) ?? live;
+  return {
+    ...primary,
+    variants: [...state.pages.values()].flatMap((page) => page.variants),
+    warnings: [...state.warnings]
+  };
+}
+function client2(document, sourceUrl2) {
+  const origin = new URL(normalizeUrl2(sourceUrl2)).origin;
+  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
+  if (typeof fetcher !== "function") throw new Error("Connessione al sito non disponibile.");
+  const request2 = async (url, init = {}) => {
+    if (new URL(url).origin !== origin) throw new Error("Destinazione non autorizzata.");
+    const response = await fetcher(url, {
+      method: "GET",
+      ...init,
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`Sito non disponibile (${response.status}).`);
+    return response.text();
+  };
+  const page = async (url) => {
+    const target = normalizeUrl2(url);
+    const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
+    return readDocument2(new parser().parseFromString(await request2(target), "text/html"), target);
+  };
+  const resolve = async (context) => {
+    for (const variant of context.variants) {
+      const links = [...variant.links];
+      const errors = [];
+      delete variant.linkError;
+      for (const collector of variant.collectors ?? []) {
+        if (normalizeInteractiveCollectorUrl(collector)) continue;
+        try {
+          links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request2(
+            `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`
+          ))));
+        } catch (reason) {
+          errors.push(reason instanceof Error ? reason.message : "errore sconosciuto");
+        }
+      }
+      variant.links = [...new Set(links)];
+      if (errors.length) variant.linkError = `LFiCrypt: ${errors.join(" ")}`;
+      if (!variant.links.length && variant.collectors?.some(normalizeInteractiveCollectorUrl)) {
+        variant.linkError = "Link protetti: sblocca i contenitori nella versione selezionata.";
+      }
+      if (variant.unsupportedCollectors?.length) {
+        variant.linkError = `${variant.linkError ? `${variant.linkError} ` : ""}Filecrypt non \xE8 supportato da JSpider.`;
+      }
+    }
+    return context;
+  };
+  return { request: request2, page, resolve };
+}
+function related2(document, sourceUrl2) {
+  const anchors = [...document.querySelectorAll("#lfi-similar-section a[href],#ajax-articolisimili a[href],#full-story a[href]")];
+  return [...new Set(anchors.flatMap((anchor) => {
+    try {
+      const url = normalizeUrl2(new URL(anchor.getAttribute("href") ?? "", sourceUrl2).href);
+      return url === sourceUrl2 ? [] : [url];
+    } catch {
+      return [];
+    }
+  }))];
+}
+async function loadPage3(document, value) {
+  const live = readDocument2(document, value);
+  const network = client2(document, value);
+  const primary = await network.resolve(live);
+  const state = {
+    sourceUrl: primary.sourceUrl,
+    identity: snapshotIdentity(primary),
+    liveMarkup: markup3(document),
+    pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]),
+    warnings: []
+  };
+  const candidates2 = related2(document, primary.sourceUrl);
+  if (candidates2.length > 20) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
+  const targets = candidates2.slice(0, 20);
+  const results = new Array(targets.length);
+  let next = 0;
+  const reader = async () => {
+    while (next < targets.length) {
+      const index = next++;
+      const target = targets[index];
+      if (!target) continue;
+      try {
+        const page = await network.page(target);
+        if (sameTitle2(state.identity, snapshotIdentity(page))) {
+          results[index] = { target, page: await network.resolve(page) };
+        } else results[index] = { target };
+      } catch (reason) {
+        results[index] = {
+          target,
+          error: `Articolo ${new URL(target).searchParams.get("newsid")} non letto: ${reason instanceof Error ? reason.message : "errore sconosciuto"}`
+        };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, targets.length) }, reader));
+  for (const result2 of results) {
+    if (result2?.page) state.pages.set(result2.target, result2.page);
+    if (result2?.error) state.warnings.push(result2.error);
+  }
+  states3.set(document, state);
+  return readPage3(document, value);
+}
+async function thankSelected2(document, value, variantKeys) {
+  const current = readPage3(document, value);
+  const selection = [...new Set(variantKeys)];
+  if (!selection.length || selection.some((key) => !current.variants.some((variant) => variant.key === key))) {
+    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
+  }
+  const existing = states3.get(document);
+  const state = existing && existing.sourceUrl === current.sourceUrl ? existing : {
+    sourceUrl: current.sourceUrl,
+    identity: snapshotIdentity(current),
+    liveMarkup: markup3(document),
+    pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
+    warnings: []
+  };
+  const network = client2(document, value);
+  const thanked = [];
+  const already = [];
+  const failed = [];
+  const replacements = {};
+  const groups = /* @__PURE__ */ new Map();
+  for (const key of selection) {
+    const variant = current.variants.find((item2) => item2.key === key);
+    if (!variant?.articleUrl) throw new Error("Articolo sorgente della versione non disponibile.");
+    const group = groups.get(variant.articleUrl) ?? [];
+    group.push(key);
+    groups.set(variant.articleUrl, group);
+  }
+  for (const [target, selectedKeys] of groups) {
+    try {
+      let fresh = await network.page(target);
+      if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh))) {
+        throw new Error("Titolo, anno o stagione dell\u2019articolo sono cambiati. Aggiorna il pannello.");
+      }
+      const wasLocked = fresh.variants.some((variant) => variant.locked);
+      if (wasLocked) {
+        if (selectedKeys.some((key) => !current.variants.find((variant) => variant.key === key)?.locked)) {
+          throw new Error("L\u2019accesso ai link \xE8 cambiato. Aggiorna il pannello prima di ringraziare.");
+        }
+        let postError;
+        try {
+          const newsId = new URL(target).searchParams.get("newsid") ?? "";
+          const body = new URLSearchParams({ thanks: "tanksForNews", news_id: newsId }).toString();
+          const responseText = await network.request(new URL("/engine/ajax/thanks.php", target).href, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body
+          });
+          if (responseText.startsWith("LFI_DOBLONI_ERROR:")) {
+            throw new Error(responseText.slice("LFI_DOBLONI_ERROR:".length).trim().slice(0, 300));
+          }
+        } catch (reason) {
+          postError = reason instanceof Error ? reason : new Error("Ringraziamento non riuscito.");
+        }
+        fresh = await network.page(target);
+        if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh)) || fresh.variants.some((variant) => variant.locked)) {
+          throw postError ?? new Error("Ringraziamento non confermato dal sito.");
+        }
+      }
+      fresh = await network.resolve(fresh);
+      state.pages.set(target, fresh);
+      for (const key of selectedKeys) {
+        (wasLocked ? thanked : already).push(key);
+        if (!fresh.variants.some((variant) => variant.key === key)) {
+          replacements[key] = fresh.variants.map((variant) => variant.key);
+        }
+      }
+      if (target === current.sourceUrl && wasLocked) {
+        const widget = document.querySelector("#thx");
+        if (widget) {
+          widget.replaceChildren(document.createTextNode("Articolo ringraziato \xB7 link aggiornati nel pannello JSpider"));
+          state.liveMarkup = markup3(document);
+        }
+      }
+    } catch (reason) {
+      const error = reason instanceof Error ? reason.message : "Ringraziamento non riuscito.";
+      failed.push(...selectedKeys.map((key) => ({ key, error })));
+    }
+  }
+  states3.set(document, state);
+  return { context: readPage3(document, value), thanks: { thanked, already, failed, replacements } };
+}
+var siteDefinition, states3, clean5, normalized2, laForestaAdapter;
+var init_article4 = __esm({
+  "src/sites/laforestaincantata/article.ts"() {
+    "use strict";
+    init_archive_links();
+    init_registry();
+    init_catalog2();
+    init_video_scope();
+    init_lficrypt();
+    init_text_report();
+    init_urls3();
+    siteDefinition = requireSiteDefinition("laforestaincantata");
+    states3 = /* @__PURE__ */ new WeakMap();
+    clean5 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    normalized2 = (value) => clean5(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    laForestaAdapter = {
+      id: siteDefinition.siteId,
+      name: siteDefinition.siteName,
+      patterns: [...siteDefinition.articleMatches],
+      matches(value) {
+        try {
+          return new URL(value).protocol === "https:" && Boolean(normalizeUrl2(value));
+        } catch {
+          return false;
+        }
+      },
+      normalizeUrl: normalizeUrl2,
+      readPage: readPage3,
+      loadPage: loadPage3,
+      thankSelected: thankSelected2
+    };
+  }
+});
+
+// src/sites/laforestaincantata/module.ts
+var laForestaModule;
+var init_module8 = __esm({
+  "src/sites/laforestaincantata/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article4();
+    laForestaModule = {
+      definition: requireSiteDefinition("laforestaincantata"),
+      article: laForestaAdapter
+    };
+  }
+});
+
+// src/sites/titanhd/article.ts
+function pageUrl(value) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.hostname !== "titanhd.space" || url.port || url.username || url.password || !/^\/catalogo\/\d+\/?$/.test(url.pathname)) {
+    throw new Error("Apri una scheda titolo TitanHD.");
+  }
+  return `${url.origin}${url.pathname.replace(/\/$/, "")}`;
+}
+function flattenStructured(value) {
+  if (Array.isArray(value)) return value.flatMap(flattenStructured);
+  if (value === null || typeof value !== "object") return [];
+  const record4 = value;
+  return [record4, ...flattenStructured(record4["@graph"])];
+}
+function entries(document) {
+  const releasePanels = [...document.querySelectorAll("[data-rel-panel]")];
+  const qualities = releasePanels.length ? releasePanels : [...document.querySelectorAll("[data-hl]")];
+  const items = [];
+  for (const quality of qualities) {
+    const seasonPanels = [...quality.querySelectorAll("[data-season-panel]")];
+    for (const panel of seasonPanels.length ? seasonPanels : [quality]) {
+      const node = panel.matches("[data-hl]") ? panel : panel.querySelector("[data-hl]");
+      const releaseKey = panel.getAttribute("data-version-key") ?? node?.getAttribute("data-hl-key") ?? "release";
+      const qualityTabId = quality.getAttribute("aria-labelledby");
+      const seasonTabId = panel.getAttribute("aria-labelledby");
+      const qualityTab = qualityTabId ? document.getElementById(qualityTabId) : null;
+      const seasonTab = panel !== quality && seasonTabId ? document.getElementById(seasonTabId) : null;
+      const seasonText = seasonTab?.textContent ?? panel.querySelector("h3")?.textContent ?? "";
+      const season = panel !== quality ? Number(releaseKey.match(/^s(\d+)(?:\||$)/i)?.[1] ?? seasonText.match(/Stagione\s+(\d+)/i)?.[1]) || null : null;
+      items.push({
+        panel,
+        qualityTab,
+        seasonTab,
+        season,
+        releaseKey,
+        key: `${releaseKey}:${items.length}`
+      });
+    }
+  }
+  return items;
+}
+function videoTile(panel) {
+  return [...panel.querySelectorAll(".vm-tile")].find((item2) => item2.querySelector("strong")?.textContent?.trim() === "Video");
+}
+function structuredMedia(document) {
+  return [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((script) => {
+    try {
+      return flattenStructured(JSON.parse(script.textContent ?? ""));
+    } catch {
+      return [];
+    }
+  }).find((item2) => {
+    const values = Array.isArray(item2["@type"]) ? item2["@type"] : [item2["@type"]];
+    return values.some((value) => value === "Movie" || value === "TVSeries");
+  }) ?? {};
+}
+function readDocument3(document, value) {
+  const sourceUrl2 = pageUrl(value);
+  const media = structuredMedia(document);
+  const types = Array.isArray(media["@type"]) ? media["@type"] : [media["@type"]];
+  const mediaKind = types.includes("Movie") ? "movie" : types.includes("TVSeries") ? "tv" : "";
+  const imdbId = [...document.querySelectorAll("a[href]")].flatMap((anchor) => {
+    try {
+      const url = new URL(anchor.getAttribute("href") ?? "", sourceUrl2);
+      const match = /^(?:www\.)?imdb\.com$/.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)/) : null;
+      return match?.[1] ? [match[1]] : [];
+    } catch {
+      return [];
+    }
+  })[0] ?? "";
+  const title = typeof media.name === "string" ? media.name : document.querySelector("h1")?.textContent?.trim() ?? "";
+  const variants = entries(document).map((entry) => {
+    const { panel, qualityTab, season, key, releaseKey } = entry;
+    const node = panel.matches("[data-hl]") ? panel : panel.querySelector("[data-hl]");
+    let packageName = node?.getAttribute("data-hl-package") ?? [title, qualityTab?.textContent ?? panel.querySelector("h3")?.textContent].filter(Boolean).join(" \u2014 ").replace(/\s+/g, " ").trim();
+    if (season !== null && !new RegExp(`\\b(?:S0*${season}|Stagione\\s*${season})\\b`, "i").test(packageName)) {
+      packageName += ` \u2014 Stagione ${season}`;
+    }
+    const summary = [...videoTile(panel)?.querySelectorAll("span") ?? []].map((item2) => item2.textContent ?? "").join(" ");
+    const label = `${packageName} ${qualityTab?.textContent ?? ""} ${releaseKey.replace(/\|/g, " ")}`;
+    const technical = parseTechnicalReport(
+      panel.querySelector(".vm-report pre, pre")?.textContent ?? "",
+      label,
+      summary
+    );
+    technical.totalBytes ??= parseQuantity(panel.querySelector(".vm-size")?.textContent, "bytes");
+    const links = node ? [...node.querySelectorAll("[data-hl-links]")].flatMap((element) => (element.getAttribute("data-hl-links") ?? "").split(/\s+/)).map(normalizeArchiveUrl).filter((link) => link !== null) : [];
+    return {
+      key,
+      packageName,
+      password: node?.getAttribute("data-hl-password") ?? "",
+      links: [...new Set(links)],
+      linksLoaded: node !== null,
+      technical,
+      ...season !== null ? { season, technicalSample: true } : {},
+      ...panel.querySelector('[data-locked="1"]') && !links.length ? { locked: true } : {}
+    };
+  });
+  return {
+    siteId: "titanhd",
+    siteName: "TitanHD",
+    supportsThanks: true,
+    sourceUrl: sourceUrl2,
+    title,
+    year: String(media.datePublished ?? "").slice(0, 4),
+    imdbId,
+    mediaKind,
+    variants
+  };
+}
+function readPage4(document, value) {
+  const current = readDocument3(document, value);
+  const refreshed = refreshedPages.get(document);
+  if (!refreshed || refreshed.sourceUrl !== current.sourceUrl) return current;
+  const known = new Map(refreshed.variants.map((variant) => [variant.key, variant]));
+  current.variants = current.variants.map((variant) => {
+    const replacement = known.get(variant.key);
+    return variant.links.length || !replacement?.links.length ? variant : replacement;
+  });
+  return current;
+}
+async function thankSelected3(document, value, variantKeys) {
+  const sourceUrl2 = pageUrl(value);
+  const knownEntries = new Map(entries(document).map((entry) => [entry.key, entry]));
+  const keys = [...new Set(variantKeys)];
+  if (!keys.length || keys.some((key) => !knownEntries.has(key))) {
+    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
+  }
+  const mediaId = document.querySelector(".rel-picker[data-media-id]")?.getAttribute("data-media-id");
+  if (!mediaId || typeof globalThis.fetch !== "function") {
+    throw new Error("Dati per il ringraziamento non disponibili. Aggiorna la pagina.");
+  }
+  const request2 = async (url, options) => {
+    const response = await globalThis.fetch(url, {
+      ...options,
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store"
+    });
+    if (response.status === 401) throw new Error("Accedi di nuovo a TitanHD prima di ringraziare.");
+    if (!response.ok) throw new Error(`TitanHD non ha confermato la richiesta (${response.status}).`);
+    if (response.url && !response.url.startsWith("https://titanhd.space/")) {
+      throw new Error("Risposta da un sito diverso.");
+    }
+    return response;
+  };
+  const refresh = async () => {
+    const response = await request2(sourceUrl2, { method: "GET" });
+    if (response.url && pageUrl(response.url) !== sourceUrl2) throw new Error("Pagina cambiata durante il ringraziamento.");
+    const snapshotDocument = new DOMParser().parseFromString(await response.text(), "text/html");
+    if (snapshotDocument.querySelector(".rel-picker[data-media-id]")?.getAttribute("data-media-id") !== mediaId) {
+      throw new Error("Pagina del titolo non disponibile. Accedi al sito e riprova.");
+    }
+    const context = readDocument3(snapshotDocument, sourceUrl2);
+    if (keys.some((key) => !context.variants.some((variant) => variant.key === key))) {
+      throw new Error("Versioni cambiate. Aggiorna il pannello e riprova.");
+    }
+    return { context, entries: new Map(entries(snapshotDocument).map((entry) => [entry.key, entry])) };
+  };
+  let fresh = await refresh();
+  const thanked = [];
+  const already = [];
+  const failed = [];
+  const accepted = [];
+  for (const key of keys) {
+    if (fresh.context.variants.find((variant) => variant.key === key)?.links.length) {
+      already.push(key);
+      continue;
+    }
+    try {
+      const entry = fresh.entries.get(key);
+      const button = entry?.panel.querySelector("button[data-thanks][data-release-key]");
+      if (!entry || !button || button.getAttribute("data-release-key") !== entry.releaseKey) {
+        throw new Error("Pulsante Ringrazia non disponibile per questa versione.");
+      }
+      if (button.disabled || button.getAttribute("aria-disabled") === "true") {
+        throw new Error("Ringraziamento non disponibile o gi\xE0 in corso.");
+      }
+      await request2("https://titanhd.space/api/media/thanks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mediaId, releaseKey: entry.releaseKey })
+      });
+      accepted.push(key);
+    } catch (reason) {
+      failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
+    }
+  }
+  if (accepted.length) {
+    try {
+      fresh = await refresh();
+      for (const key of accepted) {
+        if (fresh.context.variants.find((variant) => variant.key === key)?.links.length) thanked.push(key);
+        else failed.push({ key, error: "Ringraziamento inviato, ma link non ancora disponibili." });
+      }
+    } catch (reason) {
+      const detail = reason instanceof Error ? reason.message : "errore sconosciuto";
+      failed.push(...accepted.map((key) => ({ key, error: `Ringraziamento inviato; aggiornamento non riuscito: ${detail}` })));
+    }
+  }
+  refreshedPages.set(document, fresh.context);
+  return { context: fresh.context, thanks: { thanked, already, failed } };
+}
+var siteDefinition2, refreshedPages, titanHdAdapter;
+var init_article5 = __esm({
+  "src/sites/titanhd/article.ts"() {
+    "use strict";
+    init_archive_links();
+    init_technical();
+    init_catalog2();
+    siteDefinition2 = requireSiteDefinition("titanhd");
+    refreshedPages = /* @__PURE__ */ new WeakMap();
+    titanHdAdapter = {
+      id: siteDefinition2.siteId,
+      name: siteDefinition2.siteName,
+      patterns: [...siteDefinition2.articleMatches],
+      matches(value) {
+        try {
+          pageUrl(value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      normalizeUrl: pageUrl,
+      readPage: readPage4,
+      thankSelected: thankSelected3
+    };
+  }
+});
+
+// src/sites/titanhd/module.ts
+var titanHdModule;
+var init_module9 = __esm({
+  "src/sites/titanhd/module.ts"() {
+    "use strict";
+    init_catalog2();
+    init_article5();
+    titanHdModule = {
+      definition: requireSiteDefinition("titanhd"),
+      article: titanHdAdapter
+    };
+  }
+});
+
+// src/sites/registry.ts
+function resolveArticleModule(url, modules = siteModules) {
+  const matches = modules.filter((module) => {
+    try {
+      return module.article?.matches(url) === true;
+    } catch {
+      return false;
+    }
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+var siteModules;
+var init_registry2 = __esm({
+  "src/sites/registry.ts"() {
+    "use strict";
+    init_module();
+    init_module2();
+    init_module3();
+    init_module4();
+    init_module5();
+    init_module6();
+    init_module7();
+    init_module8();
+    init_module9();
+    siteModules = [
+      titanHdModule,
+      laForestaModule,
+      ddlItaliaModule,
+      oltreIlParadisoModule,
+      clubNewsModule,
+      ctrlHitsModule,
+      mondowarezzModule,
+      lostPlanetModule,
+      hdiItaliaBitsModule
+    ];
+  }
+});
+
+// src/search/config.json
+var config_default4;
+var init_config4 = __esm({
+  "src/search/config.json"() {
+    config_default4 = {
+      parallelSites: 3,
+      requestTimeoutMs: 3e4,
+      siteTimeoutMs: 12e4,
+      tabReadyTimeoutMs: 3e4,
+      pollIntervalMs: 1e3,
+      maxArticlesPerSite: 24,
+      maxSearchPages: 3,
+      sessionLifetimeMs: 36e5,
+      existingTabProbeTimeoutMs: 2e3
+    };
+  }
+});
+
+// src/search/identity.ts
+function matchesGlobalIdentity(query2, snapshot, variant, body = "") {
+  const reject = { matches: false, provisional: false };
+  const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query2.mediaKind).seasons;
+  const yearConflict = Boolean(query2.year && snapshot.year && query2.year !== snapshot.year);
+  if (yearConflict && !(query2.mediaKind === "tv" && query2.season !== void 0 && seasons.includes(query2.season))) return reject;
+  if (snapshot.mediaKind && query2.mediaKind !== snapshot.mediaKind) return reject;
+  if (query2.imdbId && snapshot.imdbId && query2.imdbId !== snapshot.imdbId) return reject;
+  const candidate2 = identityFromLabel(snapshot.title, query2.mediaKind, body, snapshot.imdbId);
+  const reference = identityFromLabel(query2.title, query2.mediaKind);
+  if (![...candidate2.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query2.imdbId && query2.imdbId === snapshot.imdbId)) return reject;
+  if (query2.mediaKind === "movie" && seasons.length) return reject;
+  if (query2.mediaKind === "tv" && query2.season !== void 0 && seasons.length && !seasons.includes(query2.season)) return reject;
+  return { matches: true, provisional: yearConflict || !snapshot.year || !snapshot.mediaKind || query2.mediaKind === "tv" && (query2.season === void 0 || !seasons.length) };
+}
+var init_identity = __esm({
+  "src/search/identity.ts"() {
+    "use strict";
+    init_release_identity();
+  }
+});
+
+// src/search/offers.ts
+function hostAvailability(variant) {
+  if (selectArchiveLinks(variant.links, ["terabytez.org"]).length) return "available";
+  return variant.locked || !variant.linksLoaded || Boolean(variant.collectors?.length) ? "locked" : "absent";
+}
+function offersFromSnapshot(query2, snapshot, articleUrl, body = "") {
+  return snapshot.variants.flatMap((variant) => {
+    const identity3 = matchesGlobalIdentity(query2, snapshot, variant, body);
+    const host = hostAvailability(variant);
+    if (!identity3.matches || host === "absent") return [];
+    const canThank = snapshot.supportsThanks && Boolean(variant.locked);
+    const technical = variant.technical;
+    const hasMetrics = [
+      technical.duration,
+      technical.videoBitrate,
+      technical.overallBitrate,
+      technical.totalBytes,
+      technical.videoBytes,
+      technical.width
+    ].some((value) => value !== null && value > 0);
+    const metadataLocked = canThank && (snapshot.thanksMode === "unlock-container" || !hasMetrics);
+    return [{
+      id: [snapshot.siteId, articleUrl, variant.key].map(encodeURIComponent).join("|"),
+      siteId: snapshot.siteId,
+      siteName: snapshot.siteName,
+      articleUrl,
+      sourceKey: variant.key,
+      snapshot: { title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+      variant: { ...variant, articleUrl },
+      host,
+      ...identity3.provisional ? { identityUncertain: true } : {},
+      ...canThank ? { canThank: true, thanksHint: snapshot.thanksHint } : {},
+      ...metadataLocked ? { metadataLocked: true } : {}
+    }];
+  });
+}
+var init_offers = __esm({
+  "src/search/offers.ts"() {
+    "use strict";
+    init_archive_links();
+    init_identity();
+  }
+});
+
+// src/background/action-menu.config.json
+var action_menu_config_default = {
+  id: "jspider-global-search",
+  title: "Ricerca globale",
+  page: "search.html"
+};
+
+// src/background/action-menu.ts
+function installActionSearchMenu(api = chrome) {
+  if (!api.contextMenus) return;
+  const create = () => api.contextMenus.create({ id: action_menu_config_default.id, title: action_menu_config_default.title, contexts: ["action"] }, () => {
+    void api.runtime.lastError;
+  });
+  api.runtime.onInstalled.addListener(create);
+  api.runtime.onStartup.addListener(create);
+  api.contextMenus.onClicked.addListener((info) => {
+    if (info.menuItemId !== action_menu_config_default.id) return;
+    void api.tabs.create({ url: api.runtime.getURL(action_menu_config_default.page) }).catch((error) => console.error("Apertura Ricerca globale non riuscita:", error));
+  });
+}
+
+// src/search/article-unlock.ts
+init_registry2();
+
+// src/search/background.ts
+init_config4();
+init_catalog2();
+
+// src/search/browser-transport.ts
+init_config4();
+init_catalog2();
+var progressRequests = /* @__PURE__ */ new Map();
+function receiveSearchProgress(requestId, tabId) {
+  const request2 = typeof requestId === "string" ? progressRequests.get(requestId) : void 0;
+  if (!request2 || request2.tabId !== tabId) return false;
+  request2.notify();
+  return true;
+}
+var siteQueues = /* @__PURE__ */ new Map();
+var ownedTabsKey = "jspider.globalSearch.ownedTabs";
+var ownershipReady;
+var ownershipWrites = Promise.resolve();
+var ownedTabs = /* @__PURE__ */ new Map();
+var activationListenerRegistered = false;
+function registerActivationListener() {
+  if (activationListenerRegistered || typeof chrome === "undefined" || !chrome.tabs?.onActivated) return;
+  activationListenerRegistered = true;
+  chrome.tabs.onActivated.addListener(({ tabId }) => {
+    const record4 = ownedTabs.get(tabId);
+    if (record4 && !record4.userOwned) {
+      record4.userOwned = true;
+      void saveOwnership().catch(() => void 0);
+    }
+  });
+}
+registerActivationListener();
+async function removeUntouchedTab(record4, recovering = false) {
+  const tab = await chrome.tabs.get(record4.id).catch(() => void 0);
+  const accessed = record4.initialLastAccessed !== void 0 && tab?.lastAccessed !== void 0 && tab.lastAccessed > record4.initialLastAccessed;
+  if (tab && (!recovering || record4.initialLastAccessed !== void 0) && !record4.userOwned && !accessed && !tab.active && tab.url === record4.initialUrl && new URL(tab.url).origin === record4.origin) {
+    await chrome.tabs.remove(record4.id).catch(() => void 0);
+  }
+}
+function recoverOwnedSearchTabs() {
+  registerActivationListener();
+  ownershipReady ??= (async () => {
+    const value = (await chrome.storage.session.get(ownedTabsKey))[ownedTabsKey];
+    if (!Array.isArray(value)) return;
+    for (const candidate2 of value) {
+      if (!candidate2 || typeof candidate2 !== "object") continue;
+      const record4 = candidate2;
+      if (typeof record4.id !== "number" || typeof record4.origin !== "string" || typeof record4.initialUrl !== "string") continue;
+      try {
+        const configured = requireSiteDefinitionForOrigin(record4.origin);
+        if (configured && record4.initialUrl === `${record4.origin}/`) await removeUntouchedTab(record4, true);
+      } catch {
+      }
+    }
+    await chrome.storage.session.remove(ownedTabsKey);
+  })().catch((error) => {
+    ownershipReady = void 0;
+    throw error;
+  });
+  return ownershipReady;
+}
+function requireSiteDefinitionForOrigin(origin) {
+  return siteDefinitions.some((definition9) => definition9.origins.includes(origin));
+}
+function saveOwnership() {
+  const value = [...ownedTabs.values()];
+  const next = ownershipWrites.catch(() => void 0).then(() => value.length ? chrome.storage.session.set({ [ownedTabsKey]: value }) : chrome.storage.session.remove(ownedTabsKey));
+  ownershipWrites = next;
+  return next;
+}
+function abortError() {
+  return new Error("Ricerca annullata.");
+}
+function checkAbort(signal) {
+  if (signal?.aborted) throw abortError();
+}
+function delay(ms, signal) {
+  return interruptible(new Promise((resolve) => setTimeout(resolve, ms)), signal);
+}
+function interruptible(task, signal, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const abort = () => finish(() => reject(abortError()));
+    let timer;
+    const finish = (done) => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      done();
+    };
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    if (timeoutMs !== void 0) timer = setTimeout(() => finish(() => reject(new Error("Tempo massimo di ricerca superato."))), timeoutMs);
+    task.then((result2) => finish(() => resolve(result2)), (error) => finish(() => reject(error)));
+  });
+}
+async function readyTab(tabId, origins, siteId, signal) {
+  const deadline = Date.now() + config_default4.tabReadyTimeoutMs;
+  while (Date.now() < deadline) {
+    checkAbort(signal);
+    const tab = await chrome.tabs.get(tabId);
+    const allowed = tab.url && origins.includes(new URL(tab.url).origin);
+    if (tab.status === "complete" && !allowed) throw new Error("Il sito ha reindirizzato a un indirizzo non autorizzato.");
+    if (allowed) {
+      try {
+        const response = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, Math.min(config_default4.requestTimeoutMs, Math.max(1, deadline - Date.now())));
+        if (!response?.ok) throw new Error("Il contenuto del sito non supporta la ricerca. Ricarica la scheda.");
+        return;
+      } catch (error) {
+        if (!/receiving end does not exist|could not establish connection/i.test(String(error))) throw error;
+      }
+    }
+    await delay(config_default4.pollIntervalMs, signal);
+  }
+  throw new Error("Tempo massimo di caricamento del sito superato.");
+}
+async function probeExistingTab(tabId, siteId, origins, signal) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.discarded || tab.frozen || !tab.url || !origins.includes(new URL(tab.url).origin)) return false;
+    const reply = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, config_default4.existingTabProbeTimeoutMs);
+    return reply?.ok === true && reply.data === true;
+  } catch {
+    checkAbort(signal);
+    return false;
+  }
+}
+async function withSiteTab(siteId, callback, options = {}) {
+  const definition9 = requireSiteDefinition(siteId);
+  const previous = siteQueues.get(siteId) ?? Promise.resolve();
+  const task = previous.catch(() => void 0).then(async () => {
+    checkAbort(options.signal);
+    await recoverOwnedSearchTabs();
+    let owned;
+    try {
+      const tabs = await chrome.tabs.query({ url: definition9.origins.map((origin) => `${origin}/*`) });
+      let tabId;
+      for (const candidate2 of tabs) {
+        if (candidate2.id !== void 0 && candidate2.url && definition9.origins.includes(new URL(candidate2.url).origin) && await probeExistingTab(candidate2.id, siteId, definition9.origins, options.signal)) {
+          tabId = candidate2.id;
+          break;
+        }
+      }
+      if (tabId === void 0) {
+        checkAbort(options.signal);
+        const origin = definition9.origins[0];
+        if (!origin) throw new Error("Nessuna origine configurata per il sito.");
+        const created = await chrome.tabs.create({ url: `${origin}/`, active: false });
+        if (created.id !== void 0) {
+          owned = { id: created.id, origin, initialUrl: `${origin}/`, ...created.lastAccessed !== void 0 ? { initialLastAccessed: created.lastAccessed } : {} };
+          ownedTabs.set(created.id, owned);
+          await saveOwnership();
+        }
+        tabId = created.id;
+      }
+      if (tabId === void 0) throw new Error("Impossibile aprire la scheda del sito.");
+      await readyTab(tabId, definition9.origins, siteId, options.signal);
+      checkAbort(options.signal);
+      if (options.waitForCompletion) return await callback(tabId);
+      return await interruptible(callback(tabId), options.signal, options.timeoutMs ?? config_default4.siteTimeoutMs);
+    } finally {
+      if (owned) {
+        await removeUntouchedTab(owned);
+        ownedTabs.delete(owned.id);
+        await saveOwnership();
+      }
+    }
+  });
+  siteQueues.set(siteId, task);
+  void task.finally(() => {
+    if (siteQueues.get(siteId) === task) siteQueues.delete(siteId);
+  }).catch(() => void 0);
+  return interruptible(task, options.signal);
+}
+async function browserSearchSite(siteId, query2, signal, onProgress = () => void 0) {
+  const definition9 = requireSiteDefinition(siteId);
+  const requestId = crypto.randomUUID();
+  return withSiteTab(siteId, async (tabId) => {
+    progressRequests.set(requestId, { tabId, notify: onProgress });
+    const cancel = () => {
+      void chrome.tabs.sendMessage(tabId, { target: "content", action: "search.cancel", requestId }).catch(() => void 0);
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    let timer;
+    try {
+      timer = setTimeout(cancel, config_default4.siteTimeoutMs);
+      const deadline = Date.now() + config_default4.tabReadyTimeoutMs;
+      let response;
+      while (true) {
+        checkAbort(signal);
+        try {
+          response = await chrome.tabs.sendMessage(tabId, { target: "content", action: "search.run", siteId, query: query2, requestId });
+          break;
+        } catch (error) {
+          if (!/receiving end does not exist|could not establish connection/i.test(String(error)) || Date.now() >= deadline) throw error;
+          await delay(config_default4.pollIntervalMs, signal);
+        }
+      }
+      const envelope = response;
+      if (!envelope?.ok || !envelope.data) {
+        const message = typeof envelope?.error === "string" ? envelope.error : envelope?.error?.message;
+        throw new Error(message || "Il sito non ha restituito una risposta valida.");
+      }
+      if (envelope.data.siteId !== siteId || !["complete", "empty", "error", "authentication-required"].includes(envelope.data.status) || !Array.isArray(envelope.data.offers)) throw new Error("Risultato del sito non valido.");
+      return { ...envelope.data, siteId, siteName: definition9.siteName };
+    } finally {
+      progressRequests.delete(requestId);
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+    }
+  }, signal ? { signal } : {});
+}
+
+// src/search/background.ts
+var activeStatuses = /* @__PURE__ */ new Set(["queued", "searching", "analyzing"]);
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function validateGlobalQuery(value) {
+  if (!value || typeof value !== "object") throw new Error("Ricerca non valida.");
+  const query2 = value;
+  if (typeof query2.title !== "string" || !query2.title.trim() || query2.title.trim().length > 200) throw new Error("Inserisci un titolo valido (massimo 200 caratteri).");
+  if (typeof query2.year !== "string" || query2.year !== "" && !/^\d{4}$/.test(query2.year)) throw new Error("Anno non valido.");
+  if (query2.mediaKind !== "movie" && query2.mediaKind !== "tv") throw new Error("Tipo di contenuto non valido.");
+  if (typeof query2.profile !== "string" || !["4k1080", "1080dual", "manual"].includes(query2.profile)) throw new Error("Profilo non valido.");
+  if (typeof query2.limitMbps !== "number" || !Number.isFinite(query2.limitMbps) || query2.limitMbps < 0) throw new Error("Limite bitrate non valido.");
+  if (query2.season !== void 0 && (typeof query2.season !== "number" || !Number.isInteger(query2.season) || query2.season < 1)) throw new Error("Stagione non valida.");
+  if (query2.imdbId !== void 0 && (typeof query2.imdbId !== "string" || query2.imdbId !== "" && !/^tt\d{5,12}$/.test(query2.imdbId))) throw new Error("Identificativo IMDb non valido.");
+  return {
+    title: query2.title.trim(),
+    year: query2.year,
+    mediaKind: query2.mediaKind,
+    profile: query2.profile,
+    limitMbps: query2.limitMbps,
+    ...query2.season !== void 0 ? { season: query2.season } : {},
+    ...query2.imdbId ? { imdbId: query2.imdbId } : {}
+  };
+}
+var SearchSessions = class {
+  constructor(ports) {
+    this.ports = ports;
+  }
+  ports;
+  running = /* @__PURE__ */ new Map();
+  storageQueue = Promise.resolve();
+  serialized(operation) {
+    const next = this.storageQueue.catch(() => void 0).then(operation);
+    this.storageQueue = next;
+    return next;
+  }
+  now() {
+    return this.ports.now?.() ?? Date.now();
+  }
+  async start(value) {
+    const query2 = validateGlobalQuery(value);
+    const state = {
+      id: this.ports.createId?.() ?? crypto.randomUUID(),
+      query: query2,
+      sites: this.ports.sites.map((site) => ({ ...site, status: "queued", offers: [] })),
+      done: this.ports.sites.length === 0
+    };
+    const execution = { cancelled: false, controllers: /* @__PURE__ */ new Set() };
+    this.running.set(state.id, execution);
+    try {
+      await this.serialized(() => this.ports.write({ state, createdAt: this.now() }));
+    } catch (error) {
+      this.running.delete(state.id);
+      throw error;
+    }
+    const initial = structuredClone(state);
+    void this.execute(state.id, query2, execution).catch(async (error) => {
+      execution.cancelled = true;
+      execution.controllers.forEach((controller) => controller.abort());
+      await this.finishPending(state.id, `Ricerca interrotta: ${errorMessage(error)}`).catch(() => void 0);
+    }).finally(() => {
+      this.running.delete(state.id);
+    });
+    return initial;
+  }
+  async get(id) {
+    if (typeof id !== "string" || !id) throw new Error("Sessione di ricerca non valida.");
+    return this.serialized(async () => {
+      const record4 = await this.ports.read(id);
+      if (!record4 || this.now() - record4.createdAt >= this.ports.sessionLifetimeMs) return null;
+      if (!record4.state.done && !this.running.has(id)) {
+        this.completePending(record4.state, "Ricerca interrotta dal riavvio del servizio. Avvia una nuova ricerca.");
+        await this.ports.write(record4);
+      }
+      return structuredClone(record4.state);
+    });
+  }
+  replaceArticle(id, offerId, offers) {
+    return this.serialized(async () => {
+      const record4 = await this.ports.read(id);
+      if (!record4 || this.now() - record4.createdAt >= this.ports.sessionLifetimeMs) throw new Error("Ricerca non pi\xF9 disponibile.");
+      const site = record4.state.sites.find((item2) => item2.offers.some((offer) => offer.id === offerId));
+      const original = site?.offers.find((offer) => offer.id === offerId);
+      if (!site || !original) throw new Error("Articolo non pi\xF9 disponibile nella ricerca.");
+      if (offers.some((offer) => offer.siteId !== site.siteId || offer.articleUrl !== original.articleUrl)) throw new Error("Versioni di un altro articolo.");
+      const first = site.offers.findIndex((offer) => offer.articleUrl === original.articleUrl);
+      const others = site.offers.filter((offer) => offer.articleUrl !== original.articleUrl);
+      others.splice(first, 0, ...offers);
+      site.offers = others;
+      if (site.status === "complete" || site.status === "empty") {
+        site.status = others.length ? "complete" : "empty";
+        delete site.message;
+        if (!offers.length) site.message = "Articolo riletto: nessuna versione compatibile con la ricerca e Terabytez.";
+        else if (others.some((offer) => offer.identityUncertain)) site.message = "Metadati incompleti: alcune offerte sono provvisorie.";
+      }
+      await this.ports.write(record4);
+      return structuredClone(record4.state);
+    });
+  }
+  async cancel(id) {
+    const execution = this.running.get(id);
+    if (execution) {
+      execution.cancelled = true;
+      execution.controllers.forEach((controller) => controller.abort());
+    }
+    await this.finishPending(id, "Ricerca annullata.");
+    return this.get(id);
+  }
+  completePending(state, message) {
+    state.sites = state.sites.map((site) => activeStatuses.has(site.status) ? { ...site, status: "error", offers: [], message } : site);
+    state.done = true;
+  }
+  finishPending(id, message) {
+    return this.serialized(async () => {
+      const record4 = await this.ports.read(id);
+      if (record4) {
+        this.completePending(record4.state, message);
+        await this.ports.write(record4);
+      }
+    });
+  }
+  updateSite(id, siteId, execution, update) {
+    return this.serialized(async () => {
+      if (execution.cancelled || this.running.get(id) !== execution) return;
+      const record4 = await this.ports.read(id);
+      if (!record4 || record4.state.done) return;
+      if (update.status === "analyzing" && !record4.state.sites.some((site) => site.siteId === siteId && (site.status === "searching" || site.status === "analyzing"))) return;
+      record4.state.sites = record4.state.sites.map((site) => site.siteId === siteId ? { ...site, ...update, siteId, siteName: site.siteName } : site);
+      record4.state.done = record4.state.sites.every((site) => !activeStatuses.has(site.status));
+      await this.ports.write(record4);
+    });
+  }
+  async execute(id, query2, execution) {
+    let cursor = 0;
+    const worker = async () => {
+      while (!execution.cancelled) {
+        const site = this.ports.sites[cursor++];
+        if (!site) return;
+        await this.updateSite(id, site.siteId, execution, { status: "searching" });
+        if (execution.cancelled) return;
+        const controller = new AbortController();
+        execution.controllers.add(controller);
+        let timer;
+        try {
+          const result2 = await Promise.race([
+            this.ports.runSite(site.siteId, query2, controller.signal, () => {
+              void this.updateSite(id, site.siteId, execution, { status: "analyzing" }).catch(() => void 0);
+            }),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => {
+                reject(new Error("Tempo massimo di ricerca superato."));
+                controller.abort();
+              }, this.ports.siteTimeoutMs);
+              controller.signal.addEventListener("abort", () => reject(new Error("Ricerca annullata.")), { once: true });
+            })
+          ]);
+          await this.updateSite(id, site.siteId, execution, result2);
+        } catch (error) {
+          await this.updateSite(id, site.siteId, execution, { status: "error", offers: [], message: errorMessage(error) });
+        } finally {
+          if (timer) clearTimeout(timer);
+          execution.controllers.delete(controller);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(this.ports.sites.length, Math.max(1, this.ports.parallelSites)) }, worker));
+  }
+};
+var keyPrefix = "jspider.globalSearch.";
+var sessions;
+function browserSessions() {
+  sessions ??= new SearchSessions({
+    sites: siteDefinitions,
+    parallelSites: config_default4.parallelSites,
+    siteTimeoutMs: config_default4.siteTimeoutMs,
+    sessionLifetimeMs: config_default4.sessionLifetimeMs,
+    read: async (id) => (await chrome.storage.session.get(`${keyPrefix}${id}`))[`${keyPrefix}${id}`],
+    write: async (record4) => {
+      await chrome.storage.session.set({ [`${keyPrefix}${record4.state.id}`]: record4 });
+    },
+    runSite: browserSearchSite
+  });
+  return sessions;
+}
+async function startGlobalSearch(query2) {
+  validateGlobalQuery(query2);
+  await recoverOwnedSearchTabs();
+  const stored = await chrome.storage.session.get(null);
+  const expired = Object.entries(stored).filter(([key, value]) => {
+    const record4 = value;
+    return key.startsWith(keyPrefix) && record4 && typeof record4.createdAt === "number" && Date.now() - record4.createdAt >= config_default4.sessionLifetimeMs;
+  }).map(([key]) => key);
+  if (expired.length) await chrome.storage.session.remove(expired);
+  return browserSessions().start(query2);
+}
+async function getGlobalSearch(id) {
+  await recoverOwnedSearchTabs();
+  return browserSessions().get(id);
+}
+function replaceSearchArticle(id, offerId, offers) {
+  return browserSessions().replaceArticle(id, offerId, offers);
+}
+function cancelGlobalSearch(id) {
+  return browserSessions().cancel(id);
+}
+
+// src/search/article-unlock.ts
+init_offers();
+init_identity();
+var pending = /* @__PURE__ */ new Map();
+async function unlockSearchArticle(id, offerId) {
+  const state = await getGlobalSearch(id);
+  if (!state) throw new Error("Ricerca non pi\xF9 disponibile: ripeti la ricerca.");
+  const offer = state.sites.flatMap((site) => site.offers).find((item2) => item2.id === offerId);
+  if (!offer?.canThank || !offer.variant.locked) throw new Error("Articolo da ringraziare non disponibile nella ricerca.");
+  const key = JSON.stringify([id, offer.siteId, offer.articleUrl]);
+  const existing = pending.get(key);
+  if (existing) return existing;
+  const operation = (async () => {
+    const result2 = await withSiteTab(offer.siteId, async (tabId) => {
+      const response = await chrome.tabs.sendMessage(tabId, {
+        target: "content",
+        action: "search.article",
+        siteId: offer.siteId,
+        url: offer.articleUrl,
+        thank: true,
+        variantKeys: [offer.sourceKey],
+        expectedQuery: state.query,
+        ...offer.metadataLocked ? { expandContainer: true } : {}
+      });
+      if (!response?.ok || !response.data) throw new Error(response?.error?.message || "Ringraziamento non riuscito.");
+      return response.data;
+    }, { waitForCompletion: true });
+    if (result2.thanks.failed.length) throw new Error(result2.thanks.failed.map((item2) => item2.error).join(" "));
+    const fresh = result2.context;
+    const adapter = siteModules.find((site) => site.definition.siteId === offer.siteId)?.article;
+    if (!adapter || fresh.siteId !== offer.siteId || adapter.normalizeUrl(fresh.sourceUrl) !== adapter.normalizeUrl(offer.articleUrl)) {
+      throw new Error("L\u2019articolo restituito non corrisponde a quello richiesto.");
+    }
+    const keys = result2.thanks.replacements?.[offer.sourceKey] ?? [offer.sourceKey];
+    const unlocked = fresh.variants.filter((variant) => keys.includes(variant.key));
+    if (!unlocked.length || unlocked.some((variant) => variant.locked)) throw new Error("Il sito non ha ancora sbloccato la versione. Riprova.");
+    if (unlocked.some((variant) => !matchesGlobalIdentity(state.query, fresh, variant).matches)) {
+      throw new Error("Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca.");
+    }
+    return replaceSearchArticle(id, offerId, offersFromSnapshot(state.query, fresh, offer.articleUrl));
+  })();
+  pending.set(key, operation);
+  try {
+    return await operation;
+  } finally {
+    if (pending.get(key) === operation) pending.delete(key);
+  }
+}
+
+// src/search/selection.ts
+init_archive_links();
+function isOfferSelectable(offer) {
+  return offer.host !== "absent" && !offer.metadataLocked;
+}
+
+// src/search/collection.ts
+init_identity();
+init_archive_links();
+function offerKey(siteId, articleUrl, key) {
+  return [siteId, articleUrl, key].map(encodeURIComponent).join("|");
+}
+function collectionSnapshot(selection) {
+  return {
+    siteId: "global-search",
+    siteName: "Ricerca globale",
+    sourceUrl: selection.offers[0]?.articleUrl ?? "",
+    title: selection.query.title,
+    year: selection.query.year,
+    mediaKind: selection.query.mediaKind,
+    imdbId: selection.query.imdbId ?? "",
+    supportsThanks: true,
+    thanksMode: "selection",
+    thanksHint: "Conferma le versioni: vengono ringraziati soltanto gli articoli selezionati. Sono ammessi solo link Terabytez.",
+    variants: selection.offers.map((offer) => ({
+      ...offer.variant,
+      key: offer.id,
+      articleUrl: offer.articleUrl,
+      links: selectArchiveLinks(offer.variant.links, ["terabytez.org"]),
+      ...offer.host === "absent" ? { linkError: offer.variant.linkError || "Terabytez non disponibile: deseleziona questa versione e scegli un\u2019alternativa." } : {}
+    }))
+  };
+}
+function uniqueArchiveOffers(offers) {
+  const seen = /* @__PURE__ */ new Set();
+  const urls2 = /* @__PURE__ */ new Set();
+  return offers.filter((offer) => {
+    const links = selectArchiveLinks(offer.variant.links, ["terabytez.org"]).sort();
+    if (!links.length) return true;
+    const signature = JSON.stringify(links);
+    if (seen.has(signature)) return false;
+    if (links.some((link) => urls2.has(link))) throw new Error("Le versioni selezionate condividono parte dei link: scegli una sola sorgente.");
+    seen.add(signature);
+    links.forEach((link) => urls2.add(link));
+    return true;
+  });
+}
+function collectionSources(selection, variants) {
+  return variants.map((variant) => {
+    const offer = selection.offers.find((offer2) => offer2.id === variant.key);
+    if (!offer) throw new Error("Provenienza della versione non disponibile: ripeti la ricerca.");
+    return { key: variant.key, siteId: offer.siteId, articleUrl: offer.articleUrl, sourceVariantKey: offer.sourceKey };
+  });
+}
+function invalidateOffers(selection, invalid, message) {
+  const ids = new Set(invalid.map((offer) => offer.id));
+  return { ...selection, offers: selection.offers.map((offer) => ids.has(offer.id) ? {
+    ...offer,
+    host: "absent",
+    variant: { ...offer.variant, links: [], linksLoaded: false, locked: true, collectors: [], linkError: message }
+  } : offer) };
+}
+function mergeArticleResult(selection, oldOffers, result2) {
+  const replacements = {};
+  const updated = [];
+  const failed = result2.thanks.failed.map((item2) => ({
+    key: oldOffers.find((offer) => offer.sourceKey === item2.key)?.id ?? item2.key,
+    error: item2.error
+  }));
+  for (const old of oldOffers) {
+    const keys = result2.thanks.replacements?.[old.sourceKey] ?? [old.sourceKey];
+    const fresh = result2.context.variants.filter((variant) => keys.includes(variant.key));
+    if (!fresh.length) {
+      failed.push({ key: old.id, error: "Versione non pi\xF9 disponibile: ripeti la ricerca." });
+      updated.push(invalidateOffers({ ...selection, offers: [old] }, [old], "Versione non pi\xF9 disponibile: ripeti la ricerca.").offers[0]);
+      continue;
+    }
+    if (fresh.some((variant) => !matchesGlobalIdentity(selection.query, result2.context, variant).matches)) {
+      failed.push({ key: old.id, error: "Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca." });
+      updated.push(invalidateOffers({ ...selection, offers: [old] }, [old], "Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca.").offers[0]);
+      continue;
+    }
+    const next = fresh.map((variant) => ({
+      ...old,
+      id: offerKey(old.siteId, old.articleUrl, variant.key),
+      sourceKey: variant.key,
+      snapshot: { title: result2.context.title, year: result2.context.year, mediaKind: result2.context.mediaKind, imdbId: result2.context.imdbId },
+      variant,
+      host: selectArchiveLinks(variant.links, ["terabytez.org"]).length ? "available" : variant.locked || variant.collectors?.length ? "locked" : "absent"
+    }));
+    if (next.every((offer) => offer.host === "absent")) failed.push({ key: old.id, error: "Terabytez non disponibile nella versione sbloccata." });
+    replacements[old.id] = next.map((offer) => offer.id);
+    updated.push(...next);
+  }
+  const oldIds = new Set(oldOffers.map((offer) => offer.id));
+  return {
+    selection: { ...selection, offers: [...selection.offers.filter((offer) => !oldIds.has(offer.id)), ...updated] },
+    replacements,
+    failed
+  };
+}
+
+// src/search/collection-background.ts
+var prefix = "jspider.collection.";
+var pending2 = /* @__PURE__ */ new Map();
+async function save(selection) {
+  await chrome.storage.session.set({ [prefix + selection.id]: selection });
+}
+async function getCollection(id) {
+  const stored = (await chrome.storage.session.get(prefix + id))[prefix + id];
+  if (!stored || stored.id !== id || !Array.isArray(stored.offers)) throw new Error("Raccolta non pi\xF9 disponibile: ripeti la ricerca globale.");
+  return stored;
+}
+async function importSearchSelection(id, ids) {
+  const state = await getGlobalSearch(id);
+  if (!state) throw new Error("Ricerca non pi\xF9 disponibile.");
+  const uniqueIds = [...new Set(ids)];
+  const all = state.sites.flatMap((site) => site.offers);
+  if (!uniqueIds.length || uniqueIds.some((id2) => !all.some((offer) => offer.id === id2 && isOfferSelectable(offer)))) throw new Error("Seleziona versioni disponibili nella ricerca.");
+  const offers = uniqueArchiveOffers(all.filter((offer) => uniqueIds.includes(offer.id)));
+  const selection = { id: crypto.randomUUID(), query: state.query, offers };
+  await save(selection);
+  await cancelGlobalSearch(id).catch(() => void 0);
+  return { url: chrome.runtime.getURL("sidebar.html?collection=" + encodeURIComponent(selection.id)) };
+}
+async function validateCollectionSubmission(id, variants, hosts) {
+  const collection = await getCollection(id);
+  if (!Array.isArray(variants) || !variants.length || !Array.isArray(hosts) || hosts.length !== 1 || hosts[0] !== "terabytez.org") throw new Error("La ricerca globale ammette solo versioni con link Terabytez.");
+  const selected = variants;
+  const sources = collectionSources(collection, selected);
+  if (selected.some((variant) => collection.offers.find((offer) => offer.id === variant.key)?.host === "absent")) throw new Error("Una versione non \xE8 pi\xF9 disponibile: rileggi gli articoli o scegli un\u2019alternativa.");
+  if (uniqueArchiveOffers(selected.map((variant) => ({ ...collection.offers.find((offer) => offer.id === variant.key), variant }))).length !== selected.length) throw new Error("Link duplicati tra versioni: scegli una sola sorgente.");
+  return sources;
+}
+async function readArticle(offer, query2, keys) {
+  return withSiteTab(offer.siteId, async (tabId) => {
+    const response = await chrome.tabs.sendMessage(tabId, {
+      target: "content",
+      action: "search.article",
+      siteId: offer.siteId,
+      url: offer.articleUrl,
+      ...keys ? { thank: true, variantKeys: keys, expectedQuery: query2 } : {}
+    });
+    if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura articolo non riuscita.");
+    if (keys) return response.data;
+    return { context: response.data, thanks: { thanked: [], already: [], failed: [] } };
+  }, { waitForCompletion: Boolean(keys) });
+}
+async function handleCollectionPage(id, action, keys = []) {
+  const previous = pending2.get(id) ?? Promise.resolve();
+  const operation = previous.catch(() => void 0).then(async () => {
+    let selection = await getCollection(id);
+    if (action === "snapshot") return collectionSnapshot(selection);
+    if (action !== "thank" && action !== "refresh") throw new Error("Azione raccolta non supportata.");
+    const selected = action === "refresh" ? selection.offers : selection.offers.filter((offer) => keys.includes(offer.id));
+    if (!selected.length) throw new Error("Seleziona le versioni da confermare.");
+    const groups = /* @__PURE__ */ new Map();
+    selected.forEach((offer) => {
+      const key = offer.siteId + ":" + offer.articleUrl;
+      groups.set(key, [...groups.get(key) ?? [], offer]);
+    });
+    const thanks = { thanked: [], already: [], failed: [], replacements: {} };
+    for (const group of groups.values()) {
+      try {
+        const result2 = await readArticle(group[0], selection.query, action === "thank" ? group.map((offer) => offer.sourceKey) : void 0);
+        const merged = mergeArticleResult(selection, group, result2);
+        selection = merged.selection;
+        Object.assign(thanks.replacements, merged.replacements);
+        thanks.failed.push(...merged.failed);
+        for (const offer of group) {
+          if (result2.thanks.thanked.includes(offer.sourceKey)) thanks.thanked.push(offer.id);
+          if (result2.thanks.already.includes(offer.sourceKey)) thanks.already.push(offer.id);
+        }
+      } catch (reason) {
+        selection = invalidateOffers(selection, group, reason instanceof Error ? reason.message : "Rilettura articolo non riuscita.");
+        thanks.failed.push(...group.map((offer) => ({ key: offer.id, error: reason instanceof Error ? reason.message : "Articolo non disponibile." })));
+      }
+    }
+    await save(selection);
+    if (action === "refresh") {
+      const context = collectionSnapshot(selection);
+      if (thanks.failed.length) context.warnings = thanks.failed.map((item2) => item2.error);
+      return context;
+    }
+    return { context: collectionSnapshot(selection), thanks };
+  });
+  pending2.set(id, operation);
+  try {
+    return await operation;
+  } finally {
+    if (pending2.get(id) === operation) pending2.delete(id);
+  }
+}
+
+// src/domain/follow-run-log.ts
+init_archive_links();
+
+// src/domain/follow-episodes.ts
+init_archive_links();
 
 // src/domain/follow-log.config.json
 var follow_log_config_default = {
@@ -202,6 +3582,7 @@ function requireArticleSourceUrl(value) {
 }
 
 // src/domain/taskflow-contract.ts
+init_archive_links();
 function requireQuickWorkflowPreset(value) {
   if (typeof value !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
     throw new Error("Seleziona un preset TaskFlow valido.");
@@ -665,8 +4046,8 @@ async function saveSettingsFile(patch) {
   return settingsSummary();
 }
 async function updateSettings(patch) {
-  const save = () => saveSettingsFile(patch);
-  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("jspider-config-settings", save) : save();
+  const save2 = () => saveSettingsFile(patch);
+  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("jspider-config-settings", save2) : save2();
 }
 
 // src/background/page-bridge.ts
@@ -689,2249 +4070,8 @@ async function forwardPageMessage(ownerTabId, request2, sendMessage) {
   return response.data;
 }
 
-// src/sites/catalog.json
-var catalog_default = [
-  {
-    siteId: "titanhd",
-    siteName: "TitanHD",
-    origins: [
-      "https://titanhd.space"
-    ],
-    articleMatches: [
-      "https://titanhd.space/catalogo/*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "laforestaincantata",
-    siteName: "La Foresta Incantata",
-    origins: [
-      "https://laforestaincantata.me"
-    ],
-    articleMatches: [
-      "https://laforestaincantata.me/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "ddlitalia",
-    siteName: "DDLItalia",
-    origins: [
-      "https://www.ddlitalia.biz"
-    ],
-    articleMatches: [
-      "https://www.ddlitalia.biz/*.html"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "oltreilparadiso",
-    siteName: "Oltre il Paradiso",
-    origins: [
-      "https://oltreilparadiso.fans"
-    ],
-    articleMatches: [
-      "https://oltreilparadiso.fans/*.html"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "clubnews",
-    siteName: "ClubNews",
-    origins: [
-      "https://clubnews.biz",
-      "https://www.clubnews.biz"
-    ],
-    articleMatches: [
-      "https://clubnews.biz/*.html",
-      "https://clubnews.biz/index.php*",
-      "https://www.clubnews.biz/*.html",
-      "https://www.clubnews.biz/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "ctrlhits",
-    siteName: "CtrlHits",
-    origins: [
-      "https://ctrlhits.online"
-    ],
-    articleMatches: [
-      "https://ctrlhits.online/*.html",
-      "https://ctrlhits.online/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "mondowarezz",
-    siteName: "MondoWarezz",
-    origins: [
-      "https://mondowarezz.cz"
-    ],
-    articleMatches: [
-      "https://mondowarezz.cz/*.html",
-      "https://mondowarezz.cz/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "lostplanet",
-    siteName: "LostPlanet",
-    origins: [
-      "https://lostplanet.online"
-    ],
-    articleMatches: [
-      "https://lostplanet.online/*.html",
-      "https://lostplanet.online/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  },
-  {
-    siteId: "hditaliabits",
-    siteName: "HDItaliaBits",
-    origins: [
-      "https://hditaliabits.online"
-    ],
-    articleMatches: [
-      "https://hditaliabits.online/*.html",
-      "https://hditaliabits.online/index.php*"
-    ],
-    searchMatches: [],
-    capabilities: {
-      article: true,
-      search: false
-    }
-  }
-];
-
-// src/sites/catalog.ts
-var siteDefinitions = catalog_default;
-function requireSiteDefinition(siteId) {
-  const definition9 = siteDefinitions.find((candidate2) => candidate2.siteId === siteId);
-  if (!definition9) throw new Error(`Unknown site definition: ${siteId}`);
-  return definition9;
-}
-
-// src/domain/release-identity.ts
-var clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-var normalize = (value) => clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
-  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
-  const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
-  const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
-  let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
-  if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
-    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
-  }
-  seasons = [...new Set(seasons)].sort((a, b) => a - b);
-  const aliases = [title];
-  const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
-  for (const line of intro.split("\n")) {
-    const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
-    if (alias) aliases.push(alias);
-  }
-  return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
-}
-function sameScope(left, right) {
-  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && left.seasons.join(",") === right.seasons.join(","));
-}
-function sameIdentity(left, right) {
-  if (!sameScope(left, right) || left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
-  return Boolean(left.imdbId && left.imdbId === right.imdbId) || left.aliases.some((alias) => right.aliases.includes(alias));
-}
-function potentialMatch(left, right) {
-  return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
-}
-
-// src/sites/video-scope.config.json
-var video_scope_config_default = {
-  nonVideoPaths: [
-    "/software/",
-    "/sezione-software/",
-    "/software-",
-    "/audio-software/",
-    "/audio-software-samples/",
-    "/video-software/",
-    "/libri/",
-    "/libreria/",
-    "/ebooks/",
-    "/e-books/",
-    "/ebook/",
-    "/fumetti/",
-    "/manga/",
-    "/riviste/",
-    "/audiolibri/",
-    "/audiobook/",
-    "/giochi/",
-    "/sezione-giochi/",
-    "/giochi-",
-    "/videogiochi/",
-    "/games/",
-    "/admin/",
-    "/account/",
-    "/login/",
-    "/logout/"
-  ]
-};
-
-// src/sites/video-scope.ts
-var isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix) => path.toLowerCase().startsWith(prefix));
-var hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
-var isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
-var hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
-function videoMediaKind(label, preferred, knownVideo, report) {
-  if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
-  return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
-}
-
-// src/sites/dle/urls.ts
-function createUrlPolicy(definition9, profile) {
-  const canonicalOrigin = definition9.origins[0];
-  const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
-  const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix) => path.includes(prefix));
-  const kind = (path) => {
-    if (excluded(path)) return null;
-    if (profile.tvPaths.some((prefix) => path.startsWith(prefix))) return "tv";
-    if (profile.moviePaths.some((prefix) => path.startsWith(prefix))) return "movie";
-    return null;
-  };
-  function checked(value, legacy = false) {
-    const url = new URL(value);
-    if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
-      throw new Error("Origine " + definition9.siteName + " non autorizzata.");
-    }
-    return url;
-  }
-  function id(value) {
-    const url = new URL(value);
-    return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
-  }
-  function normalize3(value, legacy = false) {
-    const url = checked(value, legacy);
-    if (url.pathname === "/index.php") {
-      const ids = url.searchParams.getAll("newsid");
-      if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
-        throw new Error("Apri un articolo " + definition9.siteName + ".");
-      }
-      return canonicalOrigin + "/index.php?newsid=" + ids[0];
-    }
-    if (!id(value) || excluded(url.pathname)) {
-      throw new Error("Apri un articolo video di " + definition9.siteName + ".");
-    }
-    return canonicalOrigin + url.pathname;
-  }
-  function mediaKind(document, value, label = "", report = false) {
-    const fromPath = kind(new URL(value).pathname);
-    const categories = /* @__PURE__ */ new Set();
-    const videoPath = (path) => (profile.videoPaths ?? []).some((prefix) => path.startsWith(prefix));
-    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
-    for (const anchor of document.querySelectorAll(profile.categorySelector)) {
-      try {
-        const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
-        if (excluded(url.pathname)) throw new Error("category_excluded");
-        knownVideo ||= videoPath(url.pathname);
-        const match = kind(url.pathname);
-        if (match) categories.add(match);
-      } catch (reason) {
-        if (reason instanceof Error && reason.message === "category_excluded") {
-          throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
-        }
-      }
-    }
-    const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
-    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
-  }
-  return { normalize: normalize3, kind, id, checked, mediaKind, canonicalOrigin };
-}
-
-// src/collectors/keeplinks/config.json
-var config_default = {
-  origins: [
-    "https://www.keeplinks.org",
-    "https://keeplinks.org"
-  ],
-  matches: [
-    "https://www.keeplinks.org/p*/*",
-    "https://keeplinks.org/p*/*"
-  ],
-  containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-  captchaPath: "/coolcaptcha/captcha.php",
-  timeoutMs: 12e3,
-  maxHtmlBytes: 2097152,
-  maxImageBytes: 262144
-};
-
-// src/collectors/keeplinks/protocol.ts
-function normalizeKeeplinksUrl(value) {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
-    return config_default.origins[0] + url.pathname;
-  } catch {
-    return null;
-  }
-}
-
-// src/collectors/filecrypt/config.json
-var config_default2 = {
-  origins: [
-    "https://filecrypt.cc",
-    "https://www.filecrypt.cc",
-    "https://filecrypt.co",
-    "https://www.filecrypt.co",
-    "https://filecrypt.to",
-    "https://www.filecrypt.to"
-  ],
-  matches: [
-    "https://filecrypt.cc/Container/*",
-    "https://www.filecrypt.cc/Container/*",
-    "https://filecrypt.co/Container/*",
-    "https://www.filecrypt.co/Container/*",
-    "https://filecrypt.to/Container/*",
-    "https://www.filecrypt.to/Container/*"
-  ],
-  containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
-  maxPayloadBytes: 2097152,
-  maxLinks: 1e4,
-  pollMs: 1500,
-  sessionTimeoutMs: 3e5,
-  readyTimeoutMs: 15e3
-};
-
-// src/collectors/filecrypt/protocol.ts
-function normalizeFilecryptUrl(value) {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
-    return url.origin + url.pathname;
-  } catch {
-    return null;
-  }
-}
-function sameFilecryptContainer(left, right) {
-  const a = normalizeFilecryptUrl(left);
-  const b = normalizeFilecryptUrl(right);
-  return Boolean(a && b && new URL(a).pathname.toLowerCase() === new URL(b).pathname.toLowerCase());
-}
-
-// src/collectors/registry.ts
-function resolveCollector(value) {
-  const keeplinks2 = normalizeKeeplinksUrl(value);
-  if (keeplinks2) return { id: "keeplinks", label: "Keeplinks", url: keeplinks2 };
-  const filecrypt2 = normalizeFilecryptUrl(value);
-  return filecrypt2 ? { id: "filecrypt", label: "Filecrypt", url: filecrypt2 } : null;
-}
-function normalizeInteractiveCollectorUrl(value) {
-  return resolveCollector(value)?.url ?? null;
-}
-
-// src/domain/technical.ts
-var RESOLUTION_PROFILES = [
-  { maxWidth: 640, maxHeight: 360, resolution: 360 },
-  { maxWidth: 864, maxHeight: 480, resolution: 480 },
-  { maxWidth: 776, maxHeight: 592, resolution: 576 },
-  { maxWidth: 960, maxHeight: 544, resolution: 540 },
-  { maxWidth: 1024, maxHeight: 576, resolution: 576 },
-  { maxWidth: 1332, maxHeight: 720, resolution: 720 },
-  { maxWidth: 1998, maxHeight: 1080, resolution: 1080 },
-  { maxWidth: 2664, maxHeight: 1440, resolution: 1440 },
-  { maxWidth: 4096, maxHeight: 2160, resolution: 2160 }
-];
-function resolutionFromDimensions(width, height) {
-  if (width === null || height === null || width <= 0 || height <= 0) return null;
-  return RESOLUTION_PROFILES.find(
-    (profile) => width <= profile.maxWidth && height <= profile.maxHeight
-  )?.resolution ?? null;
-}
-function parseQuantity(text, type, italianGrouping = false) {
-  const match = String(text ?? "").match(
-    /([\d][\d\s.,]*)\s*(kb\/s|Mb\/s|Gb\/s|b\/s|kbps|Mbps|Gbps|bps|GiB|MiB|GB|MB)\b/i
-  );
-  if (!match?.[1] || !match[2]) return null;
-  const unit = match[2].toLowerCase().replace(/^(k|m|g)?bps$/, (_all, prefix) => `${prefix || ""}b/s`);
-  let digits = match[1].replace(/\s/g, "");
-  if (digits.includes(",")) digits = digits.replace(/\./g, "").replace(",", ".");
-  else if ((type === "bitrate" && ["kb/s", "b/s"].includes(unit) || type === "bytes" && italianGrouping && ["mib", "mb"].includes(unit)) && /^\d{1,3}(?:\.\d{3})+$/.test(digits)) digits = digits.replace(/\./g, "");
-  const value = Number(digits);
-  const units = type === "bytes" ? { gib: 1024 ** 3, mib: 1024 ** 2, gb: 1e9, mb: 1e6 } : { "b/s": 1, "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9 };
-  const multiplier = units[unit];
-  return value > 0 && multiplier ? value * multiplier : null;
-}
-function parseDuration(text) {
-  let total = 0;
-  const pattern = /(\d+(?:[.,]\d+)?)\s*(hours?|ore|ora|h|o|minut[oi]|minutes?|min|m|second[oi]|seconds?|sec|s)(?=\s|\d|$)/gi;
-  for (const match of String(text ?? "").matchAll(pattern)) {
-    const amount = Number(match[1]?.replace(",", "."));
-    const unit = match[2]?.toLowerCase() ?? "";
-    total += amount * (/^(?:h|o)/.test(unit) ? 3600 : /^m/.test(unit) ? 60 : 1);
-  }
-  return total || null;
-}
-function classifySource(label) {
-  if (/\b(?:untouched|remux|bdremux)\b/i.test(label)) return "untouched";
-  if (/\bweb[ .-]?dl\b/i.test(label)) return "source";
-  if (/\b(?:re-?encode|encode|codifica|web-?rip|bd-?rip|br-?rip|x264|x265)\b/i.test(label)) return "encode";
-  return "unknown";
-}
-function parseTechnicalReport(report, label = "", summary = "") {
-  const sections = { general: {}, video: {} };
-  let section = "general";
-  const italianReport = /^\s*Generale\s*$/im.test(String(report ?? ""));
-  const aliases = {
-    formato: "format",
-    dimensione: "file size",
-    "dimensione file": "file size",
-    durata: "duration",
-    "bitrate totale": "overall bit rate",
-    bitrate: "bit rate",
-    "bitrate nominale": "nominal bit rate",
-    larghezza: "width",
-    altezza: "height",
-    "profondit\xE0 bit": "bit depth",
-    "dimensione traccia": "stream size",
-    "dimensione della traccia": "stream size",
-    "frequenza fotogrammi": "frame rate",
-    "formato hdr": "hdr format"
-  };
-  for (const line of String(report ?? "").split(/\r?\n/)) {
-    const heading = line.trim();
-    if (/^Video(?: #\d+)?$/i.test(heading)) {
-      section = "video";
-      continue;
-    }
-    if (/^(?:General|Generale)$/i.test(heading)) {
-      section = "general";
-      continue;
-    }
-    if (/^(?:Audio|Text|Testo|Menu|Image|Immagine|Other|Altro)(?: #\d+)?$/i.test(heading)) {
-      section = "other";
-      continue;
-    }
-    const pair = line.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
-    if (pair?.[1] && pair[2] && section !== "other") {
-      const key = pair[1].trim().toLowerCase();
-      sections[section][aliases[key] ?? key] = pair[2].trim();
-    }
-  }
-  const general = sections.general;
-  const video = sections.video;
-  const hint = `${video.format ?? ""} ${label} ${summary}`;
-  const codec = /\b(?:HEVC|H[. ]?265|x265)\b/i.test(hint) ? "HEVC" : /\b(?:AVC|H[. ]?264|x264)\b/i.test(hint) ? "H264" : /\bAV1\b/i.test(hint) ? "AV1" : "";
-  const depth = String(video["bit depth"] ?? summary).match(/\b(8|10|12)\s*bits?\b/i);
-  const width = Number((video.width ?? "").replace(/\D/g, "")) || null;
-  const height = Number((video.height ?? "").replace(/\D/g, "")) || null;
-  const namedResolution = Number(label.match(/\b(2160|1080|720|576|480)p\b/i)?.[1]);
-  const resolution = resolutionFromDimensions(width, height) ?? namedResolution ?? (/\b4K\b/i.test(label) ? 2160 : null);
-  const videoBytes = parseQuantity(video["stream size"], "bytes", italianReport);
-  const duration = parseDuration(video.duration ?? general.duration);
-  const explicitVideoBitrate = parseQuantity(video["bit rate"] ?? video["nominal bit rate"], "bitrate") ?? parseQuantity(summary, "bitrate");
-  const videoBitrate = explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
-  const totalBytes = parseQuantity(general["file size"], "bytes", italianReport);
-  const overallBitrate = parseQuantity(general["overall bit rate"], "bitrate") ?? (totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null);
-  const hdrHint = [video["hdr format"], label, summary].filter(Boolean).join(" ");
-  const hdr = [
-    /Dolby Vision|\bDV\b/i.test(hdrHint) ? "DV" : "",
-    /HDR10\+|HDR10 Plus/i.test(hdrHint) ? "HDR10+" : "",
-    /\bHDR10\b/i.test(hdrHint) ? "HDR10" : "",
-    /\bHLG\b/i.test(hdrHint) ? "HLG" : ""
-  ].filter(Boolean).join(" / ") || (/\bHDR\b/i.test(hdrHint) ? "HDR" : /\bSDR\b/i.test(hdrHint) ? "SDR" : "");
-  const sourceFamily = /blu[ .-]?ray|bdremux|bdrip|br-?rip/i.test(label) ? "bluray" : /\bweb[ .-]?(?:dl|rip)\b/i.test(label) ? "web" : "";
-  const provider = /\b(?:AMZN|Amazon)\b/i.test(label) ? "amazon" : /\b(?:Netflix|NF)\b/i.test(label) ? "netflix" : /\b(?:iTunes|iT[ .-]WEB)\b/i.test(label) ? "itunes" : /\b(?:Movies Anywhere|MA[ .-]WEB)\b/i.test(label) ? "movies-anywhere" : /\b(?:DSNP|Disney)\b/i.test(label) ? "disney" : /\b(?:ATVP|Apple TV)\b/i.test(label) ? "apple" : "";
-  const fpsMatch = video["frame rate"]?.match(/\d+(?:[.,]\d+)?/);
-  return {
-    codec,
-    bitDepth: depth?.[1] ? Number(depth[1]) : null,
-    resolution,
-    width,
-    height,
-    videoBitrate,
-    overallBitrate,
-    videoBytes,
-    totalBytes,
-    duration,
-    fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null,
-    hdr,
-    category: classifySource(label),
-    sourceFamily,
-    provider,
-    bitrateEstimated: explicitVideoBitrate === null && videoBitrate !== null
-  };
-}
-
-// src/domain/text-report.ts
-function domText(node) {
-  if (!node) return "";
-  if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? "";
-  const element = node;
-  if (/^(?:SCRIPT|STYLE|NOSCRIPT)$/.test(element.nodeName)) return "";
-  if (element.nodeName === "BR") return "\n";
-  const value = [...node.childNodes].map(domText).join("");
-  return /^(?:DIV|P|PRE|LI|TR|SECTION|ARTICLE|H[1-6])$/.test(element.nodeName) ? `
-${value}
-` : value;
-}
-function bytes(value) {
-  const match = String(value ?? "").match(/([\d][\d\s.,]*)\s*bytes\b/i);
-  return match?.[1] ? Number(match[1].replace(/\D/g, "")) || null : null;
-}
-function seconds(value) {
-  const text = String(value ?? "");
-  const explicit = text.match(/\(([\d.,]+)\s*s\)/i);
-  const clock = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
-  if (explicit?.[1]) return Number(explicit[1].replace(",", ".")) || null;
-  return clock?.[1] && clock[2] && clock[3] ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3].replace(",", ".")) : null;
-}
-function parseTextReport(report, label) {
-  const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
-  const base = parseTechnicalReport(report, hint);
-  if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
-    return base;
-  }
-  const sections = {
-    general: {},
-    video: {},
-    relevant: {}
-  };
-  let current = "general";
-  for (const line of report.split(/\r?\n/)) {
-    const header = line.match(/^\s*\[\s*(.*?)\s*\]\s*$/);
-    if (header?.[1]) {
-      current = /^(?:Info sul file|About file|Info generiche|Generic infos)$/i.test(header[1]) ? "general" : /^(?:Traccia video|Video track)$/i.test(header[1]) ? "video" : /^(?:Dati rilevanti|Relevant data)$/i.test(header[1]) ? "relevant" : "other";
-      continue;
-    }
-    const pair = line.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
-    if (pair?.[1] && pair[2] && current !== "other") sections[current][pair[1].trim().toLowerCase()] = pair[2].trim();
-  }
-  const general = sections.general;
-  const video = sections.video;
-  const relevant = sections.relevant;
-  const duration = seconds(general.durata ?? general.duration) ?? seconds(video.durata ?? video["duration (bs)"]);
-  const videoBytes = bytes(video["dimensione stream"] ?? video["stream size"]);
-  const totalBytes = bytes(general.dimensione ?? general.size);
-  const explicitVideoBitrate = parseQuantity(video["bitrate (bs)"] ?? video.bitrate, "bitrate");
-  const resolutionText = String(video.risoluzione ?? video.resolution ?? relevant.risoluzione ?? relevant.resolution ?? "");
-  const resolutionMatch = resolutionText.match(/(\d+)\s*x\s*(\d+)/i);
-  const width = resolutionMatch?.[1] ? Number(resolutionMatch[1]) : null;
-  const height = resolutionMatch?.[2] ? Number(resolutionMatch[2]) : null;
-  const codec = parseTechnicalReport("", String(video["codec id"] ?? "")).codec || base.codec;
-  const fpsMatch = String(video.framerate ?? "").match(/\d+(?:[.,]\d+)?/);
-  return {
-    ...base,
-    codec,
-    width,
-    height,
-    resolution: resolutionFromDimensions(width, height) ?? base.resolution,
-    duration,
-    totalBytes,
-    videoBytes,
-    videoBitrate: explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null),
-    bitrateEstimated: explicitVideoBitrate === null && videoBytes !== null && duration !== null,
-    overallBitrate: totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null,
-    fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null
-  };
-}
-
-// src/sites/dle/read.ts
-var clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-function parseDleArticle(document, value, definition9, profile) {
-  const policy = createUrlPolicy(definition9, profile);
-  let sourceUrl2 = policy.normalize(value);
-  const id = policy.id(sourceUrl2);
-  const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? document.querySelector('meta[property="og:url"]')?.getAttribute("content");
-  if (canonical) {
-    let target;
-    try {
-      target = policy.normalize(new URL(canonical, value).href, true);
-    } catch {
-    }
-    if (target) {
-      if (policy.id(target) !== id) throw new Error("L\u2019articolo restituito non corrisponde alla scheda richiesta.");
-      sourceUrl2 = target;
-    }
-  }
-  const label = clean2(document.querySelector(profile.titleSelector)?.textContent);
-  const body = document.querySelector(profile.bodySelector);
-  if (!body || !label) throw new Error("Articolo " + definition9.siteName + " non leggibile: verifica pagina e accesso.");
-  const text = domText(body);
-  const mediaKind = policy.mediaKind(document, sourceUrl2, label, hasVideoReport(text));
-  const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
-  const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
-  const imdbId = urls2.flatMap((value2) => {
-    try {
-      const url = new URL(value2);
-      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
-    } catch {
-      return [];
-    }
-  })[0] ?? "";
-  const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
-  const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].filter((node) => node.id !== "thanks").map(domText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
-  const report = reports[0] ?? "";
-  const technical = parseTextReport(report, label);
-  const warnings = report ? [] : ["MediaInfo assente o incompleto per questa versione."];
-  if (reports.length > 1) warnings.push("Pi\xF9 report nello stesso articolo: dati tecnici del primo come riferimento.");
-  const locked = Boolean(document.querySelector(profile.thanksSelector)) || /(?:testo nascosto.{0,80}ringrazi|per vedere i links.{0,80}ringrazi|necessario ringraziare)/i.test(text);
-  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
-  const collectors = [...new Set(urls2.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null))];
-  const unsupportedCollectors = urls2.filter((value2) => {
-    try {
-      return /(?:^|\.)(?:filecrypt\.(?:cc|co|to)|keeplinks\.[a-z]+|lficrypt\.[a-z]+)$/i.test(new URL(value2).hostname) && !normalizeInteractiveCollectorUrl(value2);
-    } catch {
-      return false;
-    }
-  });
-  const password2 = clean2(text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "");
-  const variant = {
-    key: definition9.siteId + ":" + id,
-    articleId: id,
-    articleUrl: sourceUrl2,
-    packageName: label,
-    password: password2,
-    links,
-    linksLoaded: !locked,
-    locked,
-    technical,
-    collectors,
-    unsupportedCollectors,
-    ...mediaKind === "tv" ? { technicalSample: true } : {},
-    ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
-    ...!locked && !links.length && (collectors.length || unsupportedCollectors.length) ? {
-      linkError: collectors.length ? "Link protetti: sblocca " + [...new Set(collectors.map((url) => resolveCollector(url).label))].join("/") + " nella versione selezionata." : "Contenitore non supportato: servono link diretti Filestore o Terabytez."
-    } : {}
-  };
-  return { identity: identity3, snapshot: {
-    siteId: definition9.siteId,
-    siteName: definition9.siteName,
-    sourceUrl: sourceUrl2,
-    title: identity3.title,
-    year: identity3.year,
-    mediaKind,
-    imdbId,
-    variants: [variant],
-    supportsThanks: true,
-    thanksMode: "selection",
-    warnings
-  } };
-}
-
-// src/sites/dle/config.json
-var config_default3 = {
-  maxRelated: 20,
-  concurrency: 3,
-  timeoutMs: 3e4,
-  thanksEndpoint: "/engine/ajax/thanks.php",
-  maxSearchPages: 2,
-  searchPageSize: 15
-};
-
-// src/sites/dle/network.ts
-function createDleClient(document, value, definition9, profile, reader = parseDleArticle) {
-  const policy = createUrlPolicy(definition9, profile);
-  const origin = policy.checked(value).origin;
-  const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
-  async function request2(value2, init = {}) {
-    const canonical = new URL(value2);
-    if (canonical.origin !== policy.canonicalOrigin) throw new Error("Destinazione del sito non autorizzata.");
-    const target = new URL(canonical.pathname + canonical.search, origin).href;
-    const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? ((url, options) => globalThis.fetch(url, options));
-    const response = await fetcher(target, {
-      ...init,
-      method: init.method ?? "GET",
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(config_default3.timeoutMs)
-    });
-    if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
-    if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
-    return response.text();
-  }
-  const readDocument4 = async (url) => new parser().parseFromString(await request2(url), "text/html");
-  const read = async (url) => {
-    const target = policy.normalize(url);
-    return reader(await readDocument4(target), target, definition9, profile);
-  };
-  return { request: request2, read, readDocument: readDocument4 };
-}
-
-// src/sites/dle/article.ts
-function createDleAdapter(definition9, profile, reader = parseDleArticle) {
-  const policy = createUrlPolicy(definition9, profile);
-  const states4 = /* @__PURE__ */ new WeakMap();
-  const revisions2 = /* @__PURE__ */ new WeakMap();
-  const fingerprint = (document) => [profile.titleSelector, profile.bodySelector, profile.categorySelector].map((selector) => [...document.querySelectorAll(selector)].map((node) => node.innerHTML).join("\n")).join("\n");
-  const snapshot = (state) => ({
-    ...state.primary.snapshot,
-    variants: [...state.pages.values()].flatMap((page) => page.snapshot.variants),
-    warnings: [.../* @__PURE__ */ new Set([...state.warnings, ...[...state.pages.values()].flatMap((page) => page.snapshot.warnings ?? [])])]
-  });
-  function stateFor(document, value) {
-    const url = policy.normalize(value);
-    const old = states4.get(document);
-    if (old && old.fingerprint === fingerprint(document) && policy.id(old.primary.snapshot.sourceUrl) === policy.id(url)) return old;
-    const primary = reader(document, value, definition9, profile);
-    return { primary, pages: /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]), fingerprint: fingerprint(document), warnings: [] };
-  }
-  function readPage5(document, value) {
-    return snapshot(stateFor(document, value));
-  }
-  async function loadPage4(document, value) {
-    const state = stateFor(document, value);
-    const revision = (revisions2.get(document) ?? 0) + 1;
-    revisions2.set(document, revision);
-    const primary = state.primary;
-    const targets = /* @__PURE__ */ new Map();
-    const canDiscover = primary.identity.year && (primary.identity.mediaKind !== "tv" || primary.identity.seasons.length);
-    function collect(document2, selector) {
-      for (const anchor of document2.querySelectorAll(selector)) {
-        try {
-          const target = policy.normalize(new URL(anchor.getAttribute("href") ?? "", value).href, true);
-          const id = policy.id(target);
-          if (id === primary.snapshot.variants[0].articleId) continue;
-          const label = anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent ?? "";
-          const kind = isEpisodicTitle(label) ? "tv" : policy.kind(new URL(target).pathname) ?? primary.identity.mediaKind;
-          if (potentialMatch(primary.identity, identityFromLabel(label.trim(), kind))) targets.set(id, target);
-        } catch {
-        }
-      }
-    }
-    if (canDiscover) collect(document, profile.relatedSelector);
-    else state.warnings.push("Altre codifiche non aggregate: anno o stagione non identificati.");
-    const client3 = createDleClient(document, value, definition9, profile, reader);
-    if (canDiscover && !targets.size && profile.searchResultSelector) {
-      let pages2 = 1;
-      for (let page = 1; page <= Math.min(pages2, config_default3.maxSearchPages); page++) {
-        const url = new URL("/index.php", policy.canonicalOrigin);
-        url.search = new URLSearchParams({
-          do: "search",
-          subaction: "search",
-          story: primary.identity.title,
-          titleonly: "3",
-          full_search: "1",
-          all_word_seach: "1",
-          search_start: String(page),
-          result_from: String((page - 1) * config_default3.searchPageSize + 1)
-        }).toString();
-        try {
-          const results2 = await client3.readDocument(url.href);
-          collect(results2, profile.searchResultSelector);
-          for (const control of results2.querySelectorAll("[onclick]")) {
-            const number = Number(control.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
-            if (Number.isInteger(number) && number > pages2) pages2 = number;
-          }
-          if (targets.size >= config_default3.maxRelated) break;
-        } catch (reason) {
-          state.warnings.push("Ricerca codifiche del titolo non disponibile: " + (reason instanceof Error ? reason.message : "errore"));
-          break;
-        }
-      }
-      if (pages2 > config_default3.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default3.maxSearchPages + " pagine.");
-    }
-    if (targets.size > config_default3.maxRelated) state.warnings.push("Lettura limitata a " + config_default3.maxRelated + " codifiche dello stesso titolo.");
-    const selected = [...targets.values()].slice(0, config_default3.maxRelated);
-    const results = new Array(selected.length);
-    let next = 0;
-    async function worker() {
-      while (next < selected.length) {
-        const index = next++;
-        try {
-          const page = await client3.read(selected[index]);
-          if (sameIdentity(primary.identity, page.identity)) results[index] = page;
-        } catch (reason) {
-          state.warnings.push("Codifica collegata non letta: " + (reason instanceof Error ? reason.message : "errore"));
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(config_default3.concurrency, selected.length) }, worker));
-    if (revisions2.get(document) !== revision || fingerprint(document) !== state.fingerprint) return readPage5(document, value);
-    const pages = /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]);
-    for (const page of results) if (page) pages.set(page.snapshot.sourceUrl, page);
-    const updated = { ...state, pages };
-    states4.set(document, updated);
-    return snapshot(updated);
-  }
-  async function thankSelected4(document, value, variantKeys) {
-    const state = stateFor(document, value);
-    const selected = [...new Set(variantKeys)];
-    const variants = snapshot(state).variants;
-    if (!selected.length || selected.some((key) => !variants.some((variant) => variant.key === key))) {
-      throw new Error("Seleziona versioni disponibili prima di ringraziare.");
-    }
-    const revision = (revisions2.get(document) ?? 0) + 1;
-    revisions2.set(document, revision);
-    const client3 = createDleClient(document, value, definition9, profile, reader);
-    const thanked = [], already = [], failed = [];
-    const groups = /* @__PURE__ */ new Map();
-    for (const key of selected) {
-      const url = variants.find((variant) => variant.key === key).articleUrl;
-      groups.set(url, [...groups.get(url) ?? [], key]);
-    }
-    const remember = (page) => {
-      state.pages.set(page.snapshot.sourceUrl, page);
-      if (page.snapshot.sourceUrl === state.primary.snapshot.sourceUrl) state.primary = page;
-    };
-    for (const [articleUrl, keys] of groups) {
-      const variant = variants.find((variant2) => variant2.key === keys[0]);
-      try {
-        let page = await client3.read(articleUrl);
-        if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
-        if (fingerprint(document) !== state.fingerprint) throw new Error("Articolo modificato: aggiorna JSpider.");
-        remember(page);
-        const selectedVariants = () => keys.map((key) => {
-          const fresh = page.snapshot.variants.find((variant2) => variant2.key === key);
-          if (!fresh) throw new Error("Versione non pi\xF9 disponibile: aggiorna JSpider.");
-          return fresh;
-        });
-        const locked = selectedVariants().some((variant2) => variant2.locked);
-        if (locked) {
-          let postError;
-          try {
-            await client3.request(policy.canonicalOrigin + config_default3.thanksEndpoint, {
-              method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-              body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
-            });
-          } catch (reason) {
-            postError = reason;
-          }
-          page = await client3.read(articleUrl);
-          if (!sameIdentity(state.primary.identity, page.identity)) throw new Error("Titolo, anno o stagione cambiati: aggiorna JSpider.");
-          remember(page);
-          if (selectedVariants().some((variant2) => variant2.locked)) {
-            throw postError ?? new Error("Ringraziamento non confermato da " + definition9.siteName + ".");
-          }
-        }
-        (locked ? thanked : already).push(...keys);
-      } catch (reason) {
-        failed.push(...keys.map((key) => ({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." })));
-      }
-    }
-    if (revisions2.get(document) === revision && fingerprint(document) === state.fingerprint) states4.set(document, state);
-    return { context: readPage5(document, value), thanks: { thanked, already, failed } };
-  }
-  return {
-    id: definition9.siteId,
-    name: definition9.siteName,
-    patterns: [...definition9.articleMatches],
-    matches(value) {
-      try {
-        return Boolean(policy.normalize(value));
-      } catch {
-        return false;
-      }
-    },
-    normalizeUrl: (value) => policy.normalize(value),
-    readPage: readPage5,
-    loadPage: loadPage4,
-    thankSelected: thankSelected4
-  };
-}
-
-// src/sites/hditaliabits/read.ts
-function parseHdiArticle(document, value, definition9, profile) {
-  const primary = parseDleArticle(document, value, definition9, profile);
-  const picker = document.querySelector(profile.bodySelector)?.querySelector(".dl-picker");
-  if (!picker) return primary;
-  const articleId2 = primary.snapshot.variants[0].articleId;
-  if (picker.getAttribute("data-dl-page") !== articleId2) throw new Error("Selettore versioni di un altro articolo.");
-  const panels = [...picker.querySelectorAll(".dl-picker__detail[data-dl-quality]")];
-  if (!panels.length) throw new Error("Versioni HDItaliaBits non leggibili.");
-  const seen = /* @__PURE__ */ new Set();
-  const warnings = [];
-  const variants = panels.map((panel) => {
-    const quality = panel.getAttribute("data-dl-quality")?.trim() ?? "";
-    const seasonPanel = panel.closest(".dl-picker__season[data-dl-season]");
-    const rawSeason = seasonPanel?.getAttribute("data-dl-season");
-    const season = primary.snapshot.mediaKind === "tv" && rawSeason != null ? Number(rawSeason) : void 0;
-    if (season !== void 0 && (!/^[0-9]+$/.test(rawSeason) || !Number.isSafeInteger(season))) {
-      throw new Error("Stagione HDItaliaBits non valida.");
-    }
-    const suffix = (season === void 0 ? "" : "s" + season + ":") + quality;
-    if (!quality || seen.has(suffix)) throw new Error("Identificatore versione HDItaliaBits ambiguo.");
-    seen.add(suffix);
-    const button = [...(seasonPanel ?? picker).querySelectorAll(".dl-picker__version[data-dl-quality]")].find((node) => node.getAttribute("data-dl-quality") === quality);
-    const packageName = panel.getAttribute("data-dl-package")?.trim() || button?.getAttribute("title")?.trim();
-    const label = button?.getAttribute("title")?.trim() || packageName;
-    if (!label) throw new Error("Nome versione HDItaliaBits mancante.");
-    const copy = document.cloneNode(true);
-    copy.querySelector(profile.titleSelector).textContent = label;
-    copy.querySelector(profile.bodySelector).replaceChildren(panel.cloneNode(true));
-    const parsed = parseDleArticle(copy, value, definition9, profile);
-    warnings.push(...(parsed.snapshot.warnings ?? []).map((warning) => label + ": " + warning));
-    return {
-      ...parsed.snapshot.variants[0],
-      packageName,
-      key: definition9.siteId + ":" + articleId2 + ":" + suffix,
-      ...season === void 0 ? {} : { season }
-    };
-  });
-  return { identity: primary.identity, snapshot: { ...primary.snapshot, variants, warnings: [...new Set(warnings)] } };
-}
-
-// src/sites/hditaliabits/profile.json
-var profile_default = {
-  titleSelector: ".short-item .short-head h1",
-  bodySelector: ".short-item .full-text",
-  relatedSelector: ".oq-item a[href]",
-  thanksSelector: '#thx [onclick*="tanksForNews"], .dl-picker__locked [data-dl-action="thanks"]',
-  categorySelector: ".short-item .short-bottom a[href]",
-  moviePaths: [
-    "/film/"
-  ],
-  tvPaths: [
-    "/televisione-serie-tv/",
-    "/televisione-serie-tv/programmi-tv/",
-    "/programmi-tv/",
-    "/docuserie/"
-  ],
-  excludedPaths: [],
-  videoPaths: [
-    "/anime-e-cartoon/",
-    "/musica/video/",
-    "/documentari/",
-    "/sport/",
-    "/anime/"
-  ]
-};
-
-// src/sites/hditaliabits/module.ts
-var definition = requireSiteDefinition("hditaliabits");
-var hdiItaliaBitsModule = {
-  definition,
-  article: createDleAdapter(definition, profile_default, parseHdiArticle)
-};
-
-// src/sites/clubnews/profile.json
-var profile_default2 = {
-  titleSelector: "#news-title",
-  bodySelector: "#dle-content > .Dwrapper:first-child .entry-content",
-  relatedSelector: "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
-  thanksSelector: '#thx [onclick*="tanksForNews"]',
-  categorySelector: "#dle-content > .Dwrapper:first-child .section_bg > a[href]",
-  moviePaths: [
-    "/film/",
-    "/film-4k-uhd/",
-    "/film-4k-uhd-video-untouched/",
-    "/film-4k-uhd-bdrip-2160p/",
-    "/film-bluray-full-hdr-4k/",
-    "/sezione-film-hevc/",
-    "/micro-hd-1080p/",
-    "/micro-hd-720p/"
-  ],
-  tvPaths: [
-    "/sezione-serie-tv/",
-    "/serie-tv-hdtv/",
-    "/serie-tv-hevc/",
-    "/programmi-tv/"
-  ],
-  excludedPaths: [],
-  searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]",
-  videoPaths: [
-    "/anime-cartoni-animati/",
-    "/anime/",
-    "/streaming/",
-    "/documentari-sport/",
-    "/sezione-musica-audiovideo/video-musicali/"
-  ]
-};
-
-// src/sites/clubnews/module.ts
-var definition2 = requireSiteDefinition("clubnews");
-var clubNewsModule = {
-  definition: definition2,
-  article: createDleAdapter(definition2, profile_default2)
-};
-
-// src/sites/ctrlhits/profile.json
-var profile_default3 = {
-  titleSelector: "#news-title",
-  bodySelector: "#thx",
-  relatedSelector: ".relate2 > li > a[href]",
-  thanksSelector: ".thanksbtn[onclick]",
-  categorySelector: ".postpadding > .desc a[href]",
-  moviePaths: [
-    "/films-sd/",
-    "/films-hd/",
-    "/films-uhd/"
-  ],
-  tvPaths: [
-    "/serie-tv/"
-  ],
-  excludedPaths: [],
-  videoPaths: [
-    "/anime/",
-    "/anime-hd/",
-    "/anime-sd/",
-    "/documentari/",
-    "/documentari-sport-tv/",
-    "/doc-sport-tv-dvd-sd/",
-    "/doc-sport-tv-hd/",
-    "/sport/",
-    "/teatro/",
-    "/teatro-dvdrip/",
-    "/teatro-dvd/",
-    "/concerti-video-hd/",
-    "/concerti-video-dvd-sd/"
-  ]
-};
-
-// src/sites/ctrlhits/module.ts
-var definition3 = requireSiteDefinition("ctrlhits");
-var ctrlHitsModule = {
-  definition: definition3,
-  article: createDleAdapter(definition3, profile_default3)
-};
-
-// src/sites/mondowarezz/profile.json
-var profile_default4 = {
-  titleSelector: "#dle-content article.full .fone",
-  bodySelector: "#dle-content article.full .locandina-short > #thx",
-  relatedSelector: "#dle-content article.full ul.relate2 > li > a",
-  thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
-  categorySelector: "#dle-content article.full .mw-info a",
-  moviePaths: [
-    "/films/",
-    "/films-uhd/"
-  ],
-  tvPaths: [
-    "/serie-tv/",
-    "/cartoni-anime/serie-animate/"
-  ],
-  excludedPaths: [],
-  videoPaths: [
-    "/cartoni-anime/",
-    "/documentari-sport-tv/",
-    "/documentari/",
-    "/sport/",
-    "/teatro/",
-    "/musica/concerti-video-hd/",
-    "/musica/concerti-video-dvd-sd/"
-  ]
-};
-
-// src/sites/mondowarezz/module.ts
-var definition4 = requireSiteDefinition("mondowarezz");
-var mondowarezzModule = {
-  definition: definition4,
-  article: createDleAdapter(definition4, profile_default4)
-};
-
-// src/sites/lostplanet/profile.json
-var profile_default5 = {
-  titleSelector: "#news-title",
-  bodySelector: "#dle-content article.story.full .story_c",
-  relatedSelector: "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
-  thanksSelector: '#dle-content article.story.full #thx [onclick*="tanksForNews"]',
-  categorySelector: "article.story.full .cat a[href]",
-  moviePaths: [
-    "/films-hd/",
-    "/films-uhd/",
-    "/films-sd/"
-  ],
-  tvPaths: [
-    "/serie-tv/",
-    "/programmi-tv/",
-    "/docuserie/"
-  ],
-  excludedPaths: [],
-  videoPaths: [
-    "/musica/video-hd-sd/",
-    "/documentari/",
-    "/sport/",
-    "/teatro/",
-    "/documentari-sport-tv-hd/",
-    "/documentari-sport-tv-sd/"
-  ]
-};
-
-// src/sites/lostplanet/module.ts
-var definition5 = requireSiteDefinition("lostplanet");
-var lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
-
-// src/sites/oltreilparadiso/scope.json
-var scope_default = {
-  moviePaths: [
-    "/film/"
-  ],
-  tvPaths: [
-    "/serie-tv/",
-    "/programmi-tv-spettacoli/programmitv/",
-    "/animazione-cartoon/serie-animate/"
-  ],
-  videoPaths: [
-    "/programmi-tv-spettacoli/",
-    "/animazione-cartoon/",
-    "/musica-e-canzoni/concerti/",
-    "/musica-e-canzoni/video-musicali/"
-  ]
-};
-
-// src/sites/oltreilparadiso/urls.ts
-var definition6 = requireSiteDefinition("oltreilparadiso");
-function normalizeArticleUrl(value) {
-  const url = new URL(value);
-  if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || (isNonVideoPath(url.pathname) || !/^\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname))) {
-    throw new Error("Apri una scheda video di Oltre il Paradiso.");
-  }
-  return url.origin + url.pathname;
-}
-function matchesArticleUrl(value) {
-  try {
-    return Boolean(normalizeArticleUrl(value));
-  } catch {
-    return false;
-  }
-}
-function mediaKindHint(value, label) {
-  return isEpisodicTitle(label) || scope_default.tvPaths.some((prefix) => new URL(value).pathname.startsWith(prefix)) ? "tv" : "movie";
-}
-function articleId(value) {
-  return new URL(normalizeArticleUrl(value)).pathname.match(/\/(\d+)-[^/]+\.html$/)[1];
-}
-
-// src/sites/oltreilparadiso/read.ts
-var clean3 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-function plainText(node) {
-  return domText(node).replace(/\[\/?(?:b|i|u)\]/gi, "").replace(/\[\/?(?:center|code|quote|spoiler)(?:[=\s][^\]]*)?\]/gi, "\n");
-}
-function parseArticle(document, value) {
-  const sourceUrl2 = normalizeArticleUrl(value);
-  const article = document.querySelector("article.page");
-  const body = article?.querySelector(".page__text");
-  const label = clean3(article?.querySelector(".page__header h1")?.textContent);
-  if (!body || !label) throw new Error("Scheda non leggibile: verifica l\u2019accesso a Oltre il Paradiso.");
-  const text = plainText(body);
-  const urlValues = [text, ...[...body.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
-  const urls2 = [...new Set(urlValues.flatMap((value2) => value2.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value2) => value2.replace(/[),.;]+$/, "")))];
-  const imdbId = urls2.flatMap((value2) => {
-    try {
-      const url = new URL(value2);
-      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
-    } catch {
-      return [];
-    }
-  })[0] ?? "";
-  const path = new URL(sourceUrl2).pathname;
-  const preferred = scope_default.tvPaths.some((prefix) => path.startsWith(prefix)) ? "tv" : scope_default.moviePaths.some((prefix) => path.startsWith(prefix)) ? "movie" : null;
-  const knownVideo = [...scope_default.moviePaths, ...scope_default.tvPaths, ...scope_default.videoPaths].some((prefix) => path.startsWith(prefix));
-  const mediaKind = videoMediaKind(label, preferred, knownVideo, hasVideoReport(text));
-  const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
-  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
-  const containers = urls2.filter((value2) => {
-    try {
-      return /(?:^|\.)filecrypt\.(?:cc|co|to)$|(?:^|\.)keeplinks\.(?:org|co)$/i.test(new URL(value2).hostname);
-    } catch {
-      return false;
-    }
-  });
-  const collectors = containers.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
-  const unsupportedCollectors = containers.filter((url) => !normalizeInteractiveCollectorUrl(url));
-  const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].map(plainText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
-  const hasVideoSection = (value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2);
-  const report = reports[0] ?? (hasVideoSection(text) ? text : "");
-  const technical = parseTextReport(report, label);
-  if (!Number.isFinite(technical.resolution)) technical.resolution = null;
-  const warnings = [];
-  if (!report.trim() || technical.videoBitrate === null && technical.width === null) warnings.push("MediaInfo assente o incompleto per questa versione.");
-  if (reports.length > 1) warnings.push("Pi\xF9 report nello stesso articolo: dati tecnici della prima versione come riferimento.");
-  const id = articleId(sourceUrl2);
-  const passwordLabel = [...body.querySelectorAll("b,strong")].find((node) => /^(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*$/i.test(clean3(node.textContent)));
-  let labelledPassword = "";
-  for (let node = passwordLabel?.nextSibling; node; node = node.nextSibling) {
-    if (/^(?:BR|DIV|P)$/.test(node.nodeName)) break;
-    labelledPassword += plainText(node);
-  }
-  const password2 = clean3(labelledPassword) || text.match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] || "";
-  const variant = {
-    key: definition6.siteId + ":" + id,
-    articleId: id,
-    articleUrl: sourceUrl2,
-    packageName: label,
-    password: clean3(password2),
-    links,
-    linksLoaded: true,
-    technical,
-    collectors,
-    unsupportedCollectors,
-    ...mediaKind === "tv" ? { technicalSample: true } : {},
-    ...mediaKind === "tv" && identity3.seasons.length === 1 ? { season: identity3.seasons[0] } : {},
-    ...!links.length && containers.length ? {
-      linkError: collectors.length ? "Link protetti: sblocca " + [...new Set(collectors.map((url) => resolveCollector(url).label))].join("/") + " nella versione selezionata." : "Filecrypt non supportato: servono link diretti Filestore o Terabytez."
-    } : {}
-  };
-  return {
-    identity: identity3,
-    snapshot: {
-      siteId: definition6.siteId,
-      siteName: definition6.siteName,
-      sourceUrl: sourceUrl2,
-      title: identity3.title,
-      year: identity3.year,
-      mediaKind,
-      imdbId,
-      variants: [variant],
-      supportsThanks: false,
-      thanksMode: "validate-selection",
-      warnings,
-      thanksHint: "I link sono gi\xE0 leggibili. Questo pulsante conferma soltanto le versioni selezionate, senza scrivere sul sito."
-    }
-  };
-}
-
-// src/sites/oltreilparadiso/discovery.ts
-var MAX_PAGES = 3;
-var MAX_ARTICLES = 20;
-var CONCURRENCY = 3;
-function searchUrl(primary, page) {
-  const url = new URL("/index.php", primary.snapshot.sourceUrl);
-  const title = primary.identity.title;
-  url.search = new URLSearchParams({
-    do: "search",
-    subaction: "search",
-    story: title.length < 3 ? title + " " + primary.identity.year : title,
-    search_start: String(page),
-    full_search: "0"
-  }).toString();
-  return url.href;
-}
-async function discoverVersions(primary, read) {
-  const warnings = [], pages = [];
-  if (!primary.identity.year) return { pages, warnings: ["Ricerca delle altre codifiche saltata: anno dell\u2019articolo non identificato."] };
-  if (primary.identity.mediaKind === "tv" && !primary.identity.seasons.length) {
-    return { pages, warnings: ["Altre codifiche non aggregate: stagione non identificata nel titolo. La versione corrente resta disponibile."] };
-  }
-  const candidates2 = /* @__PURE__ */ new Map();
-  let pageCount = 1;
-  for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
-    try {
-      const document = await read(searchUrl(primary, page));
-      const anchors = [...document.querySelectorAll("main .card__title a[href]")];
-      if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document.querySelector("main")))) {
-        throw new Error("risultati non leggibili o ricerca temporaneamente limitata dal sito");
-      }
-      for (const anchor of anchors) {
-        try {
-          const url = normalizeArticleUrl(new URL(anchor.getAttribute("href") ?? "", primary.snapshot.sourceUrl).href);
-          if (new URL(url).origin !== new URL(primary.snapshot.sourceUrl).origin) continue;
-          const id = articleId(url);
-          if (id === primary.snapshot.variants[0].articleId) continue;
-          const kind = mediaKindHint(url, anchor.textContent ?? "");
-          if (potentialMatch(primary.identity, identityFromLabel(anchor.textContent ?? "", kind))) candidates2.set(id, url);
-        } catch {
-        }
-      }
-      for (const element of document.querySelectorAll("[onclick]")) {
-        const number = Number(element.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
-        if (Number.isInteger(number) && number > pageCount) pageCount = number;
-      }
-      if (candidates2.size >= MAX_ARTICLES) break;
-    } catch (reason) {
-      warnings.push("Altre codifiche non disponibili: " + (reason instanceof Error ? reason.message : "errore di lettura"));
-      break;
-    }
-  }
-  if (pageCount > MAX_PAGES || candidates2.size > MAX_ARTICLES) warnings.push("Ricerca limitata a 3 pagine e 20 articoli dello stesso titolo.");
-  const targets = [...candidates2.values()].slice(0, MAX_ARTICLES);
-  const results = new Array(targets.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < targets.length) {
-      const index = next++;
-      try {
-        const target = targets[index];
-        const candidate2 = parseArticle(await read(target), target);
-        if (sameIdentity(primary.identity, candidate2.identity)) results[index] = candidate2;
-      } catch (reason) {
-        warnings.push("Codifica collegata non letta: " + (reason instanceof Error ? reason.message : "errore di lettura"));
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
-  for (const result2 of results) if (result2) pages.push(result2);
-  return { pages, warnings };
-}
-
-// src/sites/oltreilparadiso/article.ts
-var states = /* @__PURE__ */ new WeakMap();
-var revisions = /* @__PURE__ */ new WeakMap();
-var markup = (document) => (document.querySelector("article.page .page__header")?.innerHTML ?? "") + "\n" + (document.querySelector("article.page .page__text")?.innerHTML ?? "");
-function readPage(document, value) {
-  const live = parseArticle(document, value);
-  const state = states.get(document);
-  if (!state || state.sourceUrl !== live.snapshot.sourceUrl || state.markup !== markup(document) || !sameIdentity(state.primary.identity, live.identity)) return live.snapshot;
-  return {
-    ...live.snapshot,
-    variants: [live, ...state.pages].flatMap((page) => page.snapshot.variants),
-    warnings: [
-      ...live.snapshot.warnings ?? [],
-      ...state.warnings,
-      ...state.pages.flatMap((page) => page.snapshot.warnings ?? [])
-    ]
-  };
-}
-async function loadPage(document, value) {
-  const primary = parseArticle(document, value);
-  const originalMarkup = markup(document);
-  const revision = (revisions.get(document) ?? 0) + 1;
-  revisions.set(document, revision);
-  const origin = new URL(primary.snapshot.sourceUrl).origin;
-  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
-  const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
-  const read = async (url) => {
-    if (new URL(url).origin !== origin) throw new Error("Origine del sito non autorizzata.");
-    const response = await fetcher(url, {
-      method: "GET",
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(3e4)
-    });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return new parser().parseFromString(await response.text(), "text/html");
-  };
-  const found = await discoverVersions(primary, read);
-  if (revisions.get(document) === revision && markup(document) === originalMarkup) {
-    states.set(document, {
-      sourceUrl: primary.snapshot.sourceUrl,
-      markup: originalMarkup,
-      primary,
-      pages: found.pages,
-      warnings: found.warnings
-    });
-  }
-  return readPage(document, value);
-}
-var oltreIlParadisoAdapter = {
-  id: definition6.siteId,
-  name: definition6.siteName,
-  patterns: [...definition6.articleMatches],
-  matches: matchesArticleUrl,
-  normalizeUrl: normalizeArticleUrl,
-  readPage,
-  loadPage
-};
-
-// src/sites/oltreilparadiso/module.ts
-var oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
-
-// src/sites/ddlitalia/article.ts
-var definition7 = requireSiteDefinition("ddlitalia");
-var ORIGIN = definition7.origins[0];
-var MAX_RELATED = 20;
-var states2 = /* @__PURE__ */ new WeakMap();
-var clean4 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-var normalized = (value) => clean4(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-function normalizeUrl(value) {
-  const url = new URL(value);
-  if (url.origin !== ORIGIN || url.username || url.password || url.port || !/^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
-    throw new Error("Apri un articolo DDLItalia.");
-  }
-  return ORIGIN + url.pathname;
-}
-function identity(label, body = "") {
-  const seasonText = label.match(/\bstagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1] ?? label.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
-  const seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
-  const title = clean4(label.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
-  const aliases = [title];
-  for (const line of body.split("\n")) {
-    const alias = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i)?.[1];
-    if (alias) aliases.push(alias);
-  }
-  return {
-    title,
-    year: label.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "",
-    mediaKind: seasons.length || isEpisodicTitle(label) ? "tv" : "movie",
-    seasons,
-    aliases: aliases.map(normalized)
-  };
-}
-function sameTitle(left, right) {
-  if (left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
-  const a = identity(left.variants[0]?.packageName ?? "");
-  const b = identity(right.variants[0]?.packageName ?? "");
-  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && normalized(left.title) === normalized(right.title) && a.seasons.join(",") === b.seasons.join(","));
-}
-function foundUrls(node) {
-  const values = [domText(node), ...[...node.querySelectorAll("a[href],textarea,input[value]")].map((element) => element.getAttribute("href") ?? ("value" in element ? String(element.value) : ""))];
-  return [...new Set(values.flatMap((value) => value.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value) => value.replace(/[),.;]+$/, "")))];
-}
-function readDocument(document, value) {
-  const sourceUrl2 = normalizeUrl(value);
-  const story = document.querySelector("#full-story");
-  const raw = clean4(document.querySelector("#news-title")?.textContent);
-  if (!story || !raw) throw new Error("Articolo DDLItalia non leggibile: verifica accesso e pagina.");
-  const text = domText(story);
-  if (!hasVideoReport(text) && !hasVideoReleaseHint(raw) && !isEpisodicTitle(raw)) {
-    throw new Error("Contenuto non video: libri, software e contenuti solo audio non sono supportati.");
-  }
-  const info = identity(raw, text);
-  const urls2 = foundUrls(story);
-  const imdbId = urls2.flatMap((value2) => {
-    try {
-      const url = new URL(value2);
-      return /^(?:www\.)?imdb\.com$/i.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)(?:\/|$)/)?.[1] ?? [] : [];
-    } catch {
-      return [];
-    }
-  })[0] ?? "";
-  const locked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]')) || /necessario ringraziare per visualizzare/i.test(domText(story));
-  const links = [...new Set(urls2.map(normalizeArchiveUrl).filter((url) => url !== null))];
-  const collectors = urls2.map(normalizeInteractiveCollectorUrl).filter((url) => url !== null);
-  const unsupportedCollectors = urls2.filter((value2) => {
-    if (normalizeInteractiveCollectorUrl(value2)) return false;
-    try {
-      return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(value2).hostname);
-    } catch {
-      return false;
-    }
-  });
-  const report = [...story.querySelectorAll(".text_spoiler,pre,code")].map(domText).filter((text2) => /\b(?:Video|Traccia video|Video track)\b/i.test(text2)).join("\n");
-  const hint = raw.replace(/\buntouche\b/gi, "untouched");
-  const password2 = domText(story).match(/^\s*(?:password(?:\s+(?:rar|archivio|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im)?.[1] ?? "";
-  const articleId2 = new URL(sourceUrl2).pathname.match(/^\/(\d+)-/)[1];
-  const variant = {
-    key: "ddlitalia:" + articleId2,
-    packageName: raw,
-    articleUrl: sourceUrl2,
-    articleId: articleId2,
-    password: clean4(password2),
-    links,
-    linksLoaded: !locked,
-    locked,
-    technical: parseTextReport(report, hint),
-    collectors,
-    unsupportedCollectors,
-    ...unsupportedCollectors.length ? { linkError: "Filecrypt non \xE8 supportato da JSpider." } : {},
-    ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
-  };
-  return {
-    siteId: definition7.siteId,
-    siteName: definition7.siteName,
-    sourceUrl: sourceUrl2,
-    title: info.title,
-    year: info.year,
-    mediaKind: info.mediaKind,
-    imdbId,
-    variants: [variant],
-    supportsThanks: true,
-    thanksMode: "selection",
-    warnings: []
-  };
-}
-function markup2(document) {
-  return document.querySelector("#full-story")?.innerHTML ?? "";
-}
-function readPage2(document, value) {
-  const live = readDocument(document, value);
-  const state = states2.get(document);
-  if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle(live, state.pages.get(live.sourceUrl))) return live;
-  if (state.markup !== markup2(document)) {
-    state.pages.set(live.sourceUrl, live);
-    state.markup = markup2(document);
-  }
-  return { ...state.pages.get(live.sourceUrl), variants: [...state.pages.values()].flatMap((page) => page.variants), warnings: [...state.warnings] };
-}
-function client(document) {
-  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
-  const request2 = async (url, init = {}) => {
-    if (new URL(url).origin !== ORIGIN) throw new Error("Destinazione DDLItalia non autorizzata.");
-    const response = await fetcher(url, {
-      ...init,
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(3e4)
-    });
-    if (!response.ok) throw new Error("DDLItalia non disponibile (" + response.status + ").");
-    return response.text();
-  };
-  const page = async (url) => {
-    const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
-    const target = normalizeUrl(url);
-    const d = new parser().parseFromString(await request2(target), "text/html");
-    return { document: d, snapshot: readDocument(d, target) };
-  };
-  return { request: request2, page };
-}
-function related(document, primary) {
-  const reference = identity(primary.variants[0].packageName, domText(document.querySelector("#full-story")));
-  return [...new Set([...document.querySelectorAll(".relate2 a[href],a.small_news[href],#full-story a[href]")].flatMap((anchor) => {
-    try {
-      const target = normalizeUrl(new URL(anchor.getAttribute("href") ?? "", primary.sourceUrl).href);
-      if (target === primary.sourceUrl) return [];
-      const label = clean4(anchor.querySelector(".relatedtitle")?.textContent ?? anchor.querySelector("img[alt]")?.getAttribute("alt") ?? anchor.textContent);
-      const candidate2 = identity(label);
-      return candidate2.year === reference.year && candidate2.mediaKind === reference.mediaKind && candidate2.seasons.join(",") === reference.seasons.join(",") && reference.aliases.includes(normalized(candidate2.title)) ? [target] : [];
-    } catch {
-      return [];
-    }
-  }))];
-}
-async function loadPage2(document, value) {
-  const live = readDocument(document, value);
-  const previous = states2.get(document);
-  const primary = previous?.sourceUrl === live.sourceUrl && previous.markup === markup2(document) && sameTitle(live, previous.pages.get(live.sourceUrl)) ? previous.pages.get(live.sourceUrl) : live;
-  const state = { sourceUrl: primary.sourceUrl, markup: markup2(document), pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]), warnings: [] };
-  const targets = related(document, primary);
-  if (targets.length > MAX_RELATED) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
-  const network = client(document);
-  let next = 0;
-  const results = new Array(Math.min(targets.length, MAX_RELATED));
-  const reader = async () => {
-    while (next < results.length) {
-      const index = next++;
-      try {
-        const fresh = await network.page(targets[index]);
-        if (sameTitle(primary, fresh.snapshot)) results[index] = fresh.snapshot;
-      } catch (reason) {
-        state.warnings.push("Articolo collegato non letto: " + (reason instanceof Error ? reason.message : "errore sconosciuto"));
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(3, results.length) }, reader));
-  for (const page of results) if (page) state.pages.set(page.sourceUrl, page);
-  if (markup2(document) !== state.markup) return readPage2(document, value);
-  const latest = states2.get(document);
-  if (latest?.sourceUrl === state.sourceUrl && latest.markup === state.markup && sameTitle(primary, latest.pages.get(state.sourceUrl))) {
-    for (const [target, page] of latest.pages) {
-      const captured = state.pages.get(target);
-      const requested = target === state.sourceUrl || targets.slice(0, MAX_RELATED).includes(target);
-      if (requested && (!captured || captured.variants.some((variant) => variant.locked)) && !page.variants.some((variant) => variant.locked) && sameTitle(primary, page)) {
-        state.pages.set(target, page);
-      }
-    }
-  }
-  states2.set(document, state);
-  return readPage2(document, value);
-}
-async function thankSelected(document, value, variantKeys) {
-  const current = readPage2(document, value);
-  const keys = [...new Set(variantKeys)];
-  if (!keys.length || keys.some((key) => !current.variants.some((variant) => variant.key === key))) {
-    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
-  }
-  const existing = states2.get(document);
-  const state = existing?.sourceUrl === current.sourceUrl && sameTitle(current, existing.pages.get(current.sourceUrl)) ? existing : {
-    sourceUrl: current.sourceUrl,
-    markup: markup2(document),
-    pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
-    warnings: []
-  };
-  const network = client(document);
-  const thanked = [], already = [];
-  const failed = [];
-  for (const key of keys) {
-    const variant = current.variants.find((item2) => item2.key === key);
-    try {
-      let fresh = (await network.page(variant.articleUrl)).snapshot;
-      if (!sameTitle(current, fresh)) throw new Error("Titolo, anno o stagione cambiati. Aggiorna il pannello.");
-      const wasLocked = fresh.variants[0].locked;
-      if (wasLocked) {
-        let postError;
-        try {
-          await network.request(ORIGIN + "/engine/ajax/thankspro.php", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-            body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
-          });
-        } catch (reason) {
-          postError = reason;
-        }
-        fresh = (await network.page(variant.articleUrl)).snapshot;
-        if (!sameTitle(current, fresh) || fresh.variants[0].locked) {
-          throw postError ?? new Error("Ringraziamento non confermato da DDLItalia.");
-        }
-      }
-      state.pages.set(fresh.sourceUrl, fresh);
-      (wasLocked ? thanked : already).push(key);
-    } catch (reason) {
-      failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
-    }
-  }
-  states2.set(document, state);
-  return { context: readPage2(document, value), thanks: { thanked, already, failed } };
-}
-var ddlItaliaAdapter = {
-  id: definition7.siteId,
-  name: definition7.siteName,
-  patterns: [...definition7.articleMatches],
-  matches(value) {
-    try {
-      return Boolean(normalizeUrl(value));
-    } catch {
-      return false;
-    }
-  },
-  normalizeUrl,
-  readPage: readPage2,
-  loadPage: loadPage2,
-  thankSelected
-};
-
-// src/sites/ddlitalia/module.ts
-var ddlItaliaModule = {
-  definition: requireSiteDefinition("ddlitalia"),
-  article: ddlItaliaAdapter
-};
-
-// src/sites/laforestaincantata/lficrypt.ts
-function normalizeLfiCryptUrl(value) {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
-    return `https://lficrypt.org${url.pathname}`;
-  } catch {
-    return null;
-  }
-}
-async function resolveLfiCrypt(value, request2) {
-  const collectorUrl = normalizeLfiCryptUrl(value);
-  if (!collectorUrl) throw new Error("Raccoglitore LFiCrypt non valido.");
-  const raw = await request2(collectorUrl);
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw) || raw.ok !== true || !Array.isArray(raw.links) || raw.links.length > 1e4) {
-    throw new Error("LFiCrypt non ha restituito una lista di link valida.");
-  }
-  const links = [...new Set(raw.links.map(normalizeArchiveUrl).filter((link) => link !== null))];
-  if (!links.length) throw new Error("Nessun link Filestore o Terabytez disponibile nel raccoglitore LFiCrypt.");
-  return links;
-}
-
-// src/sites/laforestaincantata/urls.ts
-var definition8 = requireSiteDefinition("laforestaincantata");
-function normalizeUrl2(value) {
-  const url = new URL(value);
-  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
-    throw new Error("Apri un articolo della Foresta Incantata.");
-  }
-  url.protocol = "https:";
-  if (!definition8.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
-  return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
-}
-
-// src/sites/laforestaincantata/article.ts
-var siteDefinition = requireSiteDefinition("laforestaincantata");
-var states3 = /* @__PURE__ */ new WeakMap();
-var clean5 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-var normalized2 = (value) => clean5(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-function identity2(raw, body = "") {
-  const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? "";
-  const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
-  let seasons = seasonText ? [...new Set((seasonText.match(/\d+/g) ?? []).map(Number))] : [];
-  if (seasonText && seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
-    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, index) => seasons[0] + index);
-  }
-  const episodic = isEpisodicTitle(raw);
-  const title = clean5(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
-  const aliases = [title];
-  for (const line of body.split("\n")) {
-    const match = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i);
-    if (match?.[1]) aliases.push(clean5(match[1]));
-  }
-  const mediaKind = episodic ? "tv" : hasVideoReport(body) || hasVideoReleaseHint(raw) ? "movie" : "";
-  return { title, year, seasons, aliases: aliases.map(normalized2).filter(Boolean), mediaKind };
-}
-function sameTitle2(left, right) {
-  return Boolean(left.title && right.title && left.mediaKind && left.mediaKind === right.mediaKind && left.year && left.year === right.year && left.seasons.join(",") === right.seasons.join(",") && left.aliases.some((alias) => right.aliases.includes(alias)));
-}
-function urls(node) {
-  const values = [...node.querySelectorAll('a[href],textarea,input[name="urls"],[data-jd-link]')].flatMap((element) => [element.getAttribute("href"), "value" in element ? element.value : null, element.getAttribute("data-jd-link")]).filter((value) => Boolean(value));
-  values.push(domText(node));
-  return [...new Set(values.flatMap((value) => value.match(/https?:\/\/[^\s<>"']+/gi) ?? []).map((value) => value.replace(/[),.;]+$/, "")))];
-}
-function password(node) {
-  const explicit = [...node.querySelectorAll('input[name="passwords"],textarea[name="passwords"]')].map((element) => element.value).find(Boolean);
-  if (explicit) return clean5(explicit);
-  const found = domText(node).match(/^\s*(?:password(?:\s+(?:archivio|rar|archivi|estrazione))?|psw)\s*:\s*([^\r\n]+)$/im);
-  return found?.[1] ? clean5(found[1]) : "";
-}
-function readDocument2(document, value) {
-  const sourceUrl2 = normalizeUrl2(value);
-  const articleId2 = new URL(sourceUrl2).searchParams.get("newsid") ?? "";
-  const story = document.querySelector("#full-story");
-  if (!story) throw new Error("Articolo non leggibile: verifica di essere connesso alla Foresta.");
-  const raw = clean5(document.querySelector('meta[property="og:title"]')?.content ?? document.querySelector("#dle-content .title")?.textContent ?? document.title.split(" \xBB ")[0]);
-  if (!raw) throw new Error("Titolo articolo non disponibile.");
-  const info = identity2(raw, domText(story));
-  const cards = [...story.querySelectorAll("[data-film-version-card]")];
-  const articleLocked = Boolean(story.querySelector('#thx [onclick*="tanksForNews"]'));
-  const allCodings = /\btutte\s+le\s+codifiche(?:\s+disponibili)?\b/i.test(raw);
-  const outsideCards = story.cloneNode(true);
-  outsideCards.querySelectorAll("[data-film-version-card]").forEach((element) => element.remove());
-  const commonPassword = password(outsideCards);
-  const seen = /* @__PURE__ */ new Map();
-  const variants = (cards.length ? cards : [story]).map((card) => {
-    const label = clean5(card.querySelector(".film-version-card-read__badge,.film-version-card-read__title,.film-version-name,.film-version-title,.film-version-card__title")?.textContent ?? card.querySelector("[data-report-panel] .film-version-report__title")?.textContent?.replace(/^Report\s*-\s*/i, "") ?? (cards.length ? domText(card).trim().split("\n").find((line) => clean5(line)) : ""));
-    const foundUrls2 = urls(card);
-    const directLinks = foundUrls2.map(normalizeArchiveUrl).filter((link) => link !== null);
-    const collectors = foundUrls2.map((value2) => normalizeLfiCryptUrl(value2) ?? normalizeInteractiveCollectorUrl(value2)).filter((link) => link !== null);
-    const unsupportedCollectors = foundUrls2.filter((url) => {
-      if (normalizeInteractiveCollectorUrl(url)) return false;
-      try {
-        return /(?:^|\.)filecrypt\.(?:cc|co|to)$/i.test(new URL(url).hostname);
-      } catch {
-        return false;
-      }
-    });
-    const slug = cards.length ? normalized2(label || "versione").replace(/ /g, "-") : "article";
-    const count = (seen.get(slug) ?? 0) + 1;
-    seen.set(slug, count);
-    const key = `foresta:${articleId2}:${slug}${count > 1 ? `-${count}` : ""}`;
-    const reportNodes = cards.length ? [...card.querySelectorAll("[data-report-panel]")] : [...card.querySelectorAll(".text_spoiler,pre")];
-    const report = reportNodes.map(domText).filter((text) => /\b(?:Video|Traccia video|Video track|Codec ID|Format|Formato)\b/i.test(text)).join("\n");
-    const technical = parseTextReport(report, cards.length ? `${label} ${raw}` : raw);
-    return {
-      key,
-      packageName: cards.length ? `${info.title}${info.year ? ` (${info.year})` : ""} \u2014 ${label}` : raw,
-      articleUrl: sourceUrl2,
-      articleId: articleId2,
-      password: password(card) || commonPassword,
-      links: [...new Set(directLinks)],
-      collectors: [...new Set(collectors)],
-      unsupportedCollectors,
-      linksLoaded: !articleLocked || cards.length > 0 || directLinks.length > 0 || collectors.length > 0,
-      technical,
-      ...!cards.length && articleLocked && directLinks.length === 0 && collectors.length === 0 ? { locked: true } : {},
-      ...info.seasons.length === 1 ? { season: info.seasons[0], technicalSample: true } : {}
-    };
-  });
-  const imdbId = [...story.querySelectorAll("a[href]")].flatMap((anchor) => {
-    try {
-      const url = new URL(anchor.href);
-      const match = /^(?:www\.)?imdb\.com$/.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)\/?$/) : null;
-      return match?.[1] ? [match[1]] : [];
-    } catch {
-      return [];
-    }
-  })[0] ?? "";
-  return {
-    siteId: "laforestaincantata",
-    siteName: "La Foresta Incantata",
-    sourceUrl: sourceUrl2,
-    title: info.title,
-    year: info.year,
-    mediaKind: info.mediaKind,
-    imdbId,
-    supportsThanks: true,
-    thanksMode: allCodings ? articleLocked && cards.length === 0 ? "unlock-container" : "validate-selection" : "selection",
-    thanksHint: "Il ringraziamento pu\xF2 costare 1 doblone per articolo. Pi\xF9 versioni dello stesso articolo vengono sbloccate insieme.",
-    variants,
-    warnings: []
-  };
-}
-function snapshotIdentity(snapshot) {
-  return identity2(`${snapshot.title} (${snapshot.year}) ${snapshot.mediaKind === "tv" ? "serie tv" : "WEB-DL"}`);
-}
-function markup3(document) {
-  return document.querySelector("#full-story")?.innerHTML;
-}
-function readPage3(document, value) {
-  const live = readDocument2(document, value);
-  const state = states3.get(document);
-  if (!state || state.sourceUrl !== live.sourceUrl || !sameTitle2(state.identity, snapshotIdentity(live))) return live;
-  if (state.liveMarkup !== markup3(document)) {
-    state.liveMarkup = markup3(document);
-    state.pages.set(live.sourceUrl, live);
-  }
-  const primary = state.pages.get(live.sourceUrl) ?? live;
-  return {
-    ...primary,
-    variants: [...state.pages.values()].flatMap((page) => page.variants),
-    warnings: [...state.warnings]
-  };
-}
-function client2(document, sourceUrl2) {
-  const origin = new URL(normalizeUrl2(sourceUrl2)).origin;
-  const fetcher = document.defaultView?.fetch?.bind(document.defaultView) ?? globalThis.fetch;
-  if (typeof fetcher !== "function") throw new Error("Connessione al sito non disponibile.");
-  const request2 = async (url, init = {}) => {
-    if (new URL(url).origin !== origin) throw new Error("Destinazione non autorizzata.");
-    const response = await fetcher(url, {
-      method: "GET",
-      ...init,
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store"
-    });
-    if (!response.ok) throw new Error(`Sito non disponibile (${response.status}).`);
-    return response.text();
-  };
-  const page = async (url) => {
-    const target = normalizeUrl2(url);
-    const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
-    return readDocument2(new parser().parseFromString(await request2(target), "text/html"), target);
-  };
-  const resolve = async (context) => {
-    for (const variant of context.variants) {
-      const links = [...variant.links];
-      const errors = [];
-      delete variant.linkError;
-      for (const collector of variant.collectors ?? []) {
-        if (normalizeInteractiveCollectorUrl(collector)) continue;
-        try {
-          links.push(...await resolveLfiCrypt(collector, async (target) => JSON.parse(await request2(
-            `${origin}/engine/ajax/lficrypt_links.php?url=${encodeURIComponent(target)}`
-          ))));
-        } catch (reason) {
-          errors.push(reason instanceof Error ? reason.message : "errore sconosciuto");
-        }
-      }
-      variant.links = [...new Set(links)];
-      if (errors.length) variant.linkError = `LFiCrypt: ${errors.join(" ")}`;
-      if (!variant.links.length && variant.collectors?.some(normalizeInteractiveCollectorUrl)) {
-        variant.linkError = "Link protetti: sblocca i contenitori nella versione selezionata.";
-      }
-      if (variant.unsupportedCollectors?.length) {
-        variant.linkError = `${variant.linkError ? `${variant.linkError} ` : ""}Filecrypt non \xE8 supportato da JSpider.`;
-      }
-    }
-    return context;
-  };
-  return { request: request2, page, resolve };
-}
-function related2(document, sourceUrl2) {
-  const anchors = [...document.querySelectorAll("#lfi-similar-section a[href],#ajax-articolisimili a[href],#full-story a[href]")];
-  return [...new Set(anchors.flatMap((anchor) => {
-    try {
-      const url = normalizeUrl2(new URL(anchor.getAttribute("href") ?? "", sourceUrl2).href);
-      return url === sourceUrl2 ? [] : [url];
-    } catch {
-      return [];
-    }
-  }))];
-}
-async function loadPage3(document, value) {
-  const live = readDocument2(document, value);
-  const network = client2(document, value);
-  const primary = await network.resolve(live);
-  const state = {
-    sourceUrl: primary.sourceUrl,
-    identity: snapshotIdentity(primary),
-    liveMarkup: markup3(document),
-    pages: /* @__PURE__ */ new Map([[primary.sourceUrl, primary]]),
-    warnings: []
-  };
-  const candidates2 = related2(document, primary.sourceUrl);
-  if (candidates2.length > 20) state.warnings.push("Mostrati al massimo 20 articoli collegati.");
-  const targets = candidates2.slice(0, 20);
-  const results = new Array(targets.length);
-  let next = 0;
-  const reader = async () => {
-    while (next < targets.length) {
-      const index = next++;
-      const target = targets[index];
-      if (!target) continue;
-      try {
-        const page = await network.page(target);
-        if (sameTitle2(state.identity, snapshotIdentity(page))) {
-          results[index] = { target, page: await network.resolve(page) };
-        } else results[index] = { target };
-      } catch (reason) {
-        results[index] = {
-          target,
-          error: `Articolo ${new URL(target).searchParams.get("newsid")} non letto: ${reason instanceof Error ? reason.message : "errore sconosciuto"}`
-        };
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(3, targets.length) }, reader));
-  for (const result2 of results) {
-    if (result2?.page) state.pages.set(result2.target, result2.page);
-    if (result2?.error) state.warnings.push(result2.error);
-  }
-  states3.set(document, state);
-  return readPage3(document, value);
-}
-async function thankSelected2(document, value, variantKeys) {
-  const current = readPage3(document, value);
-  const selection = [...new Set(variantKeys)];
-  if (!selection.length || selection.some((key) => !current.variants.some((variant) => variant.key === key))) {
-    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
-  }
-  const existing = states3.get(document);
-  const state = existing && existing.sourceUrl === current.sourceUrl ? existing : {
-    sourceUrl: current.sourceUrl,
-    identity: snapshotIdentity(current),
-    liveMarkup: markup3(document),
-    pages: /* @__PURE__ */ new Map([[current.sourceUrl, current]]),
-    warnings: []
-  };
-  const network = client2(document, value);
-  const thanked = [];
-  const already = [];
-  const failed = [];
-  const replacements = {};
-  const groups = /* @__PURE__ */ new Map();
-  for (const key of selection) {
-    const variant = current.variants.find((item2) => item2.key === key);
-    if (!variant?.articleUrl) throw new Error("Articolo sorgente della versione non disponibile.");
-    const group = groups.get(variant.articleUrl) ?? [];
-    group.push(key);
-    groups.set(variant.articleUrl, group);
-  }
-  for (const [target, selectedKeys] of groups) {
-    try {
-      let fresh = await network.page(target);
-      if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh))) {
-        throw new Error("Titolo, anno o stagione dell\u2019articolo sono cambiati. Aggiorna il pannello.");
-      }
-      const wasLocked = fresh.variants.some((variant) => variant.locked);
-      if (wasLocked) {
-        if (selectedKeys.some((key) => !current.variants.find((variant) => variant.key === key)?.locked)) {
-          throw new Error("L\u2019accesso ai link \xE8 cambiato. Aggiorna il pannello prima di ringraziare.");
-        }
-        let postError;
-        try {
-          const newsId = new URL(target).searchParams.get("newsid") ?? "";
-          const body = new URLSearchParams({ thanks: "tanksForNews", news_id: newsId }).toString();
-          const responseText = await network.request(new URL("/engine/ajax/thanks.php", target).href, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-            body
-          });
-          if (responseText.startsWith("LFI_DOBLONI_ERROR:")) {
-            throw new Error(responseText.slice("LFI_DOBLONI_ERROR:".length).trim().slice(0, 300));
-          }
-        } catch (reason) {
-          postError = reason instanceof Error ? reason : new Error("Ringraziamento non riuscito.");
-        }
-        fresh = await network.page(target);
-        if (!sameTitle2(snapshotIdentity(current), snapshotIdentity(fresh)) || fresh.variants.some((variant) => variant.locked)) {
-          throw postError ?? new Error("Ringraziamento non confermato dal sito.");
-        }
-      }
-      fresh = await network.resolve(fresh);
-      state.pages.set(target, fresh);
-      for (const key of selectedKeys) {
-        (wasLocked ? thanked : already).push(key);
-        if (!fresh.variants.some((variant) => variant.key === key)) {
-          replacements[key] = fresh.variants.map((variant) => variant.key);
-        }
-      }
-      if (target === current.sourceUrl && wasLocked) {
-        const widget = document.querySelector("#thx");
-        if (widget) {
-          widget.replaceChildren(document.createTextNode("Articolo ringraziato \xB7 link aggiornati nel pannello JSpider"));
-          state.liveMarkup = markup3(document);
-        }
-      }
-    } catch (reason) {
-      const error = reason instanceof Error ? reason.message : "Ringraziamento non riuscito.";
-      failed.push(...selectedKeys.map((key) => ({ key, error })));
-    }
-  }
-  states3.set(document, state);
-  return { context: readPage3(document, value), thanks: { thanked, already, failed, replacements } };
-}
-var laForestaAdapter = {
-  id: siteDefinition.siteId,
-  name: siteDefinition.siteName,
-  patterns: [...siteDefinition.articleMatches],
-  matches(value) {
-    try {
-      return new URL(value).protocol === "https:" && Boolean(normalizeUrl2(value));
-    } catch {
-      return false;
-    }
-  },
-  normalizeUrl: normalizeUrl2,
-  readPage: readPage3,
-  loadPage: loadPage3,
-  thankSelected: thankSelected2
-};
-
-// src/sites/laforestaincantata/module.ts
-var laForestaModule = {
-  definition: requireSiteDefinition("laforestaincantata"),
-  article: laForestaAdapter
-};
-
-// src/sites/titanhd/article.ts
-var siteDefinition2 = requireSiteDefinition("titanhd");
-function pageUrl(value) {
-  const url = new URL(value);
-  if (url.protocol !== "https:" || url.hostname !== "titanhd.space" || url.port || url.username || url.password || !/^\/catalogo\/\d+\/?$/.test(url.pathname)) {
-    throw new Error("Apri una scheda titolo TitanHD.");
-  }
-  return `${url.origin}${url.pathname.replace(/\/$/, "")}`;
-}
-function flattenStructured(value) {
-  if (Array.isArray(value)) return value.flatMap(flattenStructured);
-  if (value === null || typeof value !== "object") return [];
-  const record4 = value;
-  return [record4, ...flattenStructured(record4["@graph"])];
-}
-function entries(document) {
-  const releasePanels = [...document.querySelectorAll("[data-rel-panel]")];
-  const qualities = releasePanels.length ? releasePanels : [...document.querySelectorAll("[data-hl]")];
-  const items = [];
-  for (const quality of qualities) {
-    const seasonPanels = [...quality.querySelectorAll("[data-season-panel]")];
-    for (const panel of seasonPanels.length ? seasonPanels : [quality]) {
-      const node = panel.matches("[data-hl]") ? panel : panel.querySelector("[data-hl]");
-      const releaseKey = panel.getAttribute("data-version-key") ?? node?.getAttribute("data-hl-key") ?? "release";
-      const qualityTabId = quality.getAttribute("aria-labelledby");
-      const seasonTabId = panel.getAttribute("aria-labelledby");
-      const qualityTab = qualityTabId ? document.getElementById(qualityTabId) : null;
-      const seasonTab = panel !== quality && seasonTabId ? document.getElementById(seasonTabId) : null;
-      const seasonText = seasonTab?.textContent ?? panel.querySelector("h3")?.textContent ?? "";
-      const season = panel !== quality ? Number(releaseKey.match(/^s(\d+)(?:\||$)/i)?.[1] ?? seasonText.match(/Stagione\s+(\d+)/i)?.[1]) || null : null;
-      items.push({
-        panel,
-        qualityTab,
-        seasonTab,
-        season,
-        releaseKey,
-        key: `${releaseKey}:${items.length}`
-      });
-    }
-  }
-  return items;
-}
-function videoTile(panel) {
-  return [...panel.querySelectorAll(".vm-tile")].find((item2) => item2.querySelector("strong")?.textContent?.trim() === "Video");
-}
-var refreshedPages = /* @__PURE__ */ new WeakMap();
-function structuredMedia(document) {
-  return [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((script) => {
-    try {
-      return flattenStructured(JSON.parse(script.textContent ?? ""));
-    } catch {
-      return [];
-    }
-  }).find((item2) => {
-    const values = Array.isArray(item2["@type"]) ? item2["@type"] : [item2["@type"]];
-    return values.some((value) => value === "Movie" || value === "TVSeries");
-  }) ?? {};
-}
-function readDocument3(document, value) {
-  const sourceUrl2 = pageUrl(value);
-  const media = structuredMedia(document);
-  const types = Array.isArray(media["@type"]) ? media["@type"] : [media["@type"]];
-  const mediaKind = types.includes("Movie") ? "movie" : types.includes("TVSeries") ? "tv" : "";
-  const imdbId = [...document.querySelectorAll("a[href]")].flatMap((anchor) => {
-    try {
-      const url = new URL(anchor.getAttribute("href") ?? "", sourceUrl2);
-      const match = /^(?:www\.)?imdb\.com$/.test(url.hostname) ? url.pathname.match(/^\/title\/(tt\d+)/) : null;
-      return match?.[1] ? [match[1]] : [];
-    } catch {
-      return [];
-    }
-  })[0] ?? "";
-  const title = typeof media.name === "string" ? media.name : document.querySelector("h1")?.textContent?.trim() ?? "";
-  const variants = entries(document).map((entry) => {
-    const { panel, qualityTab, season, key, releaseKey } = entry;
-    const node = panel.matches("[data-hl]") ? panel : panel.querySelector("[data-hl]");
-    let packageName = node?.getAttribute("data-hl-package") ?? [title, qualityTab?.textContent ?? panel.querySelector("h3")?.textContent].filter(Boolean).join(" \u2014 ").replace(/\s+/g, " ").trim();
-    if (season !== null && !new RegExp(`\\b(?:S0*${season}|Stagione\\s*${season})\\b`, "i").test(packageName)) {
-      packageName += ` \u2014 Stagione ${season}`;
-    }
-    const summary = [...videoTile(panel)?.querySelectorAll("span") ?? []].map((item2) => item2.textContent ?? "").join(" ");
-    const label = `${packageName} ${qualityTab?.textContent ?? ""} ${releaseKey.replace(/\|/g, " ")}`;
-    const technical = parseTechnicalReport(
-      panel.querySelector(".vm-report pre, pre")?.textContent ?? "",
-      label,
-      summary
-    );
-    technical.totalBytes ??= parseQuantity(panel.querySelector(".vm-size")?.textContent, "bytes");
-    const links = node ? [...node.querySelectorAll("[data-hl-links]")].flatMap((element) => (element.getAttribute("data-hl-links") ?? "").split(/\s+/)).map(normalizeArchiveUrl).filter((link) => link !== null) : [];
-    return {
-      key,
-      packageName,
-      password: node?.getAttribute("data-hl-password") ?? "",
-      links: [...new Set(links)],
-      linksLoaded: node !== null,
-      technical,
-      ...season !== null ? { season, technicalSample: true } : {},
-      ...panel.querySelector('[data-locked="1"]') && !links.length ? { locked: true } : {}
-    };
-  });
-  return {
-    siteId: "titanhd",
-    siteName: "TitanHD",
-    supportsThanks: true,
-    sourceUrl: sourceUrl2,
-    title,
-    year: String(media.datePublished ?? "").slice(0, 4),
-    imdbId,
-    mediaKind,
-    variants
-  };
-}
-function readPage4(document, value) {
-  const current = readDocument3(document, value);
-  const refreshed = refreshedPages.get(document);
-  if (!refreshed || refreshed.sourceUrl !== current.sourceUrl) return current;
-  const known = new Map(refreshed.variants.map((variant) => [variant.key, variant]));
-  current.variants = current.variants.map((variant) => {
-    const replacement = known.get(variant.key);
-    return variant.links.length || !replacement?.links.length ? variant : replacement;
-  });
-  return current;
-}
-async function thankSelected3(document, value, variantKeys) {
-  const sourceUrl2 = pageUrl(value);
-  const knownEntries = new Map(entries(document).map((entry) => [entry.key, entry]));
-  const keys = [...new Set(variantKeys)];
-  if (!keys.length || keys.some((key) => !knownEntries.has(key))) {
-    throw new Error("Seleziona versioni disponibili prima di ringraziare.");
-  }
-  const mediaId = document.querySelector(".rel-picker[data-media-id]")?.getAttribute("data-media-id");
-  if (!mediaId || typeof globalThis.fetch !== "function") {
-    throw new Error("Dati per il ringraziamento non disponibili. Aggiorna la pagina.");
-  }
-  const request2 = async (url, options) => {
-    const response = await globalThis.fetch(url, {
-      ...options,
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store"
-    });
-    if (response.status === 401) throw new Error("Accedi di nuovo a TitanHD prima di ringraziare.");
-    if (!response.ok) throw new Error(`TitanHD non ha confermato la richiesta (${response.status}).`);
-    if (response.url && !response.url.startsWith("https://titanhd.space/")) {
-      throw new Error("Risposta da un sito diverso.");
-    }
-    return response;
-  };
-  const refresh = async () => {
-    const response = await request2(sourceUrl2, { method: "GET" });
-    if (response.url && pageUrl(response.url) !== sourceUrl2) throw new Error("Pagina cambiata durante il ringraziamento.");
-    const snapshotDocument = new DOMParser().parseFromString(await response.text(), "text/html");
-    if (snapshotDocument.querySelector(".rel-picker[data-media-id]")?.getAttribute("data-media-id") !== mediaId) {
-      throw new Error("Pagina del titolo non disponibile. Accedi al sito e riprova.");
-    }
-    const context = readDocument3(snapshotDocument, sourceUrl2);
-    if (keys.some((key) => !context.variants.some((variant) => variant.key === key))) {
-      throw new Error("Versioni cambiate. Aggiorna il pannello e riprova.");
-    }
-    return { context, entries: new Map(entries(snapshotDocument).map((entry) => [entry.key, entry])) };
-  };
-  let fresh = await refresh();
-  const thanked = [];
-  const already = [];
-  const failed = [];
-  const accepted = [];
-  for (const key of keys) {
-    if (fresh.context.variants.find((variant) => variant.key === key)?.links.length) {
-      already.push(key);
-      continue;
-    }
-    try {
-      const entry = fresh.entries.get(key);
-      const button = entry?.panel.querySelector("button[data-thanks][data-release-key]");
-      if (!entry || !button || button.getAttribute("data-release-key") !== entry.releaseKey) {
-        throw new Error("Pulsante Ringrazia non disponibile per questa versione.");
-      }
-      if (button.disabled || button.getAttribute("aria-disabled") === "true") {
-        throw new Error("Ringraziamento non disponibile o gi\xE0 in corso.");
-      }
-      await request2("https://titanhd.space/api/media/thanks", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mediaId, releaseKey: entry.releaseKey })
-      });
-      accepted.push(key);
-    } catch (reason) {
-      failed.push({ key, error: reason instanceof Error ? reason.message : "Ringraziamento non riuscito." });
-    }
-  }
-  if (accepted.length) {
-    try {
-      fresh = await refresh();
-      for (const key of accepted) {
-        if (fresh.context.variants.find((variant) => variant.key === key)?.links.length) thanked.push(key);
-        else failed.push({ key, error: "Ringraziamento inviato, ma link non ancora disponibili." });
-      }
-    } catch (reason) {
-      const detail = reason instanceof Error ? reason.message : "errore sconosciuto";
-      failed.push(...accepted.map((key) => ({ key, error: `Ringraziamento inviato; aggiornamento non riuscito: ${detail}` })));
-    }
-  }
-  refreshedPages.set(document, fresh.context);
-  return { context: fresh.context, thanks: { thanked, already, failed } };
-}
-var titanHdAdapter = {
-  id: siteDefinition2.siteId,
-  name: siteDefinition2.siteName,
-  patterns: [...siteDefinition2.articleMatches],
-  matches(value) {
-    try {
-      pageUrl(value);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  normalizeUrl: pageUrl,
-  readPage: readPage4,
-  thankSelected: thankSelected3
-};
-
-// src/sites/titanhd/module.ts
-var titanHdModule = {
-  definition: requireSiteDefinition("titanhd"),
-  article: titanHdAdapter
-};
-
-// src/sites/registry.ts
-var siteModules = [
-  titanHdModule,
-  laForestaModule,
-  ddlItaliaModule,
-  oltreIlParadisoModule,
-  clubNewsModule,
-  ctrlHitsModule,
-  mondowarezzModule,
-  lostPlanetModule,
-  hdiItaliaBitsModule
-];
-function resolveArticleModule(url, modules = siteModules) {
-  const matches = modules.filter((module) => {
-    try {
-      return module.article?.matches(url) === true;
-    } catch {
-      return false;
-    }
-  });
-  return matches.length === 1 ? matches[0] : null;
-}
-
 // src/background/sidepanel.ts
+init_registry2();
 function isRecord4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -2958,6 +4098,7 @@ async function handleActionClick(tab, dependencies) {
 }
 
 // src/background/keeplinks.ts
+init_protocol();
 var storageKey = "jspider.keeplinksSessions";
 function browserKeeplinksPorts() {
   return {
@@ -2988,17 +4129,17 @@ var KeeplinksSessions = class {
   async execute(ownerId, value, action, code) {
     const url = normalizeKeeplinksUrl(value);
     if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta Keeplinks non valida.");
-    const sessions = await this.ports.load();
+    const sessions2 = await this.ports.load();
     const key = String(ownerId) + ":" + url;
-    let session = sessions[key];
+    let session = sessions2[key];
     const close = async () => {
       if (session) {
         const tab = await this.ports.getTab(session.tabId).catch(() => null);
         if (tab?.url && normalizeKeeplinksUrl(tab.url) === session.url) {
           await this.ports.removeTab(session.tabId).catch(() => void 0);
         }
-        delete sessions[key];
-        await this.ports.save(sessions);
+        delete sessions2[key];
+        await this.ports.save(sessions2);
       }
     };
     if (action === "cancel") {
@@ -3014,8 +4155,8 @@ var KeeplinksSessions = class {
     if (!session) {
       if (action !== "prepare") throw new Error("Sessione Keeplinks scaduta: premi Sblocca per ricominciare.");
       session = { tabId: await this.ports.createTab(url), ownerUrl: owner.url, url };
-      sessions[key] = session;
-      await this.ports.save(sessions);
+      sessions2[key] = session;
+      await this.ports.save(sessions2);
       let available = false;
       for (let attempt = 0; attempt < 60; attempt++) {
         if (await this.ports.send(session.tabId, { target: "keeplinks", action: "ping" }).then((result2) => Boolean(result2?.ok)).catch(() => false)) {
@@ -3037,6 +4178,8 @@ var KeeplinksSessions = class {
 };
 
 // src/background/filecrypt.ts
+init_config2();
+init_protocol2();
 var storageKey2 = "jspider.filecryptSessions";
 function browserFilecryptPorts() {
   return {
@@ -3055,7 +4198,7 @@ function browserFilecryptPorts() {
     },
     send: (id, message) => chrome.tabs.sendMessage(id, message),
     load: async () => (await chrome.storage.session.get(storageKey2))[storageKey2] ?? {},
-    save: (sessions) => chrome.storage.session.set({ [storageKey2]: sessions }),
+    save: (sessions2) => chrome.storage.session.set({ [storageKey2]: sessions2 }),
     now: Date.now
   };
 }
@@ -3073,17 +4216,17 @@ var FilecryptSessions = class {
   async execute(ownerId, value, action) {
     const url = normalizeFilecryptUrl(value);
     if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta Filecrypt non valida.");
-    const sessions = await this.ports.load();
+    const sessions2 = await this.ports.load();
     const key = ownerId + ":" + url;
-    let session = sessions[key];
+    let session = sessions2[key];
     const close = async () => {
       if (!session) return;
       const tab2 = await this.ports.getTab(session.tabId).catch(() => null);
       if (tab2 && sameFilecryptContainer(tab2.url, session.url)) {
         await this.ports.removeTab(session.tabId).catch(() => void 0);
       }
-      delete sessions[key];
-      await this.ports.save(sessions);
+      delete sessions2[key];
+      await this.ports.save(sessions2);
     };
     if (action === "cancel") {
       await close();
@@ -3098,8 +4241,8 @@ var FilecryptSessions = class {
     if (!session) {
       if (action !== "prepare") throw new Error("Sessione Filecrypt terminata: premi Sblocca per ricominciare.");
       session = { tabId: await this.ports.createTab(url, ownerId), ownerUrl: owner.url, url, createdAt: this.ports.now() };
-      sessions[key] = session;
-      await this.ports.save(sessions);
+      sessions2[key] = session;
+      await this.ports.save(sessions2);
     }
     const tab = await this.ports.getTab(session.tabId).catch(() => null);
     if (!tab || !sameFilecryptContainer(tab.url, url)) {
@@ -3117,7 +4260,7 @@ var FilecryptSessions = class {
     const response = await this.ports.send(session.tabId, { target: "filecrypt", action: "read" }).catch(() => null);
     if (!response) {
       session.unavailableSince ??= this.ports.now();
-      await this.ports.save(sessions);
+      await this.ports.save(sessions2);
       if (this.ports.now() - session.unavailableSince > config_default2.readyTimeoutMs) {
         throw new Error("Filecrypt non risponde. Ricarica JSpider e riprova lo sblocco.");
       }
@@ -3125,7 +4268,7 @@ var FilecryptSessions = class {
     }
     if (session.unavailableSince !== void 0) {
       delete session.unavailableSince;
-      await this.ports.save(sessions);
+      await this.ports.save(sessions2);
     }
     if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura Filecrypt non riuscita.");
     if (response.data.state === "ready") {
@@ -3288,7 +4431,7 @@ var TmdbGenreCatalog = class {
   load(kind, request2) {
     const cached = this.catalogs.get(kind);
     if (cached) return cached;
-    const pending = Promise.resolve().then(() => request2("/genre/" + kind + "/list", { language: "it-IT" })).then((raw) => {
+    const pending3 = Promise.resolve().then(() => request2("/genre/" + kind + "/list", { language: "it-IT" })).then((raw) => {
       const genres = raw !== null && typeof raw === "object" ? raw.genres : null;
       if (!Array.isArray(genres)) throw new Error("Catalogo generi TMDB non valido.");
       const names = /* @__PURE__ */ new Map();
@@ -3304,8 +4447,8 @@ var TmdbGenreCatalog = class {
       this.catalogs.delete(kind);
       return /* @__PURE__ */ new Map();
     });
-    this.catalogs.set(kind, pending);
-    return pending;
+    this.catalogs.set(kind, pending3);
+    return pending3;
   }
 };
 function withTmdbGenres(result2, catalog) {
@@ -3534,8 +4677,8 @@ var labels = {
 function record(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
-function relativePath(value, prefix) {
-  if (typeof value !== "string" || !prefix.test(value) || value.includes("..") || value.includes("\\")) return null;
+function relativePath(value, prefix2) {
+  if (typeof value !== "string" || !prefix2.test(value) || value.includes("..") || value.includes("\\")) return null;
   return value;
 }
 function finiteValue(value) {
@@ -3695,10 +4838,10 @@ function normalize2(value) {
 }
 function safeUrl(path, mediaKind) {
   if (typeof path !== "string" || !path.startsWith("/it/")) return null;
-  const prefix = mediaKind === "movie" ? "/it/film/" : "/it/serie-tv/";
+  const prefix2 = mediaKind === "movie" ? "/it/film/" : "/it/serie-tv/";
   try {
     const url = new URL(path, "https://www.justwatch.com");
-    return url.origin === "https://www.justwatch.com" && url.pathname.startsWith(prefix) && !url.username && !url.password && !url.search && !url.hash ? url.toString() : null;
+    return url.origin === "https://www.justwatch.com" && url.pathname.startsWith(prefix2) && !url.username && !url.password && !url.search && !url.hash ? url.toString() : null;
   } catch {
     return null;
   }
@@ -3811,6 +4954,7 @@ var OmdbClient = class {
 };
 
 // src/domain/follow-season.ts
+init_archive_links();
 var HOST_TOKENS = {
   "filestore.me": "filestore",
   "terabytez.org": "terabytez"
@@ -4166,7 +5310,7 @@ var QuickWorkflowLogStore = class {
     if (document !== void 0) await this.storage.remove(STORAGE_KEY2);
     return null;
   }
-  start(workflowName, articleUrl, follow, followRun) {
+  start(workflowName, articleUrl, follow, followRun, sources) {
     const sourceUrl2 = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl2) {
       throw new Error("L\u2019articolo Segui non corrisponde all\u2019articolo Quick Workflow.");
@@ -4178,6 +5322,7 @@ var QuickWorkflowLogStore = class {
         runId,
         workflowName,
         sourceUrl: sourceUrl2,
+        ...sources ? { sources: serializable(sources) } : {},
         ...follow ? { follow: serializable({ ...follow, sourceUrl: sourceUrl2 }) } : {},
         fileName: follow ? createFollowLogFilename(follow, timestamp2) : createWorkflowLogFilename(workflowName, timestamp2),
         ...follow && followRun ? { followRun: serializable(followRun) } : {},
@@ -4322,6 +5467,12 @@ function requireQuickWorkflowFollow(message) {
 }
 async function handle(message, sender) {
   if (message.target !== "background") throw new Error("Destinazione messaggio non valida.");
+  if (message.action === "search.progress") return receiveSearchProgress(message.requestId, sender.tab?.id);
+  if (message.action === "search.start") return startGlobalSearch(message.query);
+  if (message.action === "search.get") return getGlobalSearch(String(message.id ?? ""));
+  if (message.action === "search.cancel") return cancelGlobalSearch(String(message.id ?? ""));
+  if (message.action === "search.unlock") return unlockSearchArticle(String(message.id ?? ""), String(message.offerId ?? ""));
+  if (message.action === "search.import") return importSearchSelection(String(message.id ?? ""), Array.isArray(message.offerIds) ? message.offerIds : []);
   if (message.action?.startsWith("filecrypt.")) {
     const action = message.action.slice("filecrypt.".length);
     if (action !== "prepare" && action !== "check" && action !== "focus" && action !== "cancel") {
@@ -4345,6 +5496,8 @@ async function handle(message, sender) {
   }
   if (message.action === "page.forward") {
     const request2 = message.request && typeof message.request === "object" ? message.request : { action: "" };
+    const collectionId = request2.data?.collectionId;
+    if (typeof collectionId === "string") return handleCollectionPage(collectionId, request2.action, Array.isArray(request2.data?.variantKeys) ? request2.data.variantKeys : []);
     return forwardPageMessage(
       sender.tab?.id,
       request2,
@@ -4398,6 +5551,11 @@ async function handle(message, sender) {
   if (message.action === "taskflow.quickWorkflow") {
     const sourceUrl2 = requireArticleSourceUrl(message.sourceUrl);
     const follow = requireQuickWorkflowFollow(message);
+    let sources;
+    if (typeof message.collectionId === "string") {
+      if (follow) throw new Error("Segui stagione non \xE8 disponibile per raccolte multisorgente.");
+      sources = await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
+    }
     let followHistoryError;
     if (follow) {
       try {
@@ -4414,7 +5572,7 @@ async function handle(message, sender) {
         workflow: message.workflow,
         ...isRecord8(message.followSelection) && Array.isArray(message.followSelection.variants) ? { selection: message.followSelection } : {}
       }) : void 0;
-      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow, followRun);
+      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow, followRun, sources);
     } catch {
     }
     const appendLog = async (event) => {
@@ -4485,6 +5643,7 @@ async function handle(message, sender) {
     return { presets: await taskflow.getPresets() };
   }
   if (message.action === "taskflow.loadPackages") {
+    if (typeof message.collectionId === "string") await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
     if (!Array.isArray(message.variants) || !Array.isArray(message.hosts)) {
       throw new Error("Dati package TaskFlow non validi.");
     }
@@ -4500,6 +5659,7 @@ async function handle(message, sender) {
 }
 
 // src/background/index.ts
+installActionSearchMenu();
 chrome.action.onClicked.addListener((tab) => {
   void handleActionClick(tab, {
     sendMessage: (tabId, message) => chrome.tabs.sendMessage(tabId, message)

@@ -102,6 +102,7 @@ interface ThanksResponse {
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => element<HTMLInputElement>(id);
 const select = (id: string) => element<HTMLSelectElement>(id);
+const collectionId = new URLSearchParams(location.search).get('collection');
 let snapshot: PageSnapshot | null = null;
 let selectedKeys: string[] = [];
 let explicitlyAdjusted = false;
@@ -253,7 +254,7 @@ function executeWorkflow<T>(action: string, data: Record<string, unknown>): Prom
 }
 
 async function page<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
-  return background<T>('page.forward', { request: { action, data } });
+  return background<T>('page.forward', { request: { action, data: { ...data, ...(collectionId ? { collectionId } : {}) } } });
 }
 
 function status(message: string, error = false): void {
@@ -285,6 +286,7 @@ function selectedHosts(): Array<'filestore.me' | 'terabytez.org'> {
 }
 
 function followAvailability(): FollowAvailability {
+  if (collectionId) return { available: false, reason: 'Segui stagione non è disponibile nelle raccolte da ricerca globale.' };
   return resolveFollowSeasonAvailability({
     metadata,
     variants: selectedVariants(),
@@ -454,6 +456,12 @@ function renderVersions(): void {
     if (variant.locked) reason.textContent += ' Ringrazia l’articolo per sbloccare i link.';
     if (variant.linkError) reason.textContent += ` ${variant.linkError}`;
     card.append(label, technical);
+    if (collectionId && variant.articleUrl) {
+      const origin = document.createElement('a');
+      origin.href = variant.articleUrl; origin.target = '_blank'; origin.rel = 'noopener noreferrer';
+      origin.textContent = 'Articolo sorgente · ' + new URL(variant.articleUrl).hostname;
+      card.append(origin);
+    }
     if (ambiguity) card.append(ambiguity);
     card.append(reason);
     const availability = renderLinkAvailability(document, variant.links);
@@ -665,7 +673,14 @@ async function readSnapshot(action = 'snapshot'): Promise<void> {
   status('Lettura della scheda e delle versioni…');
   const fresh = await page<PageSnapshot>(action);
   const previousIdentity = snapshot ? `${snapshot.siteId}:${snapshot.sourceUrl}` : '';
+  const initialCollection = collectionId && snapshot === null;
   snapshot = fresh;
+  if (collectionId) {
+    if (initialCollection) selectedKeys = fresh.variants.map(variant => variant.key);
+    explicitlyAdjusted = true;
+    input('filestore').checked = false; input('filestore').disabled = true;
+    input('terabytez').checked = true; input('terabytez').disabled = true;
+  }
   clearTmdbSelection();
   if (previousIdentity && previousIdentity !== `${fresh.siteId}:${fresh.sourceUrl}`) {
     selectedKeys = []; explicitlyAdjusted = false; manualPassword = null;
@@ -679,7 +694,7 @@ async function readSnapshot(action = 'snapshot'): Promise<void> {
   if (!input('workflow-name').value) input('workflow-name').value = normalizeWorkflowName(`${fresh.title}_${fresh.year}`);
   element('thanks-hint').textContent = fresh.thanksHint ?? 'Le versioni già sbloccate vengono saltate.';
   renderVersions();
-  status('Scheda aggiornata.');
+  status(fresh.warnings?.length ? fresh.warnings.join(' ') : 'Scheda aggiornata.', Boolean(fresh.warnings?.length));
   if (settings?.tmdbConfigured) element('search-status').textContent = 'Ricerca TMDB tramite IMDb in corso…';
   try {
     const result = await tmdbResultGate.run(() => autoSearchSnapshot(
@@ -731,6 +746,14 @@ async function initializeOverlayWidth(): Promise<void> {
   }, () => page('overlay.status'));
 }
 
+element('global-search').addEventListener('click', () => {
+  const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
+    && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
+  const params = new URLSearchParams({ title: input('title').value, year: input('year').value, mediaKind: select('kind').value, profile: select('profile').value, limitMbps: input('limit').value || '0', imdbId: (sameTitle ? snapshot?.imdbId : '') ?? '' });
+  const seasons = [...new Set(selectedVariants().flatMap(variant => variant.season === undefined ? [] : [variant.season]))];
+  if (seasons.length === 1) params.set('season', String(seasons[0]));
+  void chrome.tabs.create({ url: chrome.runtime.getURL('search.html?' + params.toString()) });
+});
 element('refresh').addEventListener('click', () => void readSnapshot('refresh').catch((reason) => status(reason.message, true)));
 select('profile').addEventListener('change', () => { explicitlyAdjusted = false; renderVersions(); });
 input('limit').addEventListener('input', () => {
@@ -901,6 +924,7 @@ element('quick-workflow').addEventListener('click', () => {
       startError: { message?: string } | null;
     }>('taskflow.quickWorkflow', {
       variants, hosts, autodownload, sourceUrl,
+      ...(collectionId ? { collectionId } : {}),
       ...(follow ? { follow, followSelection: {
         siteId: snapshot?.siteId, siteName: snapshot?.siteName, variants: selectedForFollow,
         recommendationProfile: select('profile').value,
@@ -938,6 +962,7 @@ element('load-packages').addEventListener('click', () => {
       outcomes: unknown[];
     }>('taskflow.loadPackages', {
       variants, hosts,
+      ...(collectionId ? { collectionId } : {}),
     });
     await customElements.whenDefined('taskflow-ui');
     const ui = document.createElement('taskflow-ui') as unknown as TaskFlowCreateRuntime & HTMLElement;

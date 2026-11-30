@@ -28,7 +28,7 @@ export function parseHdiArticle(document: Document, value: string, definition: S
     const button = [...(seasonPanel ?? picker).querySelectorAll('.dl-picker__version[data-dl-quality]')]
       .find(node => node.getAttribute('data-dl-quality') === quality);
     const packageName = panel.getAttribute('data-dl-package')?.trim() || button?.getAttribute('title')?.trim();
-    const label = button?.getAttribute('title')?.trim() || packageName;
+    const label = [button?.getAttribute('title')?.trim(), packageName].filter(Boolean).join(' ');
     if (!label) throw new Error('Nome versione HDItaliaBits mancante.');
     const copy = document.cloneNode(true) as Document;
     copy.querySelector(profile.titleSelector)!.textContent = label;

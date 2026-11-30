@@ -58,8 +58,7 @@ Quando esiste `config.local.json` nella radice, la build locale lo copia in
 I siti supportati sono isolati in `src/sites/<site-id>/`. Origini esatte e
 pattern delle pagine vengono dichiarati una sola volta in
 `src/sites/catalog.json`; la build valida il catalogo e genera le parti del
-manifest distribuito specifiche dei siti. I provider MultiSearch sono
-volutamente esclusi da questa release.
+manifest distribuito specifiche dei siti. La [Ricerca globale](docs/global-search.it.md) usa le ricerche interne dei siti e apre una pagina dedicata per confrontare e importare le versioni selezionate.
 
 JSpider incorpora una revisione verificata della WebUI TaskFlow per mantenere
 compatibile con Manifest V3 il ramo TaskFlow Create precompilato. Le

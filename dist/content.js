@@ -1,163 +1,11 @@
 "use strict";
 (() => {
-  // src/sites/catalog.json
-  var catalog_default = [
-    {
-      siteId: "titanhd",
-      siteName: "TitanHD",
-      origins: [
-        "https://titanhd.space"
-      ],
-      articleMatches: [
-        "https://titanhd.space/catalogo/*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "laforestaincantata",
-      siteName: "La Foresta Incantata",
-      origins: [
-        "https://laforestaincantata.me"
-      ],
-      articleMatches: [
-        "https://laforestaincantata.me/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "ddlitalia",
-      siteName: "DDLItalia",
-      origins: [
-        "https://www.ddlitalia.biz"
-      ],
-      articleMatches: [
-        "https://www.ddlitalia.biz/*.html"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "oltreilparadiso",
-      siteName: "Oltre il Paradiso",
-      origins: [
-        "https://oltreilparadiso.fans"
-      ],
-      articleMatches: [
-        "https://oltreilparadiso.fans/*.html"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "clubnews",
-      siteName: "ClubNews",
-      origins: [
-        "https://clubnews.biz",
-        "https://www.clubnews.biz"
-      ],
-      articleMatches: [
-        "https://clubnews.biz/*.html",
-        "https://clubnews.biz/index.php*",
-        "https://www.clubnews.biz/*.html",
-        "https://www.clubnews.biz/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "ctrlhits",
-      siteName: "CtrlHits",
-      origins: [
-        "https://ctrlhits.online"
-      ],
-      articleMatches: [
-        "https://ctrlhits.online/*.html",
-        "https://ctrlhits.online/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "mondowarezz",
-      siteName: "MondoWarezz",
-      origins: [
-        "https://mondowarezz.cz"
-      ],
-      articleMatches: [
-        "https://mondowarezz.cz/*.html",
-        "https://mondowarezz.cz/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "lostplanet",
-      siteName: "LostPlanet",
-      origins: [
-        "https://lostplanet.online"
-      ],
-      articleMatches: [
-        "https://lostplanet.online/*.html",
-        "https://lostplanet.online/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    },
-    {
-      siteId: "hditaliabits",
-      siteName: "HDItaliaBits",
-      origins: [
-        "https://hditaliabits.online"
-      ],
-      articleMatches: [
-        "https://hditaliabits.online/*.html",
-        "https://hditaliabits.online/index.php*"
-      ],
-      searchMatches: [],
-      capabilities: {
-        article: true,
-        search: false
-      }
-    }
-  ];
-
-  // src/sites/catalog.ts
-  var siteDefinitions = catalog_default;
-  function requireSiteDefinition(siteId) {
-    const definition9 = siteDefinitions.find((candidate) => candidate.siteId === siteId);
-    if (!definition9) throw new Error(`Unknown site definition: ${siteId}`);
-    return definition9;
-  }
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __esm = (fn, res) => function __init() {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  };
 
   // src/domain/release-identity.ts
-  var clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-  var normalize = (value) => clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
     const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
     const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
@@ -185,216 +33,16 @@
   function potentialMatch(left, right) {
     return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
   }
-
-  // src/sites/video-scope.config.json
-  var video_scope_config_default = {
-    nonVideoPaths: [
-      "/software/",
-      "/sezione-software/",
-      "/software-",
-      "/audio-software/",
-      "/audio-software-samples/",
-      "/video-software/",
-      "/libri/",
-      "/libreria/",
-      "/ebooks/",
-      "/e-books/",
-      "/ebook/",
-      "/fumetti/",
-      "/manga/",
-      "/riviste/",
-      "/audiolibri/",
-      "/audiobook/",
-      "/giochi/",
-      "/sezione-giochi/",
-      "/giochi-",
-      "/videogiochi/",
-      "/games/",
-      "/admin/",
-      "/account/",
-      "/login/",
-      "/logout/"
-    ]
-  };
-
-  // src/sites/video-scope.ts
-  var isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix) => path.toLowerCase().startsWith(prefix));
-  var hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
-  var isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
-  var hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
-  function videoMediaKind(label, preferred, knownVideo, report) {
-    if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
-    return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
-  }
-
-  // src/sites/dle/urls.ts
-  function createUrlPolicy(definition9, profile) {
-    const canonicalOrigin = definition9.origins[0];
-    const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
-    const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix) => path.includes(prefix));
-    const kind = (path) => {
-      if (excluded(path)) return null;
-      if (profile.tvPaths.some((prefix) => path.startsWith(prefix))) return "tv";
-      if (profile.moviePaths.some((prefix) => path.startsWith(prefix))) return "movie";
-      return null;
-    };
-    function checked(value, legacy = false) {
-      const url = new URL(value);
-      if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
-        throw new Error("Origine " + definition9.siteName + " non autorizzata.");
-      }
-      return url;
+  var clean, normalize;
+  var init_release_identity = __esm({
+    "src/domain/release-identity.ts"() {
+      "use strict";
+      clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+      normalize = (value) => clean(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     }
-    function id(value) {
-      const url = new URL(value);
-      return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
-    }
-    function normalize2(value, legacy = false) {
-      const url = checked(value, legacy);
-      if (url.pathname === "/index.php") {
-        const ids = url.searchParams.getAll("newsid");
-        if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
-          throw new Error("Apri un articolo " + definition9.siteName + ".");
-        }
-        return canonicalOrigin + "/index.php?newsid=" + ids[0];
-      }
-      if (!id(value) || excluded(url.pathname)) {
-        throw new Error("Apri un articolo video di " + definition9.siteName + ".");
-      }
-      return canonicalOrigin + url.pathname;
-    }
-    function mediaKind(document2, value, label = "", report = false) {
-      const fromPath = kind(new URL(value).pathname);
-      const categories = /* @__PURE__ */ new Set();
-      const videoPath = (path) => (profile.videoPaths ?? []).some((prefix) => path.startsWith(prefix));
-      let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
-      for (const anchor of document2.querySelectorAll(profile.categorySelector)) {
-        try {
-          const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
-          if (excluded(url.pathname)) throw new Error("category_excluded");
-          knownVideo ||= videoPath(url.pathname);
-          const match = kind(url.pathname);
-          if (match) categories.add(match);
-        } catch (reason) {
-          if (reason instanceof Error && reason.message === "category_excluded") {
-            throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
-          }
-        }
-      }
-      const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
-      return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
-    }
-    return { normalize: normalize2, kind, id, checked, mediaKind, canonicalOrigin };
-  }
-
-  // src/domain/archive-links.ts
-  var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
-  function normalizeArchiveUrl(value) {
-    if (typeof value !== "string") return null;
-    try {
-      const url = new URL(value);
-      const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
-      const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
-      const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
-      if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
-        return null;
-      }
-      return directArchive || bareFileId ? url.href : null;
-    } catch {
-      return null;
-    }
-  }
-
-  // src/collectors/keeplinks/config.json
-  var config_default = {
-    origins: [
-      "https://www.keeplinks.org",
-      "https://keeplinks.org"
-    ],
-    matches: [
-      "https://www.keeplinks.org/p*/*",
-      "https://keeplinks.org/p*/*"
-    ],
-    containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-    captchaPath: "/coolcaptcha/captcha.php",
-    timeoutMs: 12e3,
-    maxHtmlBytes: 2097152,
-    maxImageBytes: 262144
-  };
-
-  // src/collectors/keeplinks/protocol.ts
-  function normalizeKeeplinksUrl(value) {
-    if (typeof value !== "string") return null;
-    try {
-      const url = new URL(value);
-      if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
-      return config_default.origins[0] + url.pathname;
-    } catch {
-      return null;
-    }
-  }
-
-  // src/collectors/filecrypt/config.json
-  var config_default2 = {
-    origins: [
-      "https://filecrypt.cc",
-      "https://www.filecrypt.cc",
-      "https://filecrypt.co",
-      "https://www.filecrypt.co",
-      "https://filecrypt.to",
-      "https://www.filecrypt.to"
-    ],
-    matches: [
-      "https://filecrypt.cc/Container/*",
-      "https://www.filecrypt.cc/Container/*",
-      "https://filecrypt.co/Container/*",
-      "https://www.filecrypt.co/Container/*",
-      "https://filecrypt.to/Container/*",
-      "https://www.filecrypt.to/Container/*"
-    ],
-    containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
-    maxPayloadBytes: 2097152,
-    maxLinks: 1e4,
-    pollMs: 1500,
-    sessionTimeoutMs: 3e5,
-    readyTimeoutMs: 15e3
-  };
-
-  // src/collectors/filecrypt/protocol.ts
-  function normalizeFilecryptUrl(value) {
-    if (typeof value !== "string") return null;
-    try {
-      const url = new URL(value);
-      if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
-      return url.origin + url.pathname;
-    } catch {
-      return null;
-    }
-  }
-
-  // src/collectors/registry.ts
-  function resolveCollector(value) {
-    const keeplinks = normalizeKeeplinksUrl(value);
-    if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
-    const filecrypt = normalizeFilecryptUrl(value);
-    return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
-  }
-  function normalizeInteractiveCollectorUrl(value) {
-    return resolveCollector(value)?.url ?? null;
-  }
+  });
 
   // src/domain/technical.ts
-  var RESOLUTION_PROFILES = [
-    { maxWidth: 640, maxHeight: 360, resolution: 360 },
-    { maxWidth: 864, maxHeight: 480, resolution: 480 },
-    { maxWidth: 776, maxHeight: 592, resolution: 576 },
-    { maxWidth: 960, maxHeight: 544, resolution: 540 },
-    { maxWidth: 1024, maxHeight: 576, resolution: 576 },
-    { maxWidth: 1332, maxHeight: 720, resolution: 720 },
-    { maxWidth: 1998, maxHeight: 1080, resolution: 1080 },
-    { maxWidth: 2664, maxHeight: 1440, resolution: 1440 },
-    { maxWidth: 4096, maxHeight: 2160, resolution: 2160 }
-  ];
   function resolutionFromDimensions(width, height) {
     if (width === null || height === null || width <= 0 || height <= 0) return null;
     return RESOLUTION_PROFILES.find(
@@ -478,8 +126,9 @@
     const depth = String(video["bit depth"] ?? summary).match(/\b(8|10|12)\s*bits?\b/i);
     const width = Number((video.width ?? "").replace(/\D/g, "")) || null;
     const height = Number((video.height ?? "").replace(/\D/g, "")) || null;
-    const namedResolution = Number(label.match(/\b(2160|1080|720|576|480)p\b/i)?.[1]);
-    const resolution = resolutionFromDimensions(width, height) ?? namedResolution ?? (/\b4K\b/i.test(label) ? 2160 : null);
+    const named = label.match(/(?:\b|FHD)(2160|1080|720|576|480)p\b/i)?.[1];
+    const namedResolution = named ? Number(named) : null;
+    const resolution = resolutionFromDimensions(width, height) ?? namedResolution ?? (/\b(?:4K)+\b/i.test(label) ? 2160 : null);
     const videoBytes = parseQuantity(video["stream size"], "bytes", italianReport);
     const duration = parseDuration(video.duration ?? general.duration);
     const explicitVideoBitrate = parseQuantity(video["bit rate"] ?? video["nominal bit rate"], "bitrate") ?? parseQuantity(summary, "bitrate");
@@ -515,6 +164,23 @@
       bitrateEstimated: explicitVideoBitrate === null && videoBitrate !== null
     };
   }
+  var RESOLUTION_PROFILES;
+  var init_technical = __esm({
+    "src/domain/technical.ts"() {
+      "use strict";
+      RESOLUTION_PROFILES = [
+        { maxWidth: 640, maxHeight: 360, resolution: 360 },
+        { maxWidth: 864, maxHeight: 480, resolution: 480 },
+        { maxWidth: 776, maxHeight: 592, resolution: 576 },
+        { maxWidth: 960, maxHeight: 544, resolution: 540 },
+        { maxWidth: 1024, maxHeight: 576, resolution: 576 },
+        { maxWidth: 1332, maxHeight: 720, resolution: 720 },
+        { maxWidth: 1998, maxHeight: 1080, resolution: 1080 },
+        { maxWidth: 2664, maxHeight: 1440, resolution: 1440 },
+        { maxWidth: 4096, maxHeight: 2160, resolution: 2160 }
+      ];
+    }
+  });
 
   // src/domain/text-report.ts
   function domText(node) {
@@ -588,9 +254,456 @@ ${value}
       fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null
     };
   }
+  var init_text_report = __esm({
+    "src/domain/text-report.ts"() {
+      "use strict";
+      init_technical();
+    }
+  });
+
+  // src/sites/catalog.json
+  var catalog_default;
+  var init_catalog = __esm({
+    "src/sites/catalog.json"() {
+      catalog_default = [
+        {
+          siteId: "titanhd",
+          siteName: "TitanHD",
+          origins: [
+            "https://titanhd.space"
+          ],
+          articleMatches: [
+            "https://titanhd.space/catalogo/*"
+          ],
+          searchMatches: [
+            "https://titanhd.space/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "laforestaincantata",
+          siteName: "La Foresta Incantata",
+          origins: [
+            "https://laforestaincantata.me"
+          ],
+          articleMatches: [
+            "https://laforestaincantata.me/index.php*"
+          ],
+          searchMatches: [
+            "https://laforestaincantata.me/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "ddlitalia",
+          siteName: "DDLItalia",
+          origins: [
+            "https://www.ddlitalia.biz"
+          ],
+          articleMatches: [
+            "https://www.ddlitalia.biz/*.html"
+          ],
+          searchMatches: [
+            "https://www.ddlitalia.biz/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "oltreilparadiso",
+          siteName: "Oltre il Paradiso",
+          origins: [
+            "https://oltreilparadiso.fans"
+          ],
+          articleMatches: [
+            "https://oltreilparadiso.fans/*.html"
+          ],
+          searchMatches: [
+            "https://oltreilparadiso.fans/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "clubnews",
+          siteName: "ClubNews",
+          origins: [
+            "https://clubnews.biz",
+            "https://www.clubnews.biz"
+          ],
+          articleMatches: [
+            "https://clubnews.biz/*.html",
+            "https://clubnews.biz/index.php*",
+            "https://www.clubnews.biz/*.html",
+            "https://www.clubnews.biz/index.php*"
+          ],
+          searchMatches: [
+            "https://clubnews.biz/*",
+            "https://www.clubnews.biz/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "ctrlhits",
+          siteName: "CtrlHits",
+          origins: [
+            "https://ctrlhits.online"
+          ],
+          articleMatches: [
+            "https://ctrlhits.online/*.html",
+            "https://ctrlhits.online/index.php*"
+          ],
+          searchMatches: [
+            "https://ctrlhits.online/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "mondowarezz",
+          siteName: "MondoWarezz",
+          origins: [
+            "https://mondowarezz.cz"
+          ],
+          articleMatches: [
+            "https://mondowarezz.cz/*.html",
+            "https://mondowarezz.cz/index.php*"
+          ],
+          searchMatches: [
+            "https://mondowarezz.cz/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "lostplanet",
+          siteName: "LostPlanet",
+          origins: [
+            "https://lostplanet.online"
+          ],
+          articleMatches: [
+            "https://lostplanet.online/*.html",
+            "https://lostplanet.online/index.php*"
+          ],
+          searchMatches: [
+            "https://lostplanet.online/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        },
+        {
+          siteId: "hditaliabits",
+          siteName: "HDItaliaBits",
+          origins: [
+            "https://hditaliabits.online"
+          ],
+          articleMatches: [
+            "https://hditaliabits.online/*.html",
+            "https://hditaliabits.online/index.php*"
+          ],
+          searchMatches: [
+            "https://hditaliabits.online/*"
+          ],
+          capabilities: {
+            article: true,
+            search: true
+          }
+        }
+      ];
+    }
+  });
+
+  // src/sites/catalog.ts
+  function requireSiteDefinition(siteId) {
+    const definition9 = siteDefinitions.find((candidate) => candidate.siteId === siteId);
+    if (!definition9) throw new Error(`Unknown site definition: ${siteId}`);
+    return definition9;
+  }
+  var siteDefinitions;
+  var init_catalog2 = __esm({
+    "src/sites/catalog.ts"() {
+      "use strict";
+      init_catalog();
+      siteDefinitions = catalog_default;
+    }
+  });
+
+  // src/sites/video-scope.config.json
+  var video_scope_config_default;
+  var init_video_scope_config = __esm({
+    "src/sites/video-scope.config.json"() {
+      video_scope_config_default = {
+        nonVideoPaths: [
+          "/software/",
+          "/sezione-software/",
+          "/software-",
+          "/audio-software/",
+          "/audio-software-samples/",
+          "/video-software/",
+          "/libri/",
+          "/libreria/",
+          "/ebooks/",
+          "/e-books/",
+          "/ebook/",
+          "/fumetti/",
+          "/manga/",
+          "/riviste/",
+          "/audiolibri/",
+          "/audiobook/",
+          "/giochi/",
+          "/sezione-giochi/",
+          "/giochi-",
+          "/videogiochi/",
+          "/games/",
+          "/admin/",
+          "/account/",
+          "/login/",
+          "/logout/"
+        ]
+      };
+    }
+  });
+
+  // src/sites/video-scope.ts
+  function videoMediaKind(label, preferred, knownVideo, report) {
+    if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+    return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
+  }
+  var isNonVideoPath, hasVideoReport, isEpisodicTitle, hasVideoReleaseHint;
+  var init_video_scope = __esm({
+    "src/sites/video-scope.ts"() {
+      "use strict";
+      init_release_identity();
+      init_video_scope_config();
+      isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix) => path.toLowerCase().startsWith(prefix));
+      hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
+      isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
+      hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
+    }
+  });
+
+  // src/sites/dle/urls.ts
+  function createUrlPolicy(definition9, profile) {
+    const canonicalOrigin = definition9.origins[0];
+    const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
+    const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix) => path.includes(prefix));
+    const kind = (path) => {
+      if (excluded(path)) return null;
+      if (profile.tvPaths.some((prefix) => path.startsWith(prefix))) return "tv";
+      if (profile.moviePaths.some((prefix) => path.startsWith(prefix))) return "movie";
+      return null;
+    };
+    function checked(value, legacy = false) {
+      const url = new URL(value);
+      if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
+        throw new Error("Origine " + definition9.siteName + " non autorizzata.");
+      }
+      return url;
+    }
+    function id(value) {
+      const url = new URL(value);
+      return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
+    }
+    function normalize2(value, legacy = false) {
+      const url = checked(value, legacy);
+      if (url.pathname === "/index.php") {
+        const ids = url.searchParams.getAll("newsid");
+        if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
+          throw new Error("Apri un articolo " + definition9.siteName + ".");
+        }
+        return canonicalOrigin + "/index.php?newsid=" + ids[0];
+      }
+      if (!id(value) || excluded(url.pathname)) {
+        throw new Error("Apri un articolo video di " + definition9.siteName + ".");
+      }
+      return canonicalOrigin + url.pathname;
+    }
+    function mediaKind(document2, value, label = "", report = false) {
+      const fromPath = kind(new URL(value).pathname);
+      const categories = /* @__PURE__ */ new Set();
+      const videoPath = (path) => (profile.videoPaths ?? []).some((prefix) => path.startsWith(prefix));
+      let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
+      for (const anchor of document2.querySelectorAll(profile.categorySelector)) {
+        try {
+          const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
+          if (excluded(url.pathname)) throw new Error("category_excluded");
+          knownVideo ||= videoPath(url.pathname);
+          const match = kind(url.pathname);
+          if (match) categories.add(match);
+        } catch (reason) {
+          if (reason instanceof Error && reason.message === "category_excluded") {
+            throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
+          }
+        }
+      }
+      const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
+      return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
+    }
+    return { normalize: normalize2, kind, id, checked, mediaKind, canonicalOrigin };
+  }
+  var init_urls = __esm({
+    "src/sites/dle/urls.ts"() {
+      "use strict";
+      init_video_scope();
+    }
+  });
+
+  // src/domain/archive-links.ts
+  function normalizeArchiveUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
+      const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
+      const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
+      if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
+        return null;
+      }
+      return directArchive || bareFileId ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+  function selectArchiveLinks(values, hosts) {
+    const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
+    return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
+  }
+  var ARCHIVE_HOSTS;
+  var init_archive_links = __esm({
+    "src/domain/archive-links.ts"() {
+      "use strict";
+      ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
+    }
+  });
+
+  // src/collectors/keeplinks/config.json
+  var config_default;
+  var init_config = __esm({
+    "src/collectors/keeplinks/config.json"() {
+      config_default = {
+        origins: [
+          "https://www.keeplinks.org",
+          "https://keeplinks.org"
+        ],
+        matches: [
+          "https://www.keeplinks.org/p*/*",
+          "https://keeplinks.org/p*/*"
+        ],
+        containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+        captchaPath: "/coolcaptcha/captcha.php",
+        timeoutMs: 12e3,
+        maxHtmlBytes: 2097152,
+        maxImageBytes: 262144
+      };
+    }
+  });
+
+  // src/collectors/keeplinks/protocol.ts
+  function normalizeKeeplinksUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+      return config_default.origins[0] + url.pathname;
+    } catch {
+      return null;
+    }
+  }
+  var init_protocol = __esm({
+    "src/collectors/keeplinks/protocol.ts"() {
+      "use strict";
+      init_config();
+      init_archive_links();
+    }
+  });
+
+  // src/collectors/filecrypt/config.json
+  var config_default2;
+  var init_config2 = __esm({
+    "src/collectors/filecrypt/config.json"() {
+      config_default2 = {
+        origins: [
+          "https://filecrypt.cc",
+          "https://www.filecrypt.cc",
+          "https://filecrypt.co",
+          "https://www.filecrypt.co",
+          "https://filecrypt.to",
+          "https://www.filecrypt.to"
+        ],
+        matches: [
+          "https://filecrypt.cc/Container/*",
+          "https://www.filecrypt.cc/Container/*",
+          "https://filecrypt.co/Container/*",
+          "https://www.filecrypt.co/Container/*",
+          "https://filecrypt.to/Container/*",
+          "https://www.filecrypt.to/Container/*"
+        ],
+        containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+        maxPayloadBytes: 2097152,
+        maxLinks: 1e4,
+        pollMs: 1500,
+        sessionTimeoutMs: 3e5,
+        readyTimeoutMs: 15e3
+      };
+    }
+  });
+
+  // src/collectors/filecrypt/protocol.ts
+  function normalizeFilecryptUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+      return url.origin + url.pathname;
+    } catch {
+      return null;
+    }
+  }
+  var init_protocol2 = __esm({
+    "src/collectors/filecrypt/protocol.ts"() {
+      "use strict";
+      init_config2();
+    }
+  });
+
+  // src/collectors/registry.ts
+  function resolveCollector(value) {
+    const keeplinks = normalizeKeeplinksUrl(value);
+    if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
+    const filecrypt = normalizeFilecryptUrl(value);
+    return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+  }
+  function normalizeInteractiveCollectorUrl(value) {
+    return resolveCollector(value)?.url ?? null;
+  }
+  var init_registry = __esm({
+    "src/collectors/registry.ts"() {
+      "use strict";
+      init_protocol();
+      init_protocol2();
+    }
+  });
 
   // src/sites/dle/read.ts
-  var clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
   function parseDleArticle(document2, value, definition9, profile) {
     const policy = createUrlPolicy(definition9, profile);
     let sourceUrl = policy.normalize(value);
@@ -671,16 +784,34 @@ ${value}
       warnings
     } };
   }
+  var clean2;
+  var init_read = __esm({
+    "src/sites/dle/read.ts"() {
+      "use strict";
+      init_archive_links();
+      init_registry();
+      init_text_report();
+      init_release_identity();
+      init_urls();
+      init_video_scope();
+      clean2 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    }
+  });
 
   // src/sites/dle/config.json
-  var config_default3 = {
-    maxRelated: 20,
-    concurrency: 3,
-    timeoutMs: 3e4,
-    thanksEndpoint: "/engine/ajax/thanks.php",
-    maxSearchPages: 2,
-    searchPageSize: 15
-  };
+  var config_default3;
+  var init_config3 = __esm({
+    "src/sites/dle/config.json"() {
+      config_default3 = {
+        maxRelated: 20,
+        concurrency: 3,
+        timeoutMs: 3e4,
+        thanksEndpoint: "/engine/ajax/thanks.php",
+        maxSearchPages: 2,
+        searchPageSize: 15
+      };
+    }
+  });
 
   // src/sites/dle/network.ts
   function createDleClient(document2, value, definition9, profile, reader = parseDleArticle) {
@@ -711,6 +842,14 @@ ${value}
     };
     return { request, read, readDocument: readDocument4 };
   }
+  var init_network = __esm({
+    "src/sites/dle/network.ts"() {
+      "use strict";
+      init_urls();
+      init_read();
+      init_config3();
+    }
+  });
 
   // src/sites/dle/article.ts
   function createDleAdapter(definition9, profile, reader = parseDleArticle) {
@@ -884,6 +1023,17 @@ ${value}
       thankSelected: thankSelected4
     };
   }
+  var init_article = __esm({
+    "src/sites/dle/article.ts"() {
+      "use strict";
+      init_release_identity();
+      init_urls();
+      init_read();
+      init_network();
+      init_video_scope();
+      init_config3();
+    }
+  });
 
   // src/sites/hditaliabits/read.ts
   function parseHdiArticle(document2, value, definition9, profile) {
@@ -909,7 +1059,7 @@ ${value}
       seen.add(suffix);
       const button = [...(seasonPanel ?? picker).querySelectorAll(".dl-picker__version[data-dl-quality]")].find((node) => node.getAttribute("data-dl-quality") === quality);
       const packageName = panel.getAttribute("data-dl-package")?.trim() || button?.getAttribute("title")?.trim();
-      const label = button?.getAttribute("title")?.trim() || packageName;
+      const label = [button?.getAttribute("title")?.trim(), packageName].filter(Boolean).join(" ");
       if (!label) throw new Error("Nome versione HDItaliaBits mancante.");
       const copy = document2.cloneNode(true);
       copy.querySelector(profile.titleSelector).textContent = label;
@@ -925,207 +1075,288 @@ ${value}
     });
     return { identity: primary.identity, snapshot: { ...primary.snapshot, variants, warnings: [...new Set(warnings)] } };
   }
+  var init_read2 = __esm({
+    "src/sites/hditaliabits/read.ts"() {
+      "use strict";
+      init_read();
+    }
+  });
 
   // src/sites/hditaliabits/profile.json
-  var profile_default = {
-    titleSelector: ".short-item .short-head h1",
-    bodySelector: ".short-item .full-text",
-    relatedSelector: ".oq-item a[href]",
-    thanksSelector: '#thx [onclick*="tanksForNews"], .dl-picker__locked [data-dl-action="thanks"]',
-    categorySelector: ".short-item .short-bottom a[href]",
-    moviePaths: [
-      "/film/"
-    ],
-    tvPaths: [
-      "/televisione-serie-tv/",
-      "/televisione-serie-tv/programmi-tv/",
-      "/programmi-tv/",
-      "/docuserie/"
-    ],
-    excludedPaths: [],
-    videoPaths: [
-      "/anime-e-cartoon/",
-      "/musica/video/",
-      "/documentari/",
-      "/sport/",
-      "/anime/"
-    ]
-  };
+  var profile_default;
+  var init_profile = __esm({
+    "src/sites/hditaliabits/profile.json"() {
+      profile_default = {
+        titleSelector: ".short-item .short-head h1",
+        bodySelector: ".short-item .full-text",
+        relatedSelector: ".oq-item a[href]",
+        thanksSelector: '#thx [onclick*="tanksForNews"], .dl-picker__locked [data-dl-action="thanks"]',
+        categorySelector: ".short-item .short-bottom a[href]",
+        moviePaths: [
+          "/film/"
+        ],
+        tvPaths: [
+          "/televisione-serie-tv/",
+          "/televisione-serie-tv/programmi-tv/",
+          "/programmi-tv/",
+          "/docuserie/"
+        ],
+        excludedPaths: [],
+        videoPaths: [
+          "/anime-e-cartoon/",
+          "/musica/video/",
+          "/documentari/",
+          "/sport/",
+          "/anime/"
+        ]
+      };
+    }
+  });
 
   // src/sites/hditaliabits/module.ts
-  var definition = requireSiteDefinition("hditaliabits");
-  var hdiItaliaBitsModule = {
-    definition,
-    article: createDleAdapter(definition, profile_default, parseHdiArticle)
-  };
+  var definition, hdiItaliaBitsModule;
+  var init_module = __esm({
+    "src/sites/hditaliabits/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article();
+      init_read2();
+      init_profile();
+      definition = requireSiteDefinition("hditaliabits");
+      hdiItaliaBitsModule = {
+        definition,
+        article: createDleAdapter(definition, profile_default, parseHdiArticle)
+      };
+    }
+  });
 
   // src/sites/clubnews/profile.json
-  var profile_default2 = {
-    titleSelector: "#news-title",
-    bodySelector: "#dle-content > .Dwrapper:first-child .entry-content",
-    relatedSelector: "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
-    thanksSelector: '#thx [onclick*="tanksForNews"]',
-    categorySelector: "#dle-content > .Dwrapper:first-child .section_bg > a[href]",
-    moviePaths: [
-      "/film/",
-      "/film-4k-uhd/",
-      "/film-4k-uhd-video-untouched/",
-      "/film-4k-uhd-bdrip-2160p/",
-      "/film-bluray-full-hdr-4k/",
-      "/sezione-film-hevc/",
-      "/micro-hd-1080p/",
-      "/micro-hd-720p/"
-    ],
-    tvPaths: [
-      "/sezione-serie-tv/",
-      "/serie-tv-hdtv/",
-      "/serie-tv-hevc/",
-      "/programmi-tv/"
-    ],
-    excludedPaths: [],
-    searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]",
-    videoPaths: [
-      "/anime-cartoni-animati/",
-      "/anime/",
-      "/streaming/",
-      "/documentari-sport/",
-      "/sezione-musica-audiovideo/video-musicali/"
-    ]
-  };
+  var profile_default2;
+  var init_profile2 = __esm({
+    "src/sites/clubnews/profile.json"() {
+      profile_default2 = {
+        titleSelector: "#news-title",
+        bodySelector: "#dle-content > .Dwrapper:first-child .entry-content",
+        relatedSelector: "#dle-content .relate2 a[href], #dle-content > .Dwrapper:first-child .entry-content a[href]",
+        thanksSelector: '#thx [onclick*="tanksForNews"]',
+        categorySelector: "#dle-content > .Dwrapper:first-child .section_bg > a[href]",
+        moviePaths: [
+          "/film/",
+          "/film-4k-uhd/",
+          "/film-4k-uhd-video-untouched/",
+          "/film-4k-uhd-bdrip-2160p/",
+          "/film-bluray-full-hdr-4k/",
+          "/sezione-film-hevc/",
+          "/micro-hd-1080p/",
+          "/micro-hd-720p/"
+        ],
+        tvPaths: [
+          "/sezione-serie-tv/",
+          "/serie-tv-hdtv/",
+          "/serie-tv-hevc/",
+          "/programmi-tv/"
+        ],
+        excludedPaths: [],
+        searchResultSelector: "#dle-content h2.basetitle .titledefault > a[href]",
+        videoPaths: [
+          "/anime-cartoni-animati/",
+          "/anime/",
+          "/streaming/",
+          "/documentari-sport/",
+          "/sezione-musica-audiovideo/video-musicali/"
+        ]
+      };
+    }
+  });
 
   // src/sites/clubnews/module.ts
-  var definition2 = requireSiteDefinition("clubnews");
-  var clubNewsModule = {
-    definition: definition2,
-    article: createDleAdapter(definition2, profile_default2)
-  };
+  var definition2, clubNewsModule;
+  var init_module2 = __esm({
+    "src/sites/clubnews/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article();
+      init_profile2();
+      definition2 = requireSiteDefinition("clubnews");
+      clubNewsModule = {
+        definition: definition2,
+        article: createDleAdapter(definition2, profile_default2)
+      };
+    }
+  });
 
   // src/sites/ctrlhits/profile.json
-  var profile_default3 = {
-    titleSelector: "#news-title",
-    bodySelector: "#thx",
-    relatedSelector: ".relate2 > li > a[href]",
-    thanksSelector: ".thanksbtn[onclick]",
-    categorySelector: ".postpadding > .desc a[href]",
-    moviePaths: [
-      "/films-sd/",
-      "/films-hd/",
-      "/films-uhd/"
-    ],
-    tvPaths: [
-      "/serie-tv/"
-    ],
-    excludedPaths: [],
-    videoPaths: [
-      "/anime/",
-      "/anime-hd/",
-      "/anime-sd/",
-      "/documentari/",
-      "/documentari-sport-tv/",
-      "/doc-sport-tv-dvd-sd/",
-      "/doc-sport-tv-hd/",
-      "/sport/",
-      "/teatro/",
-      "/teatro-dvdrip/",
-      "/teatro-dvd/",
-      "/concerti-video-hd/",
-      "/concerti-video-dvd-sd/"
-    ]
-  };
+  var profile_default3;
+  var init_profile3 = __esm({
+    "src/sites/ctrlhits/profile.json"() {
+      profile_default3 = {
+        titleSelector: "#news-title",
+        bodySelector: "#thx",
+        relatedSelector: ".relate2 > li > a[href]",
+        thanksSelector: ".thanksbtn[onclick]",
+        categorySelector: ".postpadding > .desc a[href]",
+        moviePaths: [
+          "/films-sd/",
+          "/films-hd/",
+          "/films-uhd/"
+        ],
+        tvPaths: [
+          "/serie-tv/"
+        ],
+        excludedPaths: [],
+        videoPaths: [
+          "/anime/",
+          "/anime-hd/",
+          "/anime-sd/",
+          "/documentari/",
+          "/documentari-sport-tv/",
+          "/doc-sport-tv-dvd-sd/",
+          "/doc-sport-tv-hd/",
+          "/sport/",
+          "/teatro/",
+          "/teatro-dvdrip/",
+          "/teatro-dvd/",
+          "/concerti-video-hd/",
+          "/concerti-video-dvd-sd/"
+        ]
+      };
+    }
+  });
 
   // src/sites/ctrlhits/module.ts
-  var definition3 = requireSiteDefinition("ctrlhits");
-  var ctrlHitsModule = {
-    definition: definition3,
-    article: createDleAdapter(definition3, profile_default3)
-  };
+  var definition3, ctrlHitsModule;
+  var init_module3 = __esm({
+    "src/sites/ctrlhits/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article();
+      init_profile3();
+      definition3 = requireSiteDefinition("ctrlhits");
+      ctrlHitsModule = {
+        definition: definition3,
+        article: createDleAdapter(definition3, profile_default3)
+      };
+    }
+  });
 
   // src/sites/mondowarezz/profile.json
-  var profile_default4 = {
-    titleSelector: "#dle-content article.full .fone",
-    bodySelector: "#dle-content article.full .locandina-short > #thx",
-    relatedSelector: "#dle-content article.full ul.relate2 > li > a",
-    thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
-    categorySelector: "#dle-content article.full .mw-info a",
-    moviePaths: [
-      "/films/",
-      "/films-uhd/"
-    ],
-    tvPaths: [
-      "/serie-tv/",
-      "/cartoni-anime/serie-animate/"
-    ],
-    excludedPaths: [],
-    videoPaths: [
-      "/cartoni-anime/",
-      "/documentari-sport-tv/",
-      "/documentari/",
-      "/sport/",
-      "/teatro/",
-      "/musica/concerti-video-hd/",
-      "/musica/concerti-video-dvd-sd/"
-    ]
-  };
+  var profile_default4;
+  var init_profile4 = __esm({
+    "src/sites/mondowarezz/profile.json"() {
+      profile_default4 = {
+        titleSelector: "#dle-content article.full .fone",
+        bodySelector: "#dle-content article.full .locandina-short > #thx",
+        relatedSelector: "#dle-content article.full ul.relate2 > li > a",
+        thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
+        categorySelector: "#dle-content article.full .mw-info a",
+        moviePaths: [
+          "/films/",
+          "/films-uhd/"
+        ],
+        tvPaths: [
+          "/serie-tv/",
+          "/cartoni-anime/serie-animate/"
+        ],
+        excludedPaths: [],
+        videoPaths: [
+          "/cartoni-anime/",
+          "/documentari-sport-tv/",
+          "/documentari/",
+          "/sport/",
+          "/teatro/",
+          "/musica/concerti-video-hd/",
+          "/musica/concerti-video-dvd-sd/"
+        ]
+      };
+    }
+  });
 
   // src/sites/mondowarezz/module.ts
-  var definition4 = requireSiteDefinition("mondowarezz");
-  var mondowarezzModule = {
-    definition: definition4,
-    article: createDleAdapter(definition4, profile_default4)
-  };
+  var definition4, mondowarezzModule;
+  var init_module4 = __esm({
+    "src/sites/mondowarezz/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article();
+      init_profile4();
+      definition4 = requireSiteDefinition("mondowarezz");
+      mondowarezzModule = {
+        definition: definition4,
+        article: createDleAdapter(definition4, profile_default4)
+      };
+    }
+  });
 
   // src/sites/lostplanet/profile.json
-  var profile_default5 = {
-    titleSelector: "#news-title",
-    bodySelector: "#dle-content article.story.full .story_c",
-    relatedSelector: "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
-    thanksSelector: '#dle-content article.story.full #thx [onclick*="tanksForNews"]',
-    categorySelector: "article.story.full .cat a[href]",
-    moviePaths: [
-      "/films-hd/",
-      "/films-uhd/",
-      "/films-sd/"
-    ],
-    tvPaths: [
-      "/serie-tv/",
-      "/programmi-tv/",
-      "/docuserie/"
-    ],
-    excludedPaths: [],
-    videoPaths: [
-      "/musica/video-hd-sd/",
-      "/documentari/",
-      "/sport/",
-      "/teatro/",
-      "/documentari-sport-tv-hd/",
-      "/documentari-sport-tv-sd/"
-    ]
-  };
+  var profile_default5;
+  var init_profile5 = __esm({
+    "src/sites/lostplanet/profile.json"() {
+      profile_default5 = {
+        titleSelector: "#news-title",
+        bodySelector: "#dle-content article.story.full .story_c",
+        relatedSelector: "#dle-content .related a[href], #dle-content .relate2 a[href], article.story.full .story_c a[href]",
+        thanksSelector: '#dle-content article.story.full #thx [onclick*="tanksForNews"]',
+        categorySelector: "article.story.full .cat a[href]",
+        moviePaths: [
+          "/films-hd/",
+          "/films-uhd/",
+          "/films-sd/"
+        ],
+        tvPaths: [
+          "/serie-tv/",
+          "/programmi-tv/",
+          "/docuserie/"
+        ],
+        excludedPaths: [],
+        videoPaths: [
+          "/musica/video-hd-sd/",
+          "/documentari/",
+          "/sport/",
+          "/teatro/",
+          "/documentari-sport-tv-hd/",
+          "/documentari-sport-tv-sd/"
+        ]
+      };
+    }
+  });
 
   // src/sites/lostplanet/module.ts
-  var definition5 = requireSiteDefinition("lostplanet");
-  var lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
+  var definition5, lostPlanetModule;
+  var init_module5 = __esm({
+    "src/sites/lostplanet/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article();
+      init_profile5();
+      definition5 = requireSiteDefinition("lostplanet");
+      lostPlanetModule = { definition: definition5, article: createDleAdapter(definition5, profile_default5) };
+    }
+  });
 
   // src/sites/oltreilparadiso/scope.json
-  var scope_default = {
-    moviePaths: [
-      "/film/"
-    ],
-    tvPaths: [
-      "/serie-tv/",
-      "/programmi-tv-spettacoli/programmitv/",
-      "/animazione-cartoon/serie-animate/"
-    ],
-    videoPaths: [
-      "/programmi-tv-spettacoli/",
-      "/animazione-cartoon/",
-      "/musica-e-canzoni/concerti/",
-      "/musica-e-canzoni/video-musicali/"
-    ]
-  };
+  var scope_default;
+  var init_scope = __esm({
+    "src/sites/oltreilparadiso/scope.json"() {
+      scope_default = {
+        moviePaths: [
+          "/film/"
+        ],
+        tvPaths: [
+          "/serie-tv/",
+          "/programmi-tv-spettacoli/programmitv/",
+          "/animazione-cartoon/serie-animate/"
+        ],
+        videoPaths: [
+          "/programmi-tv-spettacoli/",
+          "/animazione-cartoon/",
+          "/musica-e-canzoni/concerti/",
+          "/musica-e-canzoni/video-musicali/"
+        ]
+      };
+    }
+  });
 
   // src/sites/oltreilparadiso/urls.ts
-  var definition6 = requireSiteDefinition("oltreilparadiso");
   function normalizeArticleUrl(value) {
     const url = new URL(value);
     if (!definition6.origins.includes(url.origin) || url.username || url.password || url.port || (isNonVideoPath(url.pathname) || !/^\/(?:[a-z0-9-]+\/)*[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname))) {
@@ -1146,9 +1377,18 @@ ${value}
   function articleId(value) {
     return new URL(normalizeArticleUrl(value)).pathname.match(/\/(\d+)-[^/]+\.html$/)[1];
   }
+  var definition6;
+  var init_urls2 = __esm({
+    "src/sites/oltreilparadiso/urls.ts"() {
+      "use strict";
+      init_catalog2();
+      init_video_scope();
+      init_scope();
+      definition6 = requireSiteDefinition("oltreilparadiso");
+    }
+  });
 
   // src/sites/oltreilparadiso/read.ts
-  var clean3 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
   function plainText(node) {
     return domText(node).replace(/\[\/?(?:b|i|u)\]/gi, "").replace(/\[\/?(?:center|code|quote|spoiler)(?:[=\s][^\]]*)?\]/gi, "\n");
   }
@@ -1235,11 +1475,22 @@ ${value}
       }
     };
   }
+  var clean3;
+  var init_read3 = __esm({
+    "src/sites/oltreilparadiso/read.ts"() {
+      "use strict";
+      init_archive_links();
+      init_registry();
+      init_text_report();
+      init_urls2();
+      init_video_scope();
+      init_release_identity();
+      init_release_identity();
+      clean3 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    }
+  });
 
   // src/sites/oltreilparadiso/discovery.ts
-  var MAX_PAGES = 3;
-  var MAX_ARTICLES = 20;
-  var CONCURRENCY = 3;
   function searchUrl(primary, page) {
     const url = new URL("/index.php", primary.snapshot.sourceUrl);
     const title = primary.identity.title;
@@ -1308,11 +1559,19 @@ ${value}
     for (const result of results) if (result) pages.push(result);
     return { pages, warnings };
   }
+  var MAX_PAGES, MAX_ARTICLES, CONCURRENCY;
+  var init_discovery = __esm({
+    "src/sites/oltreilparadiso/discovery.ts"() {
+      "use strict";
+      init_read3();
+      init_urls2();
+      MAX_PAGES = 3;
+      MAX_ARTICLES = 20;
+      CONCURRENCY = 3;
+    }
+  });
 
   // src/sites/oltreilparadiso/article.ts
-  var states = /* @__PURE__ */ new WeakMap();
-  var revisions = /* @__PURE__ */ new WeakMap();
-  var markup = (document2) => (document2.querySelector("article.page .page__header")?.innerHTML ?? "") + "\n" + (document2.querySelector("article.page .page__text")?.innerHTML ?? "");
   function readPage(document2, value) {
     const live = parseArticle(document2, value);
     const state = states.get(document2);
@@ -1359,26 +1618,40 @@ ${value}
     }
     return readPage(document2, value);
   }
-  var oltreIlParadisoAdapter = {
-    id: definition6.siteId,
-    name: definition6.siteName,
-    patterns: [...definition6.articleMatches],
-    matches: matchesArticleUrl,
-    normalizeUrl: normalizeArticleUrl,
-    readPage,
-    loadPage
-  };
+  var states, revisions, markup, oltreIlParadisoAdapter;
+  var init_article2 = __esm({
+    "src/sites/oltreilparadiso/article.ts"() {
+      "use strict";
+      init_discovery();
+      init_read3();
+      init_urls2();
+      states = /* @__PURE__ */ new WeakMap();
+      revisions = /* @__PURE__ */ new WeakMap();
+      markup = (document2) => (document2.querySelector("article.page .page__header")?.innerHTML ?? "") + "\n" + (document2.querySelector("article.page .page__text")?.innerHTML ?? "");
+      oltreIlParadisoAdapter = {
+        id: definition6.siteId,
+        name: definition6.siteName,
+        patterns: [...definition6.articleMatches],
+        matches: matchesArticleUrl,
+        normalizeUrl: normalizeArticleUrl,
+        readPage,
+        loadPage
+      };
+    }
+  });
 
   // src/sites/oltreilparadiso/module.ts
-  var oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
+  var oltreIlParadisoModule;
+  var init_module6 = __esm({
+    "src/sites/oltreilparadiso/module.ts"() {
+      "use strict";
+      init_article2();
+      init_urls2();
+      oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
+    }
+  });
 
   // src/sites/ddlitalia/article.ts
-  var definition7 = requireSiteDefinition("ddlitalia");
-  var ORIGIN = definition7.origins[0];
-  var MAX_RELATED = 20;
-  var states2 = /* @__PURE__ */ new WeakMap();
-  var clean4 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-  var normalized = (value) => clean4(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function normalizeUrl(value) {
     const url = new URL(value);
     if (url.origin !== ORIGIN || url.username || url.password || url.port || !/^\/[1-9]\d*-[a-z0-9][a-z0-9-]*\.html$/i.test(url.pathname)) {
@@ -1609,28 +1882,53 @@ ${value}
     states2.set(document2, state);
     return { context: readPage2(document2, value), thanks: { thanked, already, failed } };
   }
-  var ddlItaliaAdapter = {
-    id: definition7.siteId,
-    name: definition7.siteName,
-    patterns: [...definition7.articleMatches],
-    matches(value) {
-      try {
-        return Boolean(normalizeUrl(value));
-      } catch {
-        return false;
-      }
-    },
-    normalizeUrl,
-    readPage: readPage2,
-    loadPage: loadPage2,
-    thankSelected
-  };
+  var definition7, ORIGIN, MAX_RELATED, states2, clean4, normalized, ddlItaliaAdapter;
+  var init_article3 = __esm({
+    "src/sites/ddlitalia/article.ts"() {
+      "use strict";
+      init_archive_links();
+      init_registry();
+      init_text_report();
+      init_catalog2();
+      init_video_scope();
+      definition7 = requireSiteDefinition("ddlitalia");
+      ORIGIN = definition7.origins[0];
+      MAX_RELATED = 20;
+      states2 = /* @__PURE__ */ new WeakMap();
+      clean4 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+      normalized = (value) => clean4(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      ddlItaliaAdapter = {
+        id: definition7.siteId,
+        name: definition7.siteName,
+        patterns: [...definition7.articleMatches],
+        matches(value) {
+          try {
+            return Boolean(normalizeUrl(value));
+          } catch {
+            return false;
+          }
+        },
+        normalizeUrl,
+        readPage: readPage2,
+        loadPage: loadPage2,
+        thankSelected
+      };
+    }
+  });
 
   // src/sites/ddlitalia/module.ts
-  var ddlItaliaModule = {
-    definition: requireSiteDefinition("ddlitalia"),
-    article: ddlItaliaAdapter
-  };
+  var ddlItaliaModule;
+  var init_module7 = __esm({
+    "src/sites/ddlitalia/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article3();
+      ddlItaliaModule = {
+        definition: requireSiteDefinition("ddlitalia"),
+        article: ddlItaliaAdapter
+      };
+    }
+  });
 
   // src/sites/laforestaincantata/lficrypt.ts
   function normalizeLfiCryptUrl(value) {
@@ -1654,9 +1952,14 @@ ${value}
     if (!links.length) throw new Error("Nessun link Filestore o Terabytez disponibile nel raccoglitore LFiCrypt.");
     return links;
   }
+  var init_lficrypt = __esm({
+    "src/sites/laforestaincantata/lficrypt.ts"() {
+      "use strict";
+      init_archive_links();
+    }
+  });
 
   // src/sites/laforestaincantata/urls.ts
-  var definition8 = requireSiteDefinition("laforestaincantata");
   function normalizeUrl2(value) {
     const url = new URL(value);
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== "/index.php" || url.searchParams.getAll("newsid").length !== 1 || !/^[1-9]\d*$/.test(url.searchParams.get("newsid") ?? "")) {
@@ -1666,12 +1969,16 @@ ${value}
     if (!definition8.origins.includes(url.origin)) throw new Error("Dominio Foresta non supportato.");
     return url.origin + "/index.php?newsid=" + url.searchParams.get("newsid");
   }
+  var definition8;
+  var init_urls3 = __esm({
+    "src/sites/laforestaincantata/urls.ts"() {
+      "use strict";
+      init_catalog2();
+      definition8 = requireSiteDefinition("laforestaincantata");
+    }
+  });
 
   // src/sites/laforestaincantata/article.ts
-  var siteDefinition = requireSiteDefinition("laforestaincantata");
-  var states3 = /* @__PURE__ */ new WeakMap();
-  var clean5 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-  var normalized2 = (value) => clean5(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function identity2(raw, body = "") {
     const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? "";
     const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
@@ -1981,31 +2288,55 @@ ${value}
     states3.set(document2, state);
     return { context: readPage3(document2, value), thanks: { thanked, already, failed, replacements } };
   }
-  var laForestaAdapter = {
-    id: siteDefinition.siteId,
-    name: siteDefinition.siteName,
-    patterns: [...siteDefinition.articleMatches],
-    matches(value) {
-      try {
-        return new URL(value).protocol === "https:" && Boolean(normalizeUrl2(value));
-      } catch {
-        return false;
-      }
-    },
-    normalizeUrl: normalizeUrl2,
-    readPage: readPage3,
-    loadPage: loadPage3,
-    thankSelected: thankSelected2
-  };
+  var siteDefinition, states3, clean5, normalized2, laForestaAdapter;
+  var init_article4 = __esm({
+    "src/sites/laforestaincantata/article.ts"() {
+      "use strict";
+      init_archive_links();
+      init_registry();
+      init_catalog2();
+      init_video_scope();
+      init_lficrypt();
+      init_text_report();
+      init_urls3();
+      siteDefinition = requireSiteDefinition("laforestaincantata");
+      states3 = /* @__PURE__ */ new WeakMap();
+      clean5 = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+      normalized2 = (value) => clean5(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      laForestaAdapter = {
+        id: siteDefinition.siteId,
+        name: siteDefinition.siteName,
+        patterns: [...siteDefinition.articleMatches],
+        matches(value) {
+          try {
+            return new URL(value).protocol === "https:" && Boolean(normalizeUrl2(value));
+          } catch {
+            return false;
+          }
+        },
+        normalizeUrl: normalizeUrl2,
+        readPage: readPage3,
+        loadPage: loadPage3,
+        thankSelected: thankSelected2
+      };
+    }
+  });
 
   // src/sites/laforestaincantata/module.ts
-  var laForestaModule = {
-    definition: requireSiteDefinition("laforestaincantata"),
-    article: laForestaAdapter
-  };
+  var laForestaModule;
+  var init_module8 = __esm({
+    "src/sites/laforestaincantata/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article4();
+      laForestaModule = {
+        definition: requireSiteDefinition("laforestaincantata"),
+        article: laForestaAdapter
+      };
+    }
+  });
 
   // src/sites/titanhd/article.ts
-  var siteDefinition2 = requireSiteDefinition("titanhd");
   function pageUrl(value) {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.hostname !== "titanhd.space" || url.port || url.username || url.password || !/^\/catalogo\/\d+\/?$/.test(url.pathname)) {
@@ -2049,7 +2380,6 @@ ${value}
   function videoTile(panel) {
     return [...panel.querySelectorAll(".vm-tile")].find((item) => item.querySelector("strong")?.textContent?.trim() === "Video");
   }
-  var refreshedPages = /* @__PURE__ */ new WeakMap();
   function structuredMedia(document2) {
     return [...document2.querySelectorAll('script[type="application/ld+json"]')].flatMap((script) => {
       try {
@@ -2209,41 +2539,49 @@ ${value}
     refreshedPages.set(document2, fresh.context);
     return { context: fresh.context, thanks: { thanked, already, failed } };
   }
-  var titanHdAdapter = {
-    id: siteDefinition2.siteId,
-    name: siteDefinition2.siteName,
-    patterns: [...siteDefinition2.articleMatches],
-    matches(value) {
-      try {
-        pageUrl(value);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    normalizeUrl: pageUrl,
-    readPage: readPage4,
-    thankSelected: thankSelected3
-  };
+  var siteDefinition2, refreshedPages, titanHdAdapter;
+  var init_article5 = __esm({
+    "src/sites/titanhd/article.ts"() {
+      "use strict";
+      init_archive_links();
+      init_technical();
+      init_catalog2();
+      siteDefinition2 = requireSiteDefinition("titanhd");
+      refreshedPages = /* @__PURE__ */ new WeakMap();
+      titanHdAdapter = {
+        id: siteDefinition2.siteId,
+        name: siteDefinition2.siteName,
+        patterns: [...siteDefinition2.articleMatches],
+        matches(value) {
+          try {
+            pageUrl(value);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        normalizeUrl: pageUrl,
+        readPage: readPage4,
+        thankSelected: thankSelected3
+      };
+    }
+  });
 
   // src/sites/titanhd/module.ts
-  var titanHdModule = {
-    definition: requireSiteDefinition("titanhd"),
-    article: titanHdAdapter
-  };
+  var titanHdModule;
+  var init_module9 = __esm({
+    "src/sites/titanhd/module.ts"() {
+      "use strict";
+      init_catalog2();
+      init_article5();
+      titanHdModule = {
+        definition: requireSiteDefinition("titanhd"),
+        article: titanHdAdapter
+      };
+    }
+  });
 
   // src/sites/registry.ts
-  var siteModules = [
-    titanHdModule,
-    laForestaModule,
-    ddlItaliaModule,
-    oltreIlParadisoModule,
-    clubNewsModule,
-    ctrlHitsModule,
-    mondowarezzModule,
-    lostPlanetModule,
-    hdiItaliaBitsModule
-  ];
   function resolveArticleModule(url, modules = siteModules) {
     const matches = modules.filter((module) => {
       try {
@@ -2254,6 +2592,486 @@ ${value}
     });
     return matches.length === 1 ? matches[0] : null;
   }
+  var siteModules;
+  var init_registry2 = __esm({
+    "src/sites/registry.ts"() {
+      "use strict";
+      init_module();
+      init_module2();
+      init_module3();
+      init_module4();
+      init_module5();
+      init_module6();
+      init_module7();
+      init_module8();
+      init_module9();
+      siteModules = [
+        titanHdModule,
+        laForestaModule,
+        ddlItaliaModule,
+        oltreIlParadisoModule,
+        clubNewsModule,
+        ctrlHitsModule,
+        mondowarezzModule,
+        lostPlanetModule,
+        hdiItaliaBitsModule
+      ];
+    }
+  });
+
+  // src/search/identity.ts
+  function matchesSearchLabel(query, label) {
+    const candidate = identityFromLabel(label, query.mediaKind);
+    const reference = identityFromLabel(query.title, query.mediaKind);
+    if (!candidate.aliases.some((alias) => reference.aliases.includes(alias))) return false;
+    if (candidate.year && query.year && candidate.year !== query.year && !(query.mediaKind === "tv" && query.season !== void 0 && (!candidate.seasons.length || candidate.seasons.includes(query.season)))) return false;
+    if (candidate.seasons.length && query.mediaKind !== "tv") return false;
+    return query.mediaKind !== "tv" || query.season === void 0 || !candidate.seasons.length || candidate.seasons.includes(query.season);
+  }
+  function matchesGlobalIdentity(query, snapshot, variant, body = "") {
+    const reject = { matches: false, provisional: false };
+    const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query.mediaKind).seasons;
+    const yearConflict = Boolean(query.year && snapshot.year && query.year !== snapshot.year);
+    if (yearConflict && !(query.mediaKind === "tv" && query.season !== void 0 && seasons.includes(query.season))) return reject;
+    if (snapshot.mediaKind && query.mediaKind !== snapshot.mediaKind) return reject;
+    if (query.imdbId && snapshot.imdbId && query.imdbId !== snapshot.imdbId) return reject;
+    const candidate = identityFromLabel(snapshot.title, query.mediaKind, body, snapshot.imdbId);
+    const reference = identityFromLabel(query.title, query.mediaKind);
+    if (![...candidate.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query.imdbId && query.imdbId === snapshot.imdbId)) return reject;
+    if (query.mediaKind === "movie" && seasons.length) return reject;
+    if (query.mediaKind === "tv" && query.season !== void 0 && seasons.length && !seasons.includes(query.season)) return reject;
+    return { matches: true, provisional: yearConflict || !snapshot.year || !snapshot.mediaKind || query.mediaKind === "tv" && (query.season === void 0 || !seasons.length) };
+  }
+  var init_identity = __esm({
+    "src/search/identity.ts"() {
+      "use strict";
+      init_release_identity();
+    }
+  });
+
+  // src/search/offers.ts
+  function hostAvailability(variant) {
+    if (selectArchiveLinks(variant.links, ["terabytez.org"]).length) return "available";
+    return variant.locked || !variant.linksLoaded || Boolean(variant.collectors?.length) ? "locked" : "absent";
+  }
+  function offersFromSnapshot(query, snapshot, articleUrl, body = "") {
+    return snapshot.variants.flatMap((variant) => {
+      const identity3 = matchesGlobalIdentity(query, snapshot, variant, body);
+      const host = hostAvailability(variant);
+      if (!identity3.matches || host === "absent") return [];
+      const canThank = snapshot.supportsThanks && Boolean(variant.locked);
+      const technical = variant.technical;
+      const hasMetrics = [
+        technical.duration,
+        technical.videoBitrate,
+        technical.overallBitrate,
+        technical.totalBytes,
+        technical.videoBytes,
+        technical.width
+      ].some((value) => value !== null && value > 0);
+      const metadataLocked = canThank && (snapshot.thanksMode === "unlock-container" || !hasMetrics);
+      return [{
+        id: [snapshot.siteId, articleUrl, variant.key].map(encodeURIComponent).join("|"),
+        siteId: snapshot.siteId,
+        siteName: snapshot.siteName,
+        articleUrl,
+        sourceKey: variant.key,
+        snapshot: { title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+        variant: { ...variant, articleUrl },
+        host,
+        ...identity3.provisional ? { identityUncertain: true } : {},
+        ...canThank ? { canThank: true, thanksHint: snapshot.thanksHint } : {},
+        ...metadataLocked ? { metadataLocked: true } : {}
+      }];
+    });
+  }
+  var init_offers = __esm({
+    "src/search/offers.ts"() {
+      "use strict";
+      init_archive_links();
+      init_identity();
+    }
+  });
+
+  // src/search/config.json
+  var config_default4;
+  var init_config4 = __esm({
+    "src/search/config.json"() {
+      config_default4 = {
+        parallelSites: 3,
+        requestTimeoutMs: 3e4,
+        siteTimeoutMs: 12e4,
+        tabReadyTimeoutMs: 3e4,
+        pollIntervalMs: 1e3,
+        maxArticlesPerSite: 24,
+        maxSearchPages: 3,
+        sessionLifetimeMs: 36e5,
+        existingTabProbeTimeoutMs: 2e3
+      };
+    }
+  });
+
+  // src/search/providers.config.json
+  var providers_config_default;
+  var init_providers_config = __esm({
+    "src/search/providers.config.json"() {
+      providers_config_default = {
+        titanhd: {
+          path: "/catalogo",
+          queryParameter: "q",
+          pageParameter: "page",
+          pageSize: 24,
+          parameters: {},
+          resultSelector: ".cc__title[href]"
+        },
+        laforestaincantata: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content .title a[href], #dle-content h2 a[href], #dle-content .short-title a[href]"
+        },
+        ddlitalia: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]"
+        },
+        oltreilparadiso: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "0"
+          },
+          resultSelector: "main .card__title a[href]"
+        },
+        clubnews: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 15,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content h2.basetitle .titledefault > a[href]"
+        },
+        ctrlhits: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #maincontent h2.postheader a[href]"
+        },
+        mondowarezz: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content h2 a[href], #dle-content .short-title a[href], #dle-content .short .fone a[href], #dle-content .short .title a[href], #dle-content .th-item a.th-in[href]"
+        },
+        lostplanet: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "1"
+          },
+          resultSelector: "#dle-content h2.story_h a[href], #dle-content h2 a[href]"
+        },
+        hditaliabits: {
+          path: "/index.php",
+          queryParameter: "story",
+          pageParameter: "search_start",
+          pageSize: 10,
+          parameters: {
+            do: "search",
+            subaction: "search",
+            full_search: "1",
+            titleonly: "3",
+            all_word_seach: "0"
+          },
+          resultSelector: "#dle-content .short-title a[href], #dle-content h2 a[href], .short-item .short-head h2 a[href], .short-item .short-head h1 a[href], #dle-content a.sres-wrap[href]"
+        }
+      };
+    }
+  });
+
+  // src/search/providers.ts
+  function configuration(siteId) {
+    const module = siteModules.find((item) => item.definition.siteId === siteId);
+    const config = providers_config_default[siteId];
+    if (!module?.article || !config) throw new Error("Sito non supportato: " + siteId);
+    return { module, config };
+  }
+  function buildSearchUrl(siteId, query, page = 1) {
+    const { module, config } = configuration(siteId);
+    const url = new URL(config.path, module.definition.origins[0]);
+    url.search = new URLSearchParams(config.parameters).toString();
+    url.searchParams.set(config.queryParameter, query.title.trim().length < 3 ? `${query.title.trim()} ${query.year}`.trim() : query.title.trim());
+    url.searchParams.set(config.pageParameter, String(page));
+    if (config.pageParameter === "search_start" && config.parameters.full_search === "1") {
+      url.searchParams.set("result_from", String((page - 1) * config.pageSize + 1));
+    }
+    return url.href;
+  }
+  function authorizedUrl(value, module) {
+    const url = new URL(value);
+    if (!module.definition.origins.includes(url.origin) || url.username || url.password || url.port) {
+      throw new Error("Risposta da un\u2019origine non autorizzata.");
+    }
+    return url.href;
+  }
+  function authenticationRequired(document2, url, hasContent) {
+    if (hasContent) return false;
+    const title = [document2.title, ...[...document2.querySelectorAll("h1,h2")].map((node) => node.textContent)].join(" ");
+    const text = domText(document2.querySelector("main, #dle-content") ?? document2.body);
+    return /\/(?:login|signin|auth)(?:\/|$)/i.test(new URL(url).pathname) || /(?:accedi|accesso|login|log in|sign in).{0,50}(?:richiest|necessari|continu|account)|^(?:\s*login\s*)$/i.test(title.trim()) || Boolean(document2.querySelector('input[type="password"]') && (/\b(?:login|accedi|accesso|sign in)\b/i.test(title) || /(?:devi|necessario|effettua).{0,50}(?:login|acced|accesso)|(?:log in|sign in) to continue/i.test(text) || document2.querySelector('form[action*="login"], input[name="login_name"]')));
+  }
+  function knownEmpty(document2) {
+    const text = [
+      document2.querySelector("main, #dle-content, #search-results") ?? document2.body,
+      ...document2.querySelectorAll(".berror, .berrors")
+    ].map((node) => domText(node)).join("\n");
+    return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto/i.test(text);
+  }
+  function lastPage(document2, current, searchUrl2, config) {
+    let last = current;
+    for (const node of document2.querySelectorAll("[onclick]")) {
+      const number = Number(node.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
+      if (Number.isSafeInteger(number) && number > last) last = number;
+    }
+    const search = new URL(searchUrl2);
+    for (const anchor of document2.querySelectorAll("a[href]")) {
+      try {
+        const url = new URL(anchor.getAttribute("href") ?? "", searchUrl2);
+        if (url.origin !== search.origin || url.pathname !== search.pathname) continue;
+        if (url.searchParams.get(config.queryParameter) !== search.searchParams.get(config.queryParameter)) continue;
+        const number = Number(url.searchParams.get(config.pageParameter));
+        if (Number.isSafeInteger(number) && number > last) last = number;
+      } catch {
+      }
+    }
+    return last;
+  }
+  async function searchSite(siteId, query, read, onProgress) {
+    const module = siteModules.find((item) => item.definition.siteId === siteId);
+    const result = { siteId, siteName: module?.definition.siteName ?? siteId, status: "empty", offers: [] };
+    const messages = [];
+    try {
+      const { module: module2, config } = configuration(siteId);
+      if (!query.title.trim()) throw new Error("Titolo della ricerca mancante.");
+      const adapter = module2.article;
+      const candidates = /* @__PURE__ */ new Set();
+      let pages = 1;
+      for (let page = 1; page <= Math.min(pages, config_default4.maxSearchPages); page++) {
+        const searchUrl2 = buildSearchUrl(siteId, query, page);
+        const response = await read(searchUrl2);
+        authorizedUrl(response.url, module2);
+        const anchors = [...response.document.querySelectorAll(config.resultSelector)];
+        if (authenticationRequired(response.document, response.url, anchors.length > 0 || knownEmpty(response.document))) {
+          result.status = "authentication-required";
+          result.message = "Accedi a " + result.siteName + " e riprova.";
+          return result;
+        }
+        if (!anchors.length && !knownEmpty(response.document)) throw new Error("Risultati di ricerca non leggibili o sito temporaneamente limitato.");
+        for (const anchor of anchors) {
+          try {
+            const href = anchor.getAttribute("href");
+            if (!href) continue;
+            const url = authorizedUrl(new URL(href, response.url).href, module2);
+            if (!adapter.matches(url)) continue;
+            const normalized3 = authorizedUrl(adapter.normalizeUrl(url), module2);
+            const label = anchor.querySelector(".relatedtitle, h1, h2, h3")?.textContent ?? anchor.textContent ?? "";
+            if (matchesSearchLabel(query, label)) candidates.add(normalized3);
+          } catch {
+          }
+        }
+        pages = Math.max(pages, lastPage(response.document, page, searchUrl2, config));
+        if (pages > config_default4.maxSearchPages || candidates.size > config_default4.maxArticlesPerSite) result.truncated = true;
+        if (candidates.size >= config_default4.maxArticlesPerSite) {
+          if (page < pages) result.truncated = true;
+          break;
+        }
+      }
+      onProgress?.();
+      for (const articleUrl of [...candidates].slice(0, config_default4.maxArticlesPerSite)) {
+        try {
+          const response = await read(articleUrl);
+          const finalUrl = authorizedUrl(response.url, module2);
+          if (!adapter.matches(finalUrl) || adapter.normalizeUrl(finalUrl) !== articleUrl) {
+            if (authenticationRequired(response.document, finalUrl, false)) {
+              result.status = "authentication-required";
+              messages.push("Accedi a " + result.siteName + " e riprova.");
+              break;
+            }
+            throw new Error("L\u2019articolo restituito non corrisponde a quello richiesto.");
+          }
+          const hasArticle = Boolean(response.document.querySelector("[data-rel-panel], [data-hl], #news-title, #full-story, article.page .page__header h1, .short-item .short-head h1, #dle-content article.full .fone"));
+          if (authenticationRequired(response.document, finalUrl, hasArticle)) {
+            result.status = "authentication-required";
+            messages.push("Accedi a " + result.siteName + " e riprova.");
+            break;
+          }
+          const snapshot = adapter.readPage(response.document, finalUrl);
+          const offers = offersFromSnapshot(query, snapshot, articleUrl, domText(response.document.body));
+          if (offers.some((offer) => offer.identityUncertain)) messages.push("Metadati incompleti: alcune offerte sono provvisorie.");
+          result.offers.push(...offers);
+        } catch (reason) {
+          result.status = "error";
+          messages.push("Articolo non letto: " + (reason instanceof Error ? reason.message : "errore di lettura"));
+        }
+      }
+      if (result.status !== "authentication-required" && result.status !== "error") {
+        result.status = result.offers.length ? "complete" : "empty";
+      }
+    } catch (reason) {
+      result.status = "error";
+      messages.push(reason instanceof Error ? reason.message : "Ricerca non disponibile.");
+    }
+    if (result.truncated) messages.push("Ricerca limitata a " + config_default4.maxSearchPages + " pagine e " + config_default4.maxArticlesPerSite + " articoli per sito.");
+    if (messages.length) result.message = [...new Set(messages)].join(" ");
+    return result;
+  }
+  var init_providers = __esm({
+    "src/search/providers.ts"() {
+      "use strict";
+      init_text_report();
+      init_registry2();
+      init_identity();
+      init_offers();
+      init_offers();
+      init_config4();
+      init_providers_config();
+    }
+  });
+
+  // src/search/content-transport.ts
+  init_release_identity();
+  init_text_report();
+  init_registry2();
+  init_identity();
+  init_providers();
+  init_config4();
+  var active = /* @__PURE__ */ new Map();
+  function withTitleAliases(snapshot, document2) {
+    return { ...snapshot, titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || "movie", domText(document2.body), snapshot.imdbId).aliases };
+  }
+  function createSiteDocumentReader(origin, signal, fetcher = (url, init) => globalThis.fetch(url, init), allowedOrigins = [origin]) {
+    return async (value) => {
+      const url = new URL(value);
+      if (!allowedOrigins.includes(url.origin) || url.username || url.password) throw new Error("Destinazione del sito non autorizzata.");
+      const signals = [AbortSignal.timeout(config_default4.requestTimeoutMs), ...signal ? [signal] : []];
+      const target = new URL(url.pathname + url.search, origin);
+      const response = await fetcher(target.href, { credentials: "same-origin", redirect: "error", cache: "no-store", signal: AbortSignal.any(signals) });
+      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Accesso richiesto o verifica del sito (HTTP " + response.status + ")." : "Sito non disponibile (HTTP " + response.status + ").");
+      if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
+      return { document: new DOMParser().parseFromString(await response.text(), "text/html"), url: url.href };
+    };
+  }
+  async function handleSearchContent(message, currentOrigin) {
+    if (message.action === "search.cancel") {
+      if (message.requestId) active.get(message.requestId)?.abort();
+      return null;
+    }
+    const site = siteModules.find((module) => module.definition.siteId === message.siteId);
+    if (!site?.definition.origins.includes(currentOrigin)) throw new Error("Contesto del sito non autorizzato.");
+    if (message.action === "search.ping") return true;
+    const controller = new AbortController();
+    const id = message.requestId ?? crypto.randomUUID();
+    active.set(id, controller);
+    const read = createSiteDocumentReader(currentOrigin, controller.signal, void 0, site.definition.origins);
+    try {
+      if (message.action === "search.run") {
+        if (!message.query) throw new Error("Ricerca mancante.");
+        return await searchSite(site.definition.siteId, message.query, read, () => {
+          void chrome.runtime.sendMessage({ target: "background", action: "search.progress", requestId: id }).catch(() => void 0);
+        });
+      }
+      if (message.action !== "search.article" || !message.url || !site.article?.matches(message.url)) {
+        throw new Error("Articolo non valido.");
+      }
+      const canonical = new URL(site.article.normalizeUrl(message.url));
+      const url = new URL(canonical.pathname + canonical.search, currentOrigin).href;
+      const page = await read(url);
+      const snapshot = withTitleAliases(site.article.readPage(page.document, url), page.document);
+      if (!message.thank) return snapshot;
+      const keys = message.variantKeys ?? [];
+      if (!keys.length) throw new Error("Seleziona la versione da ringraziare.");
+      if (keys.some((key) => !snapshot.variants.some((variant) => variant.key === key))) {
+        if (message.expandContainer && snapshot.thanksMode === "validate-selection" && snapshot.variants.length && snapshot.variants.every((variant) => !variant.locked)) {
+          if (!message.expectedQuery || snapshot.variants.some((variant) => !matchesGlobalIdentity(message.expectedQuery, snapshot, variant).matches)) {
+            throw new Error("Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca.");
+          }
+          return { context: snapshot, thanks: {
+            thanked: [],
+            already: keys,
+            failed: [],
+            replacements: Object.fromEntries(keys.map((key) => [key, snapshot.variants.map((variant) => variant.key)]))
+          } };
+        }
+        throw new Error("La versione \xE8 cambiata: ripeti la ricerca.");
+      }
+      if (!message.expectedQuery || snapshot.variants.some((variant) => keys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery, snapshot, variant).matches)) throw new Error("Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca prima di ringraziare.");
+      if (site.article.thankSelected) {
+        const result = await site.article.thankSelected(page.document, url, keys);
+        const refreshedKeys = keys.flatMap((key) => result.thanks.replacements?.[key] ?? [key]);
+        if (result.context.variants.some((variant) => refreshedKeys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery, result.context, variant).matches)) {
+          const freshPage = await read(url);
+          result.context = withTitleAliases(site.article.readPage(freshPage.document, url), freshPage.document);
+        }
+        return result;
+      }
+      if (snapshot.variants.some((variant) => keys.includes(variant.key) && variant.locked)) throw new Error("Sblocca prima le versioni sul sito.");
+      return { context: snapshot, thanks: { already: keys, thanked: [], failed: [] } };
+    } finally {
+      if (active.get(id) === controller) active.delete(id);
+    }
+  }
+
+  // src/content/index.ts
+  init_registry2();
 
   // src/content/overlay.ts
   var OVERLAY_WIDTHS = [420, 520, 650, 780, 900];
@@ -2328,6 +3146,7 @@ ${value}
     }
   );
   async function handle(message) {
+    if (message.action?.startsWith("search.")) return handleSearchContent(message, location.origin);
     const adapter = resolveContentArticle(location.href);
     if (!adapter) throw new Error("Questa pagina non \xE8 supportata da JSpider.");
     if (message.action === "overlay.toggle") return overlay.toggle();

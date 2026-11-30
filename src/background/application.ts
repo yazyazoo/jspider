@@ -1,3 +1,8 @@
+import { unlockSearchArticle } from '../search/article-unlock';
+import { receiveSearchProgress } from '../search/browser-transport';
+import { startGlobalSearch, getGlobalSearch, cancelGlobalSearch } from '../search/background';
+import { importSearchSelection, handleCollectionPage, validateCollectionSubmission } from '../search/collection-background';
+import { collectionSources } from '../search/collection';
 import { createFollowRunLog, type FollowLogSelection, type FollowLogVariant } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import {
@@ -132,6 +137,12 @@ function requireQuickWorkflowFollow(message: Message): FollowSeasonLogContext | 
 
 export async function handle(message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> {
   if (message.target !== 'background') throw new Error('Destinazione messaggio non valida.');
+  if (message.action === 'search.progress') return receiveSearchProgress(message.requestId, sender.tab?.id);
+  if (message.action === 'search.start') return startGlobalSearch(message.query);
+  if (message.action === 'search.get') return getGlobalSearch(String(message.id ?? ''));
+  if (message.action === 'search.cancel') return cancelGlobalSearch(String(message.id ?? ''));
+  if (message.action === 'search.unlock') return unlockSearchArticle(String(message.id ?? ''), String(message.offerId ?? ''));
+  if (message.action === 'search.import') return importSearchSelection(String(message.id ?? ''), Array.isArray(message.offerIds) ? message.offerIds as string[] : []);
   if (message.action?.startsWith('filecrypt.')) {
     const action = message.action.slice('filecrypt.'.length);
     if (action !== 'prepare' && action !== 'check' && action !== 'focus' && action !== 'cancel') {
@@ -153,6 +164,8 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     const request = message.request && typeof message.request === 'object'
       ? message.request as { action: string; data?: Record<string, unknown> }
       : { action: '' };
+    const collectionId = request.data?.collectionId;
+    if (typeof collectionId === 'string') return handleCollectionPage(collectionId, request.action, Array.isArray(request.data?.variantKeys) ? request.data.variantKeys as string[] : []);
     return forwardPageMessage(
       sender.tab?.id,
       request,
@@ -210,6 +223,11 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
   if (message.action === 'taskflow.quickWorkflow') {
     const sourceUrl = requireArticleSourceUrl(message.sourceUrl);
     const follow = requireQuickWorkflowFollow(message);
+    let sources: ReturnType<typeof collectionSources> | undefined;
+    if (typeof message.collectionId === 'string') {
+      if (follow) throw new Error('Segui stagione non è disponibile per raccolte multisorgente.');
+      sources = await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
+    }
     let followHistoryError: unknown;
     if (follow) {
       try { await followLogHistory.read(follow); }
@@ -226,7 +244,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         ...(isRecord(message.followSelection) && Array.isArray(message.followSelection.variants)
           ? { selection: message.followSelection as unknown as FollowLogSelection } : {}),
       }) : undefined;
-      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl, follow, followRun);
+      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl, follow, followRun, sources);
     }
     catch { /* Diagnostics must never interrupt Quick Workflow. */ }
     const appendLog = async (event: Parameters<typeof quickWorkflowLog.append>[0]) => {
@@ -292,6 +310,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     return { presets: await taskflow.getPresets() };
   }
   if (message.action === 'taskflow.loadPackages') {
+    if (typeof message.collectionId === 'string') await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
     if (!Array.isArray(message.variants) || !Array.isArray(message.hosts)) {
       throw new Error('Dati package TaskFlow non validi.');
     }

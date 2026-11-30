@@ -1,5 +1,8 @@
+import { installActionSearchMenu } from './action-menu';
 import { handle, serializeError } from './application';
 import { handleActionClick } from './sidepanel';
+
+installActionSearchMenu();
 
 chrome.action.onClicked.addListener((tab) => {
   void handleActionClick(tab, {
