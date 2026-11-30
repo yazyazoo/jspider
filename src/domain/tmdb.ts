@@ -11,6 +11,8 @@ export interface TmdbCandidate {
   voteCount: number;
   url: string;
   imdbUrl: string;
+  genreIds?: number[];
+  genres?: readonly string[];
 }
 
 export interface TmdbSearchInput {
@@ -53,6 +55,9 @@ function candidate(value: unknown, mediaKind: MediaKind, imdbUrl = ''): TmdbCand
     voteAverage, voteCount,
     url: `https://www.themoviedb.org/${mediaKind}/${String(value.id)}`,
     imdbUrl,
+    ...(Array.isArray(value.genre_ids) ? {
+      genreIds: [...new Set(value.genre_ids.filter((id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0))],
+    } : {}),
   };
 }
 

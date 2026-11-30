@@ -412,7 +412,10 @@ function candidate(value, mediaKind, imdbUrl = "") {
     voteAverage,
     voteCount,
     url: `https://www.themoviedb.org/${mediaKind}/${String(value.id)}`,
-    imdbUrl
+    imdbUrl,
+    ...Array.isArray(value.genre_ids) ? {
+      genreIds: [...new Set(value.genre_ids.filter((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0))]
+    } : {}
   };
 }
 function imdbSearchUrl(item2, fallbackYear) {
@@ -3206,6 +3209,42 @@ var TmdbClient = class {
   }
 };
 
+// src/background/tmdb-genres.ts
+var TmdbGenreCatalog = class {
+  catalogs = /* @__PURE__ */ new Map();
+  load(kind, request2) {
+    const cached = this.catalogs.get(kind);
+    if (cached) return cached;
+    const pending = Promise.resolve().then(() => request2("/genre/" + kind + "/list", { language: "it-IT" })).then((raw) => {
+      const genres = raw !== null && typeof raw === "object" ? raw.genres : null;
+      if (!Array.isArray(genres)) throw new Error("Catalogo generi TMDB non valido.");
+      const names = /* @__PURE__ */ new Map();
+      for (const value of genres) {
+        if (value === null || typeof value !== "object") continue;
+        const { id, name } = value;
+        if (typeof id === "number" && Number.isSafeInteger(id) && id > 0 && typeof name === "string" && name.trim()) {
+          names.set(id, name.trim());
+        }
+      }
+      return names;
+    }).catch(() => {
+      this.catalogs.delete(kind);
+      return /* @__PURE__ */ new Map();
+    });
+    this.catalogs.set(kind, pending);
+    return pending;
+  }
+};
+function withTmdbGenres(result2, catalog) {
+  return {
+    ...result2,
+    candidates: result2.candidates.map((candidate2) => ({
+      ...candidate2,
+      genres: [...new Set((candidate2.genreIds ?? []).flatMap((id) => catalog.get(id) ?? []))]
+    }))
+  };
+}
+
 // src/domain/emby.ts
 function fileStem(path) {
   const value = path.trim();
@@ -4134,6 +4173,7 @@ async function handleQuickWorkflowLogAction(action, store) {
 }
 
 // src/background/application.ts
+var tmdbGenres = new TmdbGenreCatalog();
 var keeplinks;
 var filecrypt;
 var logDirectory = new LogDirectoryRepository();
@@ -4357,7 +4397,12 @@ async function handle(message, sender) {
   const settings = await loadSettings();
   if (message.action === "tmdb.search") {
     const client3 = new TmdbClient(settings.tmdbCredential);
-    return searchTmdb(message.input, (path, params) => client3.request(path, params));
+    const input = message.input;
+    const [result2, genres] = await Promise.all([
+      searchTmdb(input, (path, params) => client3.request(path, params)),
+      tmdbGenres.load(input.mediaKind, (path, params) => client3.request(path, params))
+    ]);
+    return withTmdbGenres(result2, genres);
   }
   if (message.action === "mdblist.lookup") {
     return new MdbListClient(settings.mdblistApiKey).lookup(message.input);

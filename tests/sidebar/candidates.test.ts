@@ -18,6 +18,23 @@ const candidate: TmdbCandidate = {
 };
 
 describe('candidate cards', () => {
+  it('places wrapping genre labels directly below the poster',()=>{
+    const container=document.createElement('div');
+    renderCandidateCards(container,[{...candidate,genres:['Dramma','Fantascienza','Dramma']}],null,{validate(){},fallback(){}});
+    const artwork=container.querySelector('.candidate-artwork')!;
+    const list=artwork.querySelector('.candidate-genres')!;
+    expect(artwork.querySelector('.poster')?.nextElementSibling).toBe(list);
+    expect(list.getAttribute('aria-label')).toBe('Generi');
+    expect([...list.children].map(n=>n.textContent)).toEqual(['Dramma','Fantascienza']);
+    expect(container.querySelector('.candidate-body .candidate-genres')).toBeNull();
+  });
+  it('omits the genres section when none are available',()=>{
+    const container=document.createElement('div');
+    renderCandidateCards(container,[{...candidate,genres:[]}],null,{validate(){},fallback(){}});
+    expect(container.querySelector('.candidate-genres')).toBeNull();
+    expect(container.querySelector('.poster')).not.toBeNull();
+  });
+
   it('keeps only the two workflow actions and removes duplicate external buttons', () => {
     const container = document.createElement('div');
     renderCandidateCards(container, [candidate], 42, { validate() {}, fallback() {} });

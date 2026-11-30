@@ -48,6 +48,9 @@ button.secondary { background: var(--surface); border-color: var(--border); colo
 button.quiet { background: transparent; color: var(--muted); font-size: 12px; padding: 8px; }
 .candidate { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
 .candidate.validated { margin-top: 8px; padding: 14px; border: 1px solid var(--accent); border-radius: 12px; }
+.candidate-artwork { width: 100%; min-width: 0; }
+.candidate-genres { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; list-style: none; margin: 8px 0 0; padding: 0; }
+.candidate-genres li { min-width: 0; max-width: 100%; padding: 3px 5px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 11px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 .candidate-body { min-width: 0; }
 .candidate h3 { margin: 0 0 3px; font-size: 16px; }
 .candidate p { font-size: 13px; margin: 8px 0; }
@@ -172,6 +175,7 @@ footer button { width: 100%; }
 @media (max-width: 520px) {
   .candidate { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
   .poster { width: 72px; }
+  .candidate-genres li { font-size: 10px; padding-inline: 3px; }
   .candidate-actions { grid-template-columns: minmax(110px, 1fr) minmax(145px, 170px); }
 }
 @media (max-width: 420px) {

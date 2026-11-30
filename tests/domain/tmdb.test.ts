@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { searchTmdb } from '../../src/domain/tmdb';
 
 describe('searchTmdb', () => {
+  it('preserves valid unique genre IDs from IMDb find results', async () => {
+    const result=await searchTmdb({title:'Film',year:'2026',mediaKind:'movie',imdbId:'tt1234567',mode:'auto'},
+      async()=>({movie_results:[{id:42,title:'Film',overview:'Trama',genre_ids:[28,28,'35',-1,35]}]}));
+    expect(result.candidates[0]?.genreIds).toEqual([28,35]);
+  });
+
+
   it('uses IMDb first but still returns an unvalidated candidate', async () => {
     const calls: Array<[string, Record<string, unknown>]> = [];
     const result = await searchTmdb({

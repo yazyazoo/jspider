@@ -1148,6 +1148,21 @@ function renderCandidateCards(container, candidates2, validatedId, handlers, rat
     } else {
       poster.textContent = "Nessuna locandina";
     }
+    const artwork = document2.createElement("div");
+    artwork.className = "candidate-artwork";
+    artwork.append(poster);
+    const genres = [...new Set((candidate.genres ?? []).map((name) => name.trim()).filter(Boolean))];
+    if (genres.length) {
+      const list = document2.createElement("ul");
+      list.className = "candidate-genres";
+      list.setAttribute("aria-label", "Generi");
+      for (const name of genres) {
+        const label = document2.createElement("li");
+        label.textContent = name;
+        list.append(label);
+      }
+      artwork.append(list);
+    }
     const body = document2.createElement("div");
     body.className = "candidate-body";
     const title = document2.createElement("h3");
@@ -1194,7 +1209,7 @@ function renderCandidateCards(container, candidates2, validatedId, handlers, rat
     const ratings = renderRatings(document2, candidate, ratingsById.get(candidate.id));
     if (ratings) body.append(ratings);
     body.append(actions);
-    card.append(poster, body);
+    card.append(artwork, body);
     container.append(card);
   }
 }

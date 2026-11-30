@@ -16,6 +16,7 @@ import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
 import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
 import { TaskFlowClient } from './taskflow-client';
 import { TmdbClient } from './tmdb-client';
+import { TmdbGenreCatalog, withTmdbGenres } from './tmdb-genres';
 import { EmbyClient } from './emby-client';
 import type { EmbyLookupInput } from '../domain/emby';
 import type { MdbListLookupInput } from '../domain/media-ratings';
@@ -43,6 +44,8 @@ import type { ReleaseVariant } from '../domain/models';
 import type { ArchiveHost } from '../domain/archive-links';
 
 type Message = { target?: string; action?: string; [key: string]: unknown };
+
+const tmdbGenres = new TmdbGenreCatalog();
 
 let keeplinks: KeeplinksSessions | undefined;
 let filecrypt: FilecryptSessions | undefined;
@@ -274,7 +277,12 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
   const settings = await loadSettings();
   if (message.action === 'tmdb.search') {
     const client = new TmdbClient(settings.tmdbCredential);
-    return searchTmdb(message.input as TmdbSearchInput, (path, params) => client.request(path, params));
+    const input = message.input as TmdbSearchInput;
+    const [result, genres] = await Promise.all([
+      searchTmdb(input, (path, params) => client.request(path, params)),
+      tmdbGenres.load(input.mediaKind, (path, params) => client.request(path, params)),
+    ]);
+    return withTmdbGenres(result, genres);
   }
   if (message.action === 'mdblist.lookup') {
     return new MdbListClient(settings.mdblistApiKey).lookup(message.input as MdbListLookupInput);

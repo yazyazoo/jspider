@@ -52,6 +52,9 @@ at the bottom reports operation progress and errors.
 
 ## Phase 1 — Find and validate the title
 
+Italian TMDB genre labels appear below the poster and wrap without truncation. The section is omitted when unavailable. Movie and TV catalogs are reused in memory to avoid repeated requests; their failure does not prevent searching or validating a title.
+
+
 JSpider initially extracts title, year, media type and, when available, IMDb ID
 from the open page. With TMDB configured, it automatically searches through the
 IMDb reference and displays candidates. It never validates a candidate without

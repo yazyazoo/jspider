@@ -52,6 +52,9 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 
 ## Fase 1 — Trova e valida il titolo
 
+I generi TMDB in italiano compaiono sotto la locandina, con etichette a capo e senza troncamenti. Se il dato non è disponibile la sezione viene omessa. I cataloghi film e serie vengono riusati in memoria per evitare richieste ripetute; la loro indisponibilità non impedisce la ricerca o la validazione.
+
+
 JSpider estrae inizialmente titolo, anno, tipo di contenuto e, quando presente,
 ID IMDb dalla pagina aperta. Se TMDB è configurato, avvia automaticamente la
 ricerca tramite il riferimento IMDb e mostra i candidati. Nessun candidato
