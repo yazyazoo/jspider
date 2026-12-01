@@ -71,6 +71,7 @@ describe('local distribution configuration', () => {
   it('publishes an MDBList placeholder without publishing a local key', async () => {
     const example = JSON.parse(await readFile(new URL('../../config.example.json', import.meta.url), 'utf8'));
     expect(example.mdblistApiKey).toBe('INSERISCI_API_KEY_MDBLIST');
+    expect(example.prowlarrApiKey).toBe('INSERISCI_API_KEY_PROWLARR');
     expect(example._logDirectory).toBe('INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG');
   });
 

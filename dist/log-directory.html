@@ -9,6 +9,7 @@
 <body>
   <main>
     <span class="eyebrow">JSPIDER · LOG QUICK WORKFLOW</span>
+    <section id="directory-form">
     <h1>Autorizza la cartella log<span>.</span></h1>
     <label for="directory-path">Percorso configurato in config.local.json</label>
     <input id="directory-path" type="text" autocomplete="off" spellcheck="false" readonly placeholder="C:\Users\nome\JSpider\log">
@@ -16,6 +17,14 @@
     <button id="confirm-existing-directory" class="secondary" type="button" hidden>Conferma cartella già autorizzata</button>
     <button id="choose-directory" type="button" disabled>Autorizza cartella log</button>
     <p id="directory-state" role="status">Caricamento configurazione…</p>
+    </section>
+    <section id="directory-linked" class="link-success" role="status" hidden>
+      <span class="link-success-check" aria-hidden="true">✓</span>
+      <h1>Collegata</h1>
+      <p>Cartella log autorizzata.</p>
+      <p id="directory-linked-path" class="link-success-path"></p>
+      <p>Chiudi questa pagina e torna a JSpider.</p>
+    </section>
   </main>
   <script type="module" src="log-directory.js"></script>
 </body>

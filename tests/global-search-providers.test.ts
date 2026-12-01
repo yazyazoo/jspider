@@ -85,6 +85,31 @@ describe('global internal title providers', () => {
     expect(found.status).toBe('complete');expect(found.offers).toHaveLength(1);expect(requests).toContain(path);
   });
 
+  it('recognizes the localized Oltre il Paradiso empty notice and preserves restriction errors', async () => {
+    const notice = (text: string) => '<main><div class="message"><h3>Informazioni</h3><div>' + text + '</div></div><form id="fullsearch"><input name="story"></form></main>';
+    const missing = await searchSite('oltreilparadiso', { ...query, title: 'Mis muertos tristes', mediaKind: 'tv', season: 1 },
+      reader(notice('Spiacenti, la ricerca nel sito non ha prodotto risultati. Prova a modificare o abbreviare la tua richiesta.'), {}));
+    expect(missing.status).toBe('empty');
+    expect(missing.message).toBeUndefined();
+    expect(missing.offers).toHaveLength(0);
+    const limited = await searchSite('oltreilparadiso', query, reader(notice('La ricerca nel sito non è al momento consentita. Riprova più tardi.'), {}));
+    expect(limited.status).toBe('error');
+  });
+
+  it('recognizes the DDLItalia empty notice outside dle-content without hiding site errors', async () => {
+    const notice = (text: string) => '<div class="box7"><div class="module-title"><h2>Informazione</h2></div>'
+      + '<div class="module-content"><div class="info">' + text + '<div class="clear"></div></div></div></div>'
+      + '<div id="dle-content"><form id="fullsearch"><input name="story"></form></div>';
+    const missing = await searchSite('ddlitalia', { ...query, title: 'I Ragazzi Del Columbus', year: '2023' },
+      reader(notice('Unfortunately, site search yielded no results. Try to change or shorten your request.'), {}));
+    expect(missing.status).toBe('empty');
+    expect(missing.message).toBeUndefined();
+    expect(missing.offers).toHaveLength(0);
+    const limited = await searchSite('ddlitalia', query, reader(notice('Too many searches. Please try again later.'), {}));
+    expect(limited.status).toBe('error');
+    expect(limited.message).toContain('non leggibili');
+  });
+
   it('recognizes the ClubNews English empty notice instead of reporting an unreadable site', async () => {
     const found = await searchSite('clubnews', { ...query, title: 'Tony - Diario di un giovane cuoco' },
       reader('<div id="dle-content"><form id="fullsearch"></form></div><div class="berror">Information<br>The search did not return any results.</div>', {}));

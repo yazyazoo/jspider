@@ -10,7 +10,7 @@ import providerConfig from './providers.config.json';
 
 interface ProviderConfig {
   path: string; queryParameter: string; pageParameter: string; pageSize: number;
-  parameters: Record<string, string>; resultSelector: string;
+  parameters: Record<string, string>; resultSelector: string; emptySelector?: string;
 }
 function configuration(siteId: string): { module: SiteModule; config: ProviderConfig } {
   const module = siteModules.find(item => item.definition.siteId === siteId);
@@ -52,10 +52,10 @@ function authenticationRequired(document: Document, url: string, hasContent: boo
         || document.querySelector('form[action*="login"], input[name="login_name"]')));
 }
 
-function knownEmpty(document: Document): boolean {
+function knownEmpty(document: Document, extraSelector?: string): boolean {
   const text = [document.querySelector('main, #dle-content, #search-results') ?? document.body,
-    ...document.querySelectorAll('.berror, .berrors')].map(node => domText(node)).join('\n');
-  return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
+    ...document.querySelectorAll(['.berror', '.berrors', extraSelector].filter(Boolean).join(', '))].map(node => domText(node)).join('\n');
+  return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca(?:\s+nel\s+sito)?\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
 }
 
 function lastPage(document: Document, current: number, searchUrl: string, config: ProviderConfig): number {
@@ -94,10 +94,10 @@ export async function searchSite(siteId: string, query: GlobalQuery, read: Docum
       const response = await read(searchUrl);
       authorizedUrl(response.url, module);
       const anchors = [...response.document.querySelectorAll(config.resultSelector)];
-      if (authenticationRequired(response.document, response.url, anchors.length > 0 || knownEmpty(response.document))) {
+      if (authenticationRequired(response.document, response.url, anchors.length > 0 || knownEmpty(response.document, config.emptySelector))) {
         result.status = 'authentication-required'; result.message = 'Accedi a ' + result.siteName + ' e riprova.'; return result;
       }
-      if (!anchors.length && !knownEmpty(response.document)) throw new Error('Risultati di ricerca non leggibili o sito temporaneamente limitato.');
+      if (!anchors.length && !knownEmpty(response.document, config.emptySelector)) throw new Error('Risultati di ricerca non leggibili o sito temporaneamente limitato.');
       for (const anchor of anchors) {
         try {
           const href = anchor.getAttribute('href');

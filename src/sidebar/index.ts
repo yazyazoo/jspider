@@ -1,3 +1,4 @@
+import { initializeSettingsPanel, renderConfigFileLink } from './settings-panel';
 import { createMediaIdField } from '../ui/media-id-field';
 import { runWorkflowOperation } from '../workflow-runner/client';
 import { CollectorUnlockController } from './collector-unlock';
@@ -152,11 +153,12 @@ const embyPanel = new EmbyPanelController(
 );
 embyPanel.setStatus({ state: 'idle' });
 initializeTooltips(document);
-initializeDismissiblePopover(
-  element<HTMLButtonElement>('settings-button'),
-  element('settings-panel'),
-  document,
-);
+initializeSettingsPanel({
+  opener: element<HTMLButtonElement>('settings-button'),
+  panel: element('settings-panel'),
+  close: element<HTMLButtonElement>('settings-close'),
+  background: [document.querySelector<HTMLElement>('body > header')!, document.querySelector<HTMLElement>('body > main')!],
+});
 initializeWebUiVersionCheck({
   button: element<HTMLButtonElement>('webui-version-check'),
   state: element('webui-version-state'),
@@ -272,6 +274,7 @@ function settingsFields(): SettingsFields {
     tmdbCredential: input('tmdb-token'),
     omdbApiKey: input('omdb-api-key'),
     mdblistApiKey: input('mdblist-api-key'),
+    prowlarrApiKey: input('prowlarr-api-key'),
   };
 }
 
@@ -713,18 +716,27 @@ async function readSnapshot(action = 'snapshot'): Promise<void> {
   }
 }
 
-async function loadSettingsSummary(): Promise<void> {
-  settings = await background<SettingsSummary>('settings.get');
+function settingsFeedback(message: string, error = false): void {
+  element('settings-state').textContent = message;
+  element('settings-state').classList.toggle('error', error);
+}
+
+function applySettingsSummary(summary: SettingsSummary): void {
+  settings = summary;
   fillSettingsFields(settings, settingsFields());
   input('protected-execution').checked = settings.protectedExecution;
   input('emby-url').value = settings.embyBaseUrl;
   input('emby-token').value = settings.embyToken;
-  element('config-file-state').textContent = settings.configFileLinked
-    ? 'config.local.json collegato · Salva impostazioni aggiorna il file e Chromium.'
-    : 'Config leggibile. Collega config.local.json una volta per salvarvi le modifiche.';
+  renderConfigFileLink(settings.configFileLinked);
   input('log-directory-config').value = settings.logDirectoryConfig;
-  element('settings-state').textContent = `TaskFlow: ${settings.taskflowConfigured ? 'configurato' : 'token mancante'} · TMDB: ${settings.tmdbConfigured ? 'configurato' : 'token mancante'} · OMDb: ${settings.omdbConfigured ? 'configurato' : 'API key mancante'} · MDBList: ${settings.mdblistConfigured ? 'configurato' : 'API key mancante'} · Emby: ${settings.embyConfigured ? 'configurato' : 'config locale mancante'}.`;
+  settingsFeedback(settings.configFileLinked
+    ? 'Le modifiche vengono salvate in config.local.json e sincronizzate con il browser.'
+    : 'Collega config.local.json per poter salvare le modifiche.');
   renderCreateState();
+}
+
+async function loadSettingsSummary(): Promise<void> {
+  applySettingsSummary(await background<SettingsSummary>('settings.get'));
 }
 
 async function loadCatalog(): Promise<void> {
@@ -855,16 +867,22 @@ element('link-config').addEventListener('click', () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL('settings-file.html') });
 });
 element('settings-button').addEventListener('click', () => {
-  void loadSettingsSummary().catch((reason) => status(reason.message, true));
+  void loadSettingsSummary().catch(reason => settingsFeedback(reason.message, true));
 });
-element<HTMLFormElement>('settings-form').addEventListener('submit', (event) => {
+
+element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
   event.preventDefault();
+  const save = element<HTMLButtonElement>('settings-save');
+  if (save.disabled) return;
+  save.disabled = true;
+  save.textContent = 'Salvataggio…';
+  settingsFeedback('Salvataggio in config.local.json…');
   void (async () => {
     const visibleSettings = readSettingsFields(settingsFields());
     const baseUrl = normalizeTaskFlowBaseUrl(visibleSettings.taskflowBaseUrl.trim());
     const url = new URL(baseUrl);
     const originPattern = `${url.protocol}//${url.hostname}/*`;
-    if (!await chrome.permissions.contains({ origins: [originPattern] })) {
+    if (visibleSettings.taskflowToken.trim() && !await chrome.permissions.contains({ origins: [originPattern] })) {
       const granted = await chrome.permissions.request({ origins: [originPattern] });
       if (!granted) throw new Error('Permesso di collegamento a TaskFlow non concesso.');
     }
@@ -875,12 +893,12 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', (event) => 
       embyToken: input('emby-token').value,
       _logDirectory: input('log-directory-config').value,
     };
-    settings = await background<SettingsSummary>('settings.save', { settings: patch });
-    await loadSettingsSummary();
-    await loadCatalog();
-    await logDirectorySettings.refresh();
-    status('Impostazioni salvate in config.local.json e copiate in Chromium.');
-  })().catch((reason) => status(reason.message, true));
+    applySettingsSummary(await background<SettingsSummary>('settings.save', { settings: patch }));
+    settingsFeedback('Impostazioni salvate in config.local.json e sincronizzate con il browser.');
+    void loadCatalog().catch(() => undefined);
+    void logDirectorySettings.refresh().catch(() => undefined);
+  })().catch(reason => settingsFeedback(reason instanceof Error ? reason.message : String(reason), true))
+    .finally(() => { save.disabled = false; save.textContent = 'Salva impostazioni'; });
 });
 function reportSubmissionError(reason: Error & {
   analysis?: { failures?: Array<{ inputName: string; error?: string }> };

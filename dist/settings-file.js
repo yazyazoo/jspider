@@ -113,7 +113,8 @@ function normalizeStored(value) {
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
     tmdbCredential: typeof raw.tmdbCredential === "string" ? raw.tmdbCredential : "",
     omdbApiKey: typeof raw.omdbApiKey === "string" ? raw.omdbApiKey : "",
-    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : ""
+    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : "",
+    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : ""
   };
 }
 async function settingsSummary() {
@@ -132,6 +133,7 @@ async function settingsSummary() {
     tmdbCredential: settings.tmdbCredential,
     omdbApiKey: settings.omdbApiKey,
     mdblistApiKey: settings.mdblistApiKey,
+    prowlarrApiKey: settings.prowlarrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
@@ -145,21 +147,50 @@ async function settingsSummary() {
 
 // src/settings-file.ts
 var button = document.getElementById("choose-config");
+var confirm = document.getElementById("confirm-existing-config");
 var state = document.getElementById("config-state");
+var form = document.getElementById("config-link-form");
+var existingHandle = null;
+function busy(value) {
+  button.disabled = value;
+  confirm.disabled = value;
+}
+function showError(reason) {
+  state.textContent = reason instanceof DOMException && reason.name === "AbortError" ? "Selezione annullata. Nessuna modifica." : reason instanceof Error ? reason.message : "File non collegato.";
+}
+async function complete(handle) {
+  await linkConfigFile(handle);
+  await settingsSummary();
+  form.hidden = true;
+  document.getElementById("config-linked").hidden = false;
+}
 button.addEventListener("click", () => {
-  const selection = window.showOpenFilePicker({
-    multiple: false,
-    types: [{ description: "Configurazione JSpider", accept: { "application/json": [".json"] } }]
-  });
-  button.disabled = true;
-  void selection.then(async ([handle]) => {
-    if (!handle) return;
-    await linkConfigFile(handle);
-    await settingsSummary();
-    state.textContent = "config.local.json collegato. Le impostazioni leggono e aggiornano questo file; Chromium riceve una copia. Torna a JSpider e apri Impostazioni.";
-  }).catch((reason) => {
-    state.textContent = reason instanceof DOMException && reason.name === "AbortError" ? "Selezione annullata. Nessuna modifica." : reason instanceof Error ? reason.message : "File non collegato.";
-  }).finally(() => {
-    button.disabled = false;
-  });
+  void (async () => {
+    try {
+      const selection = window.showOpenFilePicker({
+        multiple: false,
+        types: [{ description: "Configurazione JSpider", accept: { "application/json": [".json"] } }]
+      });
+      busy(true);
+      const [handle] = await selection;
+      if (handle) await complete(handle);
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      busy(false);
+    }
+  })();
 });
+confirm.addEventListener("click", () => {
+  if (!existingHandle) return;
+  busy(true);
+  void complete(existingHandle).catch(showError).finally(() => busy(false));
+});
+void new ConfigFileRepository().load().then((handle) => {
+  if (!handle || form.hidden) return;
+  existingHandle = handle;
+  document.getElementById("existing-config-name").value = handle.name;
+  document.getElementById("existing-config").hidden = false;
+  confirm.hidden = false;
+  state.textContent = "Conferma il file gi\xE0 collegato senza riaprire il selettore, oppure scegli un altro config.local.json.";
+}).catch(showError);

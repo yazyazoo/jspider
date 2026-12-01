@@ -21,11 +21,17 @@ const state = document.getElementById('directory-state') as HTMLElement;
 const pickerWindow = window as unknown as Partial<DirectoryPickerWindow>;
 const repository = new LogDirectoryRepository();
 const publish = (items: Record<string, unknown>) => chrome.storage.local.set(items);
+const onAuthorized = (fullPath: string) => {
+  document.getElementById('directory-linked-path')!.textContent = fullPath;
+  document.getElementById('directory-form')!.hidden = true;
+  document.getElementById('directory-linked')!.hidden = false;
+};
 const existingDirectory = initializeExistingLogDirectory({
   pathInput, existingButton, state,
 }, {
   loadExisting: () => repository.load(),
   publish,
+  onAuthorized,
 });
 
 if (typeof pickerWindow.showDirectoryPicker !== 'function') {
@@ -38,6 +44,7 @@ if (typeof pickerWindow.showDirectoryPicker !== 'function') {
     }),
     saveLog: (handle) => repository.save(handle),
     publish,
+    onAuthorized,
   });
 }
 

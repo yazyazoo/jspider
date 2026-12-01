@@ -15,6 +15,12 @@ write access. JSpider then reads the linked file directly. For source builds,
 select the repository-root file. The `dist` copy is only used for startup before
 linking and is refreshed by the build. Project-directory access is not required.
 
+Settings cover the full width and height of the JSpider panel. Use the application sections or shortcuts at the top; **Salva impostazioni** remains visible at the bottom. **Torna a JSpider** or Escape closes settings while preserving the home. **Prowlarr → API key Prowlarr** reads and saves `prowlarrApiKey` through the same JSON/storage flow as other services.
+
+On the linking page, use **Conferma file già collegato** to reuse a file already remembered by Chromium without browsing folders. **Scegli config.local.json** remains available to choose a different file. After success, both the config and log-folder pages show a large green checkmark and ask you to close the page and return to JSpider.
+
+Once linked, Local Configuration shows the green **Collegato · config.local.json** status. The button changes to **Cambia file**: it only selects a different config and does not mean that linking is still required.
+
 ## Fields
 
 | Key | Purpose |
@@ -25,6 +31,7 @@ linking and is refreshed by the build. Project-directory access is not required.
 | `tmdbCredential` | TMDB read-access token or v3 API key |
 | `omdbApiKey` | OMDb API key used only as a fallback for awards missing from MDBList |
 | `mdblistApiKey` | MDBList API key used for read-only ratings and awards lookup |
+| `prowlarrApiKey` | Prowlarr API key, editable in its dedicated settings section |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |

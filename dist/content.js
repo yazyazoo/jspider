@@ -42,6 +42,26 @@
     }
   });
 
+  // src/domain/avinaptic-report.ts
+  function normalizeAvinapticReport(report) {
+    const sectionName = (line) => line.trim().replace(/^\[\s*|\s*\]$/g, "").trim();
+    const lines = report.split(/\r?\n/);
+    const names = lines.map(sectionName);
+    if (!names.some((name) => /^(?:Info sul file|About file)$/i.test(name)) || !names.some((name) => /^(?:Traccia video|Video track)$/i.test(name))) return report;
+    return lines.map((line) => {
+      const name = sectionName(line);
+      if (/^(?:Info sul file|About file|Info generiche|Generic infos|Traccia video|Video track|Dati rilevanti|Relevant data|Magic|Edition entry|Capitoli|Chapters?|Menu)$/i.test(name) || /^(?:Traccia audio|Audio track)\b/i.test(name)) return "[ " + name + " ]";
+      const pair = line.trim().match(/^(\S.*?)\s{2,}(\S.*)$/);
+      if (!pair) return line;
+      return pair[1].replace(/:\s*$/, "") + ": " + pair[2].replace(/^:\s*/, "");
+    }).join("\n");
+  }
+  var init_avinaptic_report = __esm({
+    "src/domain/avinaptic-report.ts"() {
+      "use strict";
+    }
+  });
+
   // src/domain/technical.ts
   function resolutionFromDimensions(width, height) {
     if (width === null || height === null || width <= 0 || height <= 0) return null;
@@ -182,6 +202,53 @@
     }
   });
 
+  // src/domain/bdinfo-report.ts
+  function byteCount(value) {
+    const text = value?.match(/^([\d][\d, .]*)\s*bytes\b/i)?.[1];
+    const count = text ? Number(text.replace(/\D/g, "")) : 0;
+    return Number.isSafeInteger(count) && count > 0 ? count : null;
+  }
+  function clock(value) {
+    const match = value?.match(/^(\d+):([0-5]\d):([0-5]\d(?:[.,]\d+)?)/);
+    if (!match) return null;
+    const seconds2 = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3].replace(",", "."));
+    return seconds2 > 0 ? seconds2 : null;
+  }
+  function parseBdInfoReport(report, base) {
+    const fields = /* @__PURE__ */ new Map();
+    for (const line of report.split(/\r?\n/)) {
+      const match = line.match(/^\s*([a-z][a-z ]*)\s*:\s*(.+)$/i);
+      if (match && !fields.has(match[1].trim().toLowerCase())) fields.set(match[1].trim().toLowerCase(), match[2].trim());
+    }
+    const video = fields.get("video");
+    if (!video || !/\.mpls\b/i.test(fields.get("playlist") ?? "") || !(fields.has("disc title") || fields.has("disc label") || fields.has("disc size"))) return null;
+    const metadata = parseTechnicalReport("", video, video);
+    const rate = video.split("/").map((part) => part.trim()).find((part) => /^[\d.,]+\s*(?:kbps|Mbps|Gbps|kb\/s|Mb\/s|Gb\/s)\b/i.test(part));
+    const videoRate = rate?.replace(/^(\d{1,3}(?:,\d{3})+)(?=\s*(?:kbps|kb\/s)\b)/i, (value) => value.replace(/,/g, ""));
+    const fps = video.match(/\/\s*(\d+(?:[.,]\d+)?)\s*fps\b/i)?.[1];
+    return {
+      ...base,
+      codec: metadata.codec || base.codec,
+      resolution: metadata.resolution ?? base.resolution,
+      bitDepth: metadata.bitDepth ?? base.bitDepth,
+      hdr: metadata.hdr || base.hdr,
+      duration: clock(fields.get("length")),
+      totalBytes: byteCount(fields.get("disc size")) ?? byteCount(fields.get("size")),
+      overallBitrate: parseQuantity(fields.get("total bitrate"), "bitrate"),
+      videoBitrate: parseQuantity(videoRate, "bitrate"),
+      videoBytes: null,
+      fps: fps ? Number(fps.replace(",", ".")) : null,
+      sourceFamily: "bluray",
+      bitrateEstimated: false
+    };
+  }
+  var init_bdinfo_report = __esm({
+    "src/domain/bdinfo-report.ts"() {
+      "use strict";
+      init_technical();
+    }
+  });
+
   // src/domain/text-report.ts
   function domText(node) {
     if (!node) return "";
@@ -201,13 +268,16 @@ ${value}
   function seconds(value) {
     const text = String(value ?? "");
     const explicit = text.match(/\(([\d.,]+)\s*s\)/i);
-    const clock = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
+    const clock2 = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
     if (explicit?.[1]) return Number(explicit[1].replace(",", ".")) || null;
-    return clock?.[1] && clock[2] && clock[3] ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3].replace(",", ".")) : null;
+    return clock2?.[1] && clock2[2] && clock2[3] ? Number(clock2[1]) * 3600 + Number(clock2[2]) * 60 + Number(clock2[3].replace(",", ".")) : null;
   }
   function parseTextReport(report, label) {
+    report = normalizeAvinapticReport(report);
     const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
     const base = parseTechnicalReport(report, hint);
+    const disc = parseBdInfoReport(report, base);
+    if (disc) return disc;
     if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
       return base;
     }
@@ -257,6 +327,8 @@ ${value}
   var init_text_report = __esm({
     "src/domain/text-report.ts"() {
       "use strict";
+      init_avinaptic_report();
+      init_bdinfo_report();
       init_technical();
     }
   });
@@ -2751,7 +2823,8 @@ ${value}
             titleonly: "3",
             all_word_seach: "1"
           },
-          resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]"
+          resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]",
+          emptySelector: ".box7 > .module-content > .info"
         },
         oltreilparadiso: {
           path: "/index.php",
@@ -2870,12 +2943,12 @@ ${value}
     const text = domText(document2.querySelector("main, #dle-content") ?? document2.body);
     return /\/(?:login|signin|auth)(?:\/|$)/i.test(new URL(url).pathname) || /(?:accedi|accesso|login|log in|sign in).{0,50}(?:richiest|necessari|continu|account)|^(?:\s*login\s*)$/i.test(title.trim()) || Boolean(document2.querySelector('input[type="password"]') && (/\b(?:login|accedi|accesso|sign in)\b/i.test(title) || /(?:devi|necessario|effettua).{0,50}(?:login|acced|accesso)|(?:log in|sign in) to continue/i.test(text) || document2.querySelector('form[action*="login"], input[name="login_name"]')));
   }
-  function knownEmpty(document2) {
+  function knownEmpty(document2, extraSelector) {
     const text = [
       document2.querySelector("main, #dle-content, #search-results") ?? document2.body,
-      ...document2.querySelectorAll(".berror, .berrors")
+      ...document2.querySelectorAll([".berror", ".berrors", extraSelector].filter(Boolean).join(", "))
     ].map((node) => domText(node)).join("\n");
-    return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
+    return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca(?:\s+nel\s+sito)?\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
   }
   function lastPage(document2, current, searchUrl2, config) {
     let last = current;
@@ -2911,12 +2984,12 @@ ${value}
         const response = await read(searchUrl2);
         authorizedUrl(response.url, module2);
         const anchors = [...response.document.querySelectorAll(config.resultSelector)];
-        if (authenticationRequired(response.document, response.url, anchors.length > 0 || knownEmpty(response.document))) {
+        if (authenticationRequired(response.document, response.url, anchors.length > 0 || knownEmpty(response.document, config.emptySelector))) {
           result.status = "authentication-required";
           result.message = "Accedi a " + result.siteName + " e riprova.";
           return result;
         }
-        if (!anchors.length && !knownEmpty(response.document)) throw new Error("Risultati di ricerca non leggibili o sito temporaneamente limitato.");
+        if (!anchors.length && !knownEmpty(response.document, config.emptySelector)) throw new Error("Risultati di ricerca non leggibili o sito temporaneamente limitato.");
         for (const anchor of anchors) {
           try {
             const href = anchor.getAttribute("href");

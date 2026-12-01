@@ -8,5 +8,6 @@
   "embyBaseUrl": "https://emby.example",
   "embyToken": "INSERISCI_TOKEN_EMBY",
   "_logDirectory": "INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG",
-  "diagnosticBridgeExtensionId": ""
+  "diagnosticBridgeExtensionId": "",
+  "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR"
 }

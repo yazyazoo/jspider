@@ -4,6 +4,7 @@ export interface VisibleSettings {
   tmdbCredential: string;
   omdbApiKey: string;
   mdblistApiKey: string;
+  prowlarrApiKey: string;
 }
 
 export interface SettingsFields {
@@ -12,6 +13,7 @@ export interface SettingsFields {
   tmdbCredential: HTMLInputElement;
   omdbApiKey: HTMLInputElement;
   mdblistApiKey: HTMLInputElement;
+  prowlarrApiKey: HTMLInputElement;
 }
 
 export function fillSettingsFields(settings: VisibleSettings, fields: SettingsFields): void {
@@ -20,6 +22,7 @@ export function fillSettingsFields(settings: VisibleSettings, fields: SettingsFi
   fields.tmdbCredential.value = settings.tmdbCredential;
   fields.omdbApiKey.value = settings.omdbApiKey;
   fields.mdblistApiKey.value = settings.mdblistApiKey;
+  fields.prowlarrApiKey.value = settings.prowlarrApiKey;
 }
 
 export function readSettingsFields(fields: SettingsFields): VisibleSettings {
@@ -29,5 +32,6 @@ export function readSettingsFields(fields: SettingsFields): VisibleSettings {
     tmdbCredential: fields.tmdbCredential.value,
     omdbApiKey: fields.omdbApiKey.value,
     mdblistApiKey: fields.mdblistApiKey.value,
+    prowlarrApiKey: fields.prowlarrApiKey.value,
   };
 }

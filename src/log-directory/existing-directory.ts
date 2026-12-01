@@ -10,6 +10,7 @@ export interface ExistingLogDirectoryView {
 export interface ExistingLogDirectoryDependencies {
   loadExisting(): Promise<WritableDirectoryHandle | null>;
   publish(items: Record<string, unknown>): Promise<void>;
+  onAuthorized?(fullPath: string): void;
 }
 
 export function initializeExistingLogDirectory(
@@ -39,6 +40,7 @@ export function initializeExistingLogDirectory(
       await publishAlignment(handle, fullPath);
       view.existingButton.hidden = true;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI · ${fullPath} · autorizzazione Chromium già presente.`;
+      dependencies.onAuthorized?.(fullPath);
       return;
     }
     view.state.textContent = 'Cartella log Chromium già presente. Conferma l’autorizzazione senza riaprire il selettore.';
@@ -59,6 +61,7 @@ export function initializeExistingLogDirectory(
       await publishAlignment(handle, fullPath);
       view.pathInput.value = fullPath;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI · ${fullPath} · cartella log già autorizzata confermata. Puoi chiudere questa scheda.`;
+      dependencies.onAuthorized?.(fullPath);
     } catch (reason) {
       view.state.textContent = reason instanceof Error
         ? reason.message : 'Cartella log già autorizzata non confermata.';

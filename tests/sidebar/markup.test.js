@@ -45,7 +45,7 @@ describe('sidebar fallback action', () => {
     expect(text).toContain('Chromium può interrompere');
   });
 
-  it('uses a right-aligned title action group and a dedicated settings popover', () => {
+  it('uses a right-aligned title action group and a full-width settings panel', () => {
     const document = sidebar();
     const actions = document.querySelector('#header-actions');
     expect(actions?.querySelector('#overlay-width-control')).not.toBeNull();

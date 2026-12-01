@@ -16,43 +16,7 @@
       <button id="settings-button" class="quiet" type="button" aria-expanded="false" aria-controls="settings-panel">Impostazioni</button>
       <button id="refresh" class="quiet" type="button">Aggiorna pagina</button>
     </div>
-    <div id="settings-panel" class="settings-popover" role="dialog" aria-label="Impostazioni JSpider" hidden>
-      <form id="settings-form">
-        <p id="config-file-state" class="muted small">Verifica file di configurazione…</p>
-        <button id="link-config" class="secondary" type="button">Collega config.local.json</button>
-        <label for="taskflow-url">Servizio TaskFlow</label>
-        <input id="taskflow-url" type="url" required placeholder="https://taskflow.example">
-        <label for="taskflow-token" class="spaced">Token TaskFlow</label>
-        <input id="taskflow-token" type="text" autocomplete="off">
-        <label for="tmdb-token" class="spaced">Token TMDB o API key v3</label>
-        <input id="tmdb-token" type="text" autocomplete="off">
-        <label for="omdb-api-key" class="spaced">API key OMDb</label>
-        <input id="omdb-api-key" type="text" autocomplete="off">
-        <label for="mdblist-api-key" class="spaced">API key MDBList</label>
-        <input id="mdblist-api-key" type="text" autocomplete="off">
-        <label for="emby-url" class="spaced">Servizio Emby</label>
-        <input id="emby-url" type="url" autocomplete="off">
-        <label for="emby-token" class="spaced">Token Emby</label>
-        <input id="emby-token" type="text" autocomplete="off">
-        <div class="spaced">
-          <div class="label-info"><label class="check"><input id="protected-execution" type="checkbox" checked> Esecuzione protetta</label><button type="button" class="info-button" data-tooltip aria-describedby="tip-protected-execution" aria-label="Informazioni sulle modalità di esecuzione">i</button><span id="tip-protected-execution" role="tooltip" hidden>Attiva (consigliata): apre una scheda JSpider in secondo piano, che si chiude automaticamente al successo. In caso di errore rimane aperta. Usala se JD o l’host impiegano diversi minuti a controllare i link: l’esecuzione continua anche chiudendo la sidebar. Disattiva: usa il metodo precedente nel background dell’estensione, senza schede aggiuntive. È comoda per controlli rapidi, ma nelle attese lunghe Chromium può interrompere il collegamento prima di Create e Start. Vale anche per “Carica package su JD”. La scelta viene salvata in config.local.json.</span></div>
-        </div>
-        <div class="log-directory-setting spaced">
-          <label for="log-directory-config">Percorso cartella log da config.local.json</label>
-          <input id="log-directory-config" type="text" autocomplete="off" spellcheck="false" placeholder="C:\Users\nome\JSpider\log">
-          <p id="log-directory-state" class="muted small">Verifica configurazione in corso…</p>
-          <button id="log-directory-choose" class="secondary" type="button">Autorizza cartella log</button>
-        </div>
-        <div class="webui-version-setting spaced">
-          <div class="label-info"><strong>WebUI TaskFlow</strong><button type="button" class="info-button" data-tooltip aria-describedby="tip-webui-version" aria-label="Informazioni sull’aggiornamento WebUI">i</button><span id="tip-webui-version" role="tooltip" hidden>JSpider può controllare la versione, ma Chromium non può avviare test e build. Per aggiornare usa Aggiorna-WebUI.cmd su Windows oppure Aggiorna-WebUI.command su macOS dalla root della repository.</span></div>
-          <p id="webui-version-state" class="muted small" aria-live="polite">Controllo non eseguito.</p>
-          <button id="webui-version-check" class="secondary" type="button">Controlla aggiornamenti WebUI</button>
-        </div>
-        <button type="submit" class="settings-save">Salva impostazioni</button>
-      </form>
-      <p id="settings-state" class="muted small"></p>
-    </div>
-    <div id="quick-log-panel" class="settings-popover log-popover" role="dialog" aria-label="Log JSON Quick Workflow" hidden>
+    <div id="quick-log-panel" class="log-popover" role="dialog" aria-label="Log JSON Quick Workflow" hidden>
       <div class="quick-log-heading"><strong>Log Quick Workflow</strong><span>Ultima esecuzione</span></div>
       <p id="quick-log-state" class="muted small"></p>
       <div id="quick-log-entries" class="quick-log-entries"></div>
@@ -62,6 +26,171 @@
       </div>
     </div>
   </header>
+  <div id="settings-panel" class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden="">
+    <div class="settings-drawer-head">
+      <div class="settings-title-row">
+        <div>
+          <span class="eyebrow">JSPIDER · CONFIGURAZIONE</span>
+          <h2 id="settings-title">Impostazioni</h2>
+        </div>
+        <button id="settings-close" type="button" class="secondary">← Torna a JSpider</button>
+      </div>
+      <p class="settings-intro">Servizi, credenziali e preferenze. Tutti i valori restano visibili nei rispettivi campi.</p>
+      <nav class="settings-nav" aria-label="Sezioni impostazioni">
+        <button type="button" data-settings-jump="settings-config">Configurazione</button>
+        <button type="button" data-settings-jump="settings-taskflow">TaskFlow</button>
+        <button type="button" data-settings-jump="settings-prowlarr">Prowlarr</button>
+        <button type="button" data-settings-jump="settings-tmdb">TMDB</button>
+        <button type="button" data-settings-jump="settings-omdb">OMDb</button>
+        <button type="button" data-settings-jump="settings-mdblist">MDBList</button>
+        <button type="button" data-settings-jump="settings-emby">Emby</button>
+        <button type="button" data-settings-jump="settings-logs">Log</button>
+      </nav>
+    </div>
+    <div class="settings-drawer-body">
+      <form id="settings-form">
+        <section id="settings-config" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">JS</span>
+            <div>
+              <h3 tabindex="-1">Configurazione locale</h3>
+              <p>Un solo file per conservare le impostazioni.</p>
+            </div>
+          </div>
+          <p id="config-file-state" class="muted small" role="status" aria-live="polite">Verifica file di configurazione…</p>
+          <button id="link-config" class="secondary" type="button">Collega config.local.json</button>
+        </section>
+        <section id="settings-taskflow" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">TF</span>
+            <div>
+              <h3 tabindex="-1">TaskFlow</h3>
+              <p>Workflow e console operatore.</p>
+            </div>
+          </div>
+          <div class="settings-fields">
+            <div>
+              <label for="taskflow-url">URL TaskFlow</label>
+              <input id="taskflow-url" type="url" autocomplete="off" spellcheck="false" required="" placeholder="https://taskflow.example">
+            </div>
+            <div>
+              <label for="taskflow-token">Token API TaskFlow</label>
+              <input id="taskflow-token" type="text" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="settings-divider">
+            <div class="label-info">
+              <label class="check">
+                <input id="protected-execution" type="checkbox" checked="">
+                Esecuzione protetta
+              </label>
+              <button type="button" class="info-button" data-tooltip="" aria-describedby="tip-protected-execution" aria-label="Informazioni sulle modalità di esecuzione">i</button>
+              <span id="tip-protected-execution" role="tooltip" hidden="">Attiva (consigliata): apre una scheda JSpider in secondo piano, che si chiude automaticamente al successo. In caso di errore rimane aperta. Usala se JD o l’host impiegano diversi minuti a controllare i link: l’esecuzione continua anche chiudendo la sidebar. Disattiva: usa il metodo precedente nel background dell’estensione, senza schede aggiuntive. È comoda per controlli rapidi, ma nelle attese lunghe Chromium può interrompere il collegamento prima di Create e Start. Vale anche per “Carica package su JD”. La scelta viene salvata in config.local.json.</span>
+            </div>
+          </div>
+          <div class="webui-version-setting spaced">
+            <div class="label-info">
+              <strong>WebUI TaskFlow</strong>
+              <button type="button" class="info-button" data-tooltip="" aria-describedby="tip-webui-version" aria-label="Informazioni sull’aggiornamento WebUI">i</button>
+              <span id="tip-webui-version" role="tooltip" hidden="">JSpider può controllare la versione, ma Chromium non può avviare test e build. Per aggiornare usa Aggiorna-WebUI.cmd su Windows oppure Aggiorna-WebUI.command su macOS dalla root della repository.</span>
+            </div>
+            <p id="webui-version-state" class="muted small" aria-live="polite">Controllo non eseguito.</p>
+            <button id="webui-version-check" class="secondary" type="button">Controlla aggiornamenti WebUI</button>
+          </div>
+        </section>
+        <section id="settings-prowlarr" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">PR</span>
+            <div>
+              <h3 tabindex="-1">Prowlarr</h3>
+              <p>Chiave per l’integrazione Prowlarr.</p>
+            </div>
+          </div>
+          <div>
+            <label for="prowlarr-api-key">API key Prowlarr</label>
+            <input id="prowlarr-api-key" type="text" autocomplete="off" spellcheck="false">
+          </div>
+        </section>
+        <section id="settings-tmdb" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">TM</span>
+            <div>
+              <h3 tabindex="-1">TMDB</h3>
+              <p>Identificazione, locandine e metadati.</p>
+            </div>
+          </div>
+          <div>
+            <label for="tmdb-token">Token TMDB o API key v3</label>
+            <input id="tmdb-token" type="text" autocomplete="off" spellcheck="false">
+          </div>
+        </section>
+        <section id="settings-omdb" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">OM</span>
+            <div>
+              <h3 tabindex="-1">OMDb</h3>
+              <p>Dati e premi di supporto.</p>
+            </div>
+          </div>
+          <div>
+            <label for="omdb-api-key">API key OMDb</label>
+            <input id="omdb-api-key" type="text" autocomplete="off" spellcheck="false">
+          </div>
+        </section>
+        <section id="settings-mdblist" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">MD</span>
+            <div>
+              <h3 tabindex="-1">MDBList</h3>
+              <p>Rating, collegamenti e premi.</p>
+            </div>
+          </div>
+          <div>
+            <label for="mdblist-api-key">API key MDBList</label>
+            <input id="mdblist-api-key" type="text" autocomplete="off" spellcheck="false">
+          </div>
+        </section>
+        <section id="settings-emby" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">EM</span>
+            <div>
+              <h3 tabindex="-1">Emby</h3>
+              <p>Verifica dei contenuti presenti in libreria.</p>
+            </div>
+          </div>
+          <div class="settings-fields">
+            <div>
+              <label for="emby-url">URL Emby</label>
+              <input id="emby-url" type="url" autocomplete="off" spellcheck="false">
+            </div>
+            <div>
+              <label for="emby-token">Token API Emby</label>
+              <input id="emby-token" type="text" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+        </section>
+        <section id="settings-logs" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">{}</span>
+            <div>
+              <h3 tabindex="-1">Log Quick Workflow</h3>
+              <p>Percorso e autorizzazione della cartella locale.</p>
+            </div>
+          </div>
+          <div class="log-directory-setting spaced">
+            <label for="log-directory-config">Percorso cartella log da config.local.json</label>
+            <input id="log-directory-config" type="text" autocomplete="off" spellcheck="false" placeholder="C:\Users\nome\JSpider\log">
+            <p id="log-directory-state" class="muted small">Verifica configurazione in corso…</p>
+            <button id="log-directory-choose" class="secondary" type="button">Autorizza cartella log</button>
+          </div>
+        </section>
+      </form>
+    </div>
+    <div class="settings-drawer-footer">
+      <p id="settings-state" role="status" aria-live="polite">Le modifiche vengono salvate in config.local.json e sincronizzate con il browser.</p>
+      <button id="settings-save" form="settings-form" type="submit" class="settings-save">Salva impostazioni</button>
+    </div>
+  </div>
   <main>
     <div id="home-view">
     <p id="source" class="muted">Lettura della scheda…</p>

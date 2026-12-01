@@ -129,6 +129,7 @@ function initializeLogDirectoryPicker(view, dependencies) {
       });
       view.pathInput.value = fullPath;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI \xB7 ${fullPath}. Puoi chiudere questa scheda.`;
+      dependencies.onAuthorized?.(fullPath);
     } catch (reason) {
       view.state.textContent = reason instanceof DOMException && reason.name === "AbortError" ? "Selezione annullata. JSpider non ha modificato la configurazione." : reason instanceof Error ? reason.message : "Cartella log non collegata.";
     } finally {
@@ -167,6 +168,7 @@ function initializeExistingLogDirectory(view, dependencies) {
       await publishAlignment(handle, fullPath);
       view.existingButton.hidden = true;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI \xB7 ${fullPath} \xB7 autorizzazione Chromium gi\xE0 presente.`;
+      dependencies.onAuthorized?.(fullPath);
       return;
     }
     view.state.textContent = "Cartella log Chromium gi\xE0 presente. Conferma l\u2019autorizzazione senza riaprire il selettore.";
@@ -185,6 +187,7 @@ function initializeExistingLogDirectory(view, dependencies) {
       await publishAlignment(handle, fullPath);
       view.pathInput.value = fullPath;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI \xB7 ${fullPath} \xB7 cartella log gi\xE0 autorizzata confermata. Puoi chiudere questa scheda.`;
+      dependencies.onAuthorized?.(fullPath);
     } catch (reason) {
       view.state.textContent = reason instanceof Error ? reason.message : "Cartella log gi\xE0 autorizzata non confermata.";
     } finally {
@@ -212,13 +215,19 @@ var state = document.getElementById("directory-state");
 var pickerWindow = window;
 var repository = new LogDirectoryRepository();
 var publish = (items) => chrome.storage.local.set(items);
+var onAuthorized = (fullPath) => {
+  document.getElementById("directory-linked-path").textContent = fullPath;
+  document.getElementById("directory-form").hidden = true;
+  document.getElementById("directory-linked").hidden = false;
+};
 var existingDirectory = initializeExistingLogDirectory({
   pathInput,
   existingButton,
   state
 }, {
   loadExisting: () => repository.load(),
-  publish
+  publish,
+  onAuthorized
 });
 if (typeof pickerWindow.showDirectoryPicker !== "function") {
   chooseButton.disabled = true;
@@ -231,7 +240,8 @@ if (typeof pickerWindow.showDirectoryPicker !== "function") {
       startIn: "desktop"
     }),
     saveLog: (handle) => repository.save(handle),
-    publish
+    publish,
+    onAuthorized
   });
 }
 void chrome.runtime.sendMessage({ target: "background", action: "settings.get" }).then(async (rawResponse) => {

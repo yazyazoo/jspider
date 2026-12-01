@@ -1,3 +1,5 @@
+import { normalizeAvinapticReport } from './avinaptic-report';
+import { parseBdInfoReport } from './bdinfo-report';
 import type { TechnicalInfo } from './models';
 import { parseQuantity, parseTechnicalReport, resolutionFromDimensions } from './technical';
 
@@ -28,8 +30,11 @@ function seconds(value: unknown): number | null {
 }
 
 export function parseTextReport(report: string, label: string): TechnicalInfo {
+  report = normalizeAvinapticReport(report);
   const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
   const base = parseTechnicalReport(report, hint);
+  const disc = parseBdInfoReport(report, base);
+  if (disc) return disc;
   if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
     return base;
   }

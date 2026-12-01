@@ -40,7 +40,7 @@ La barra del titolo contiene:
 
 - **Larghezza**: sceglie una delle cinque larghezze dell’overlay portabile.
 - **Log JSON**: apre il registro locale dell’ultima esecuzione Quick Workflow.
-- **Impostazioni**: apre i campi TaskFlow, TMDB, OMDb, MDBList, Emby e log.
+- **Impostazioni**: apre un pannello che copre tutta JSpider, alla larghezza scelta, con sezioni TaskFlow, Prowlarr, TMDB, OMDb, MDBList, Emby e log. I collegamenti in alto portano alle singole applicazioni; Salva resta visibile in basso. Torna a JSpider o Esc riapre la home con i dati raccolti.
   Collega una volta `config.local.json` per consentire a **Salva impostazioni**
   di aggiornare il file. Chromium riceve solo una copia dei valori salvati.
 - **Aggiorna pagina**: rilegge la scheda corrente e le relative versioni.
@@ -150,6 +150,8 @@ comparire la richiesta di permesso del browser per il dominio HTTPS Emby.
 ## Fase 2 — Scegli versioni e link
 
 La fase 2 determina quali versioni diventano package TaskFlow/JD.
+
+Sono letti anche i report AVInaptic a colonne senza parentesi o due punti e i riepiloghi BDInfo. Per BDInfo il peso è quello dell’intero disco; durata e bitrate si riferiscono alla playlist principale. Il peso della sola traccia video rimane vuoto se il report non lo pubblica. Il ringraziamento non serve per leggere i report già visibili, ma può essere necessario per sbloccare i link.
 
 ### Profilo di proposta
 

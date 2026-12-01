@@ -5,6 +5,10 @@ La ricerca usa le ricerche interne dei siti e legge i MediaInfo degli articoli c
 
 Su CtrlHits, MondoWarezz e LostPlanet la ricerca nel titolo usa i termini senza imporre la corrispondenza esatta dell’intera frase, che può restituire zero risultati anche per articoli presenti. Le corrispondenze vengono comunque verificate localmente per titolo, anno, tipo e IMDb quando disponibile.
 
+Gli avvisi localizzati di Oltre il Paradiso, come “la ricerca nel sito non ha prodotto risultati”, vengono classificati come ricerca vuota e non come errore di lettura.
+
+DDLItalia mostra l’avviso di zero risultati anche fuori dal modulo di ricerca: JSpider legge quel riquadro dedicato e lo distingue da errori di accesso, blocchi temporanei e problemi di rete.
+
 La ricerca comprende tutti i [nove siti supportati](supported-sites.it.md), con i domini esatti elencati nel catalogo.
 
 ### Ricerca con ID o link

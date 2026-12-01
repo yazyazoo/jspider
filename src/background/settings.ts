@@ -8,6 +8,7 @@ export interface StoredSettings {
   tmdbCredential: string;
   omdbApiKey: string;
   mdblistApiKey: string;
+  prowlarrApiKey: string;
 }
 
 export interface SettingsSummary {
@@ -18,6 +19,7 @@ export interface SettingsSummary {
   tmdbCredential: string;
   omdbApiKey: string;
   mdblistApiKey: string;
+  prowlarrApiKey: string;
   embyBaseUrl: string;
   embyToken: string;
   logDirectoryConfig: string;
@@ -43,6 +45,7 @@ const SETTINGS_KEYS = [
   'tmdbCredential',
   'omdbApiKey',
   'mdblistApiKey',
+  'prowlarrApiKey',
 ] as const satisfies readonly (keyof StoredSettings)[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -90,6 +93,7 @@ function normalizeStored(value: unknown): StoredSettings {
     tmdbCredential: typeof raw.tmdbCredential === 'string' ? raw.tmdbCredential : '',
     omdbApiKey: typeof raw.omdbApiKey === 'string' ? raw.omdbApiKey : '',
     mdblistApiKey: typeof raw.mdblistApiKey === 'string' ? raw.mdblistApiKey : '',
+    prowlarrApiKey: typeof raw.prowlarrApiKey === 'string' ? raw.prowlarrApiKey : '',
   };
 }
 
@@ -124,6 +128,7 @@ export async function settingsSummary(): Promise<SettingsSummary> {
     tmdbCredential: settings.tmdbCredential,
     omdbApiKey: settings.omdbApiKey,
     mdblistApiKey: settings.mdblistApiKey,
+    prowlarrApiKey: settings.prowlarrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === 'string'
@@ -150,6 +155,7 @@ async function saveSettingsFile(patch: Record<string, unknown>): Promise<Setting
     tmdbCredential: typeof patch.tmdbCredential === 'string' ? patch.tmdbCredential.trim() : current.tmdbCredential,
     omdbApiKey: typeof patch.omdbApiKey === 'string' ? patch.omdbApiKey.trim() : current.omdbApiKey,
     mdblistApiKey: typeof patch.mdblistApiKey === 'string' ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
+    prowlarrApiKey: typeof patch.prowlarrApiKey === 'string' ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
   };
   const document: Record<string, unknown> = { ...local, ...next };
   for (const key of ['embyBaseUrl', 'embyToken', '_logDirectory']) {

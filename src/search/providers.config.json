@@ -33,7 +33,8 @@
       "titleonly": "3",
       "all_word_seach": "1"
     },
-    "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]"
+    "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]",
+    "emptySelector": ".box7 > .module-content > .info"
   },
   "oltreilparadiso": {
     "path": "/index.php",

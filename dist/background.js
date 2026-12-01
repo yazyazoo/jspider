@@ -487,6 +487,26 @@ var init_registry = __esm({
   }
 });
 
+// src/domain/avinaptic-report.ts
+function normalizeAvinapticReport(report) {
+  const sectionName = (line) => line.trim().replace(/^\[\s*|\s*\]$/g, "").trim();
+  const lines = report.split(/\r?\n/);
+  const names = lines.map(sectionName);
+  if (!names.some((name) => /^(?:Info sul file|About file)$/i.test(name)) || !names.some((name) => /^(?:Traccia video|Video track)$/i.test(name))) return report;
+  return lines.map((line) => {
+    const name = sectionName(line);
+    if (/^(?:Info sul file|About file|Info generiche|Generic infos|Traccia video|Video track|Dati rilevanti|Relevant data|Magic|Edition entry|Capitoli|Chapters?|Menu)$/i.test(name) || /^(?:Traccia audio|Audio track)\b/i.test(name)) return "[ " + name + " ]";
+    const pair = line.trim().match(/^(\S.*?)\s{2,}(\S.*)$/);
+    if (!pair) return line;
+    return pair[1].replace(/:\s*$/, "") + ": " + pair[2].replace(/^:\s*/, "");
+  }).join("\n");
+}
+var init_avinaptic_report = __esm({
+  "src/domain/avinaptic-report.ts"() {
+    "use strict";
+  }
+});
+
 // src/domain/technical.ts
 function resolutionFromDimensions(width, height) {
   if (width === null || height === null || width <= 0 || height <= 0) return null;
@@ -627,6 +647,53 @@ var init_technical = __esm({
   }
 });
 
+// src/domain/bdinfo-report.ts
+function byteCount(value) {
+  const text = value?.match(/^([\d][\d, .]*)\s*bytes\b/i)?.[1];
+  const count = text ? Number(text.replace(/\D/g, "")) : 0;
+  return Number.isSafeInteger(count) && count > 0 ? count : null;
+}
+function clock(value) {
+  const match = value?.match(/^(\d+):([0-5]\d):([0-5]\d(?:[.,]\d+)?)/);
+  if (!match) return null;
+  const seconds2 = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3].replace(",", "."));
+  return seconds2 > 0 ? seconds2 : null;
+}
+function parseBdInfoReport(report, base) {
+  const fields = /* @__PURE__ */ new Map();
+  for (const line of report.split(/\r?\n/)) {
+    const match = line.match(/^\s*([a-z][a-z ]*)\s*:\s*(.+)$/i);
+    if (match && !fields.has(match[1].trim().toLowerCase())) fields.set(match[1].trim().toLowerCase(), match[2].trim());
+  }
+  const video = fields.get("video");
+  if (!video || !/\.mpls\b/i.test(fields.get("playlist") ?? "") || !(fields.has("disc title") || fields.has("disc label") || fields.has("disc size"))) return null;
+  const metadata = parseTechnicalReport("", video, video);
+  const rate = video.split("/").map((part) => part.trim()).find((part) => /^[\d.,]+\s*(?:kbps|Mbps|Gbps|kb\/s|Mb\/s|Gb\/s)\b/i.test(part));
+  const videoRate = rate?.replace(/^(\d{1,3}(?:,\d{3})+)(?=\s*(?:kbps|kb\/s)\b)/i, (value) => value.replace(/,/g, ""));
+  const fps = video.match(/\/\s*(\d+(?:[.,]\d+)?)\s*fps\b/i)?.[1];
+  return {
+    ...base,
+    codec: metadata.codec || base.codec,
+    resolution: metadata.resolution ?? base.resolution,
+    bitDepth: metadata.bitDepth ?? base.bitDepth,
+    hdr: metadata.hdr || base.hdr,
+    duration: clock(fields.get("length")),
+    totalBytes: byteCount(fields.get("disc size")) ?? byteCount(fields.get("size")),
+    overallBitrate: parseQuantity(fields.get("total bitrate"), "bitrate"),
+    videoBitrate: parseQuantity(videoRate, "bitrate"),
+    videoBytes: null,
+    fps: fps ? Number(fps.replace(",", ".")) : null,
+    sourceFamily: "bluray",
+    bitrateEstimated: false
+  };
+}
+var init_bdinfo_report = __esm({
+  "src/domain/bdinfo-report.ts"() {
+    "use strict";
+    init_technical();
+  }
+});
+
 // src/domain/text-report.ts
 function domText(node) {
   if (!node) return "";
@@ -646,13 +713,16 @@ function bytes(value) {
 function seconds(value) {
   const text = String(value ?? "");
   const explicit = text.match(/\(([\d.,]+)\s*s\)/i);
-  const clock = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
+  const clock2 = text.match(/\b(\d{1,3}):(\d{2}):(\d{2}(?:[.,]\d+)?)\b/);
   if (explicit?.[1]) return Number(explicit[1].replace(",", ".")) || null;
-  return clock?.[1] && clock[2] && clock[3] ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3].replace(",", ".")) : null;
+  return clock2?.[1] && clock2[2] && clock2[3] ? Number(clock2[1]) * 3600 + Number(clock2[2]) * 60 + Number(clock2[3].replace(",", ".")) : null;
 }
 function parseTextReport(report, label) {
+  report = normalizeAvinapticReport(report);
   const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
   const base = parseTechnicalReport(report, hint);
+  const disc = parseBdInfoReport(report, base);
+  if (disc) return disc;
   if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
     return base;
   }
@@ -702,6 +772,8 @@ function parseTextReport(report, label) {
 var init_text_report = __esm({
   "src/domain/text-report.ts"() {
     "use strict";
+    init_avinaptic_report();
+    init_bdinfo_report();
     init_technical();
   }
 });
@@ -3999,7 +4071,8 @@ var SETTINGS_KEYS = [
   "taskflowToken",
   "tmdbCredential",
   "omdbApiKey",
-  "mdblistApiKey"
+  "mdblistApiKey",
+  "prowlarrApiKey"
 ];
 function isRecord3(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -4043,7 +4116,8 @@ function normalizeStored(value) {
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
     tmdbCredential: typeof raw.tmdbCredential === "string" ? raw.tmdbCredential : "",
     omdbApiKey: typeof raw.omdbApiKey === "string" ? raw.omdbApiKey : "",
-    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : ""
+    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : "",
+    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : ""
   };
 }
 async function loadSettings() {
@@ -4075,6 +4149,7 @@ async function settingsSummary() {
     tmdbCredential: settings.tmdbCredential,
     omdbApiKey: settings.omdbApiKey,
     mdblistApiKey: settings.mdblistApiKey,
+    prowlarrApiKey: settings.prowlarrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
@@ -4096,7 +4171,8 @@ async function saveSettingsFile(patch) {
     taskflowToken: typeof patch.taskflowToken === "string" ? patch.taskflowToken.trim() : current.taskflowToken,
     tmdbCredential: typeof patch.tmdbCredential === "string" ? patch.tmdbCredential.trim() : current.tmdbCredential,
     omdbApiKey: typeof patch.omdbApiKey === "string" ? patch.omdbApiKey.trim() : current.omdbApiKey,
-    mdblistApiKey: typeof patch.mdblistApiKey === "string" ? patch.mdblistApiKey.trim() : current.mdblistApiKey
+    mdblistApiKey: typeof patch.mdblistApiKey === "string" ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
+    prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey
   };
   const document = { ...local, ...next };
   for (const key of ["embyBaseUrl", "embyToken", "_logDirectory"]) {

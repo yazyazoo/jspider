@@ -10,6 +10,7 @@ export interface LogDirectoryPickerDependencies {
   pickLog(): Promise<WritableDirectoryHandle>;
   saveLog(handle: WritableDirectoryHandle): Promise<void>;
   publish(items: Record<string, unknown>): Promise<void>;
+  onAuthorized?(fullPath: string): void;
 }
 export function initializeLogDirectoryPicker(
   view: LogDirectoryPickerView,
@@ -38,6 +39,7 @@ export function initializeLogDirectoryPicker(
       });
       view.pathInput.value = fullPath;
       view.state.textContent = `CONFIG E CHROMIUM ALLINEATI · ${fullPath}. Puoi chiudere questa scheda.`;
+      dependencies.onAuthorized?.(fullPath);
     } catch (reason) {
       view.state.textContent = reason instanceof DOMException && reason.name === 'AbortError'
         ? 'Selezione annullata. JSpider non ha modificato la configurazione.'

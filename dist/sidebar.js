@@ -1,3 +1,72 @@
+// src/sidebar/settings-panel.ts
+function initializeSettingsPanel({ panel, opener, close, background: background2 }) {
+  const root = panel.ownerDocument;
+  const previousInert = /* @__PURE__ */ new Map();
+  const setOpen = (open) => {
+    if (open === !panel.hidden) return;
+    if (open) {
+      for (const node of background2) {
+        previousInert.set(node, node.hasAttribute("inert"));
+        node.setAttribute("inert", "");
+      }
+    } else {
+      for (const [node, inert] of previousInert) node.toggleAttribute("inert", inert);
+      previousInert.clear();
+    }
+    panel.hidden = !open;
+    opener.setAttribute("aria-expanded", String(open));
+    root.body.classList.toggle("settings-open", open);
+    (open ? close : opener).focus();
+  };
+  const toggle = () => setOpen(panel.hidden);
+  const dismiss = () => setOpen(false);
+  const keydown = (event) => {
+    if (panel.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dismiss();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const controls = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), a[href], textarea:not([disabled])')];
+    const first = controls[0], last = controls.at(-1);
+    if (!first || !last) return;
+    if (!panel.contains(root.activeElement) || !event.shiftKey && root.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && root.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  };
+  const jump = (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest("[data-settings-jump]");
+    const section = button?.dataset.settingsJump ? root.getElementById(button.dataset.settingsJump) : null;
+    if (!section || !panel.contains(section)) return;
+    section.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    section.querySelector("h3")?.focus({ preventScroll: true });
+  };
+  opener.addEventListener("click", toggle);
+  close.addEventListener("click", dismiss);
+  root.addEventListener("keydown", keydown);
+  panel.addEventListener("click", jump);
+  return () => {
+    dismiss();
+    opener.removeEventListener("click", toggle);
+    close.removeEventListener("click", dismiss);
+    root.removeEventListener("keydown", keydown);
+    panel.removeEventListener("click", jump);
+  };
+}
+function renderConfigFileLink(linked, root = document) {
+  const state = root.querySelector("#config-file-state");
+  const button = root.querySelector("#link-config");
+  state.textContent = linked ? "Collegato \xB7 config.local.json" : "File non collegato \xB7 seleziona config.local.json per abilitare il salvataggio.";
+  state.classList.toggle("connected", linked);
+  button.textContent = linked ? "Cambia file" : "Collega config.local.json";
+}
+
 // src/domain/media-id.config.json
 var media_id_config_default = {
   protocols: [
@@ -1311,6 +1380,7 @@ function fillSettingsFields(settings2, fields) {
   fields.tmdbCredential.value = settings2.tmdbCredential;
   fields.omdbApiKey.value = settings2.omdbApiKey;
   fields.mdblistApiKey.value = settings2.mdblistApiKey;
+  fields.prowlarrApiKey.value = settings2.prowlarrApiKey;
 }
 function readSettingsFields(fields) {
   return {
@@ -1318,7 +1388,8 @@ function readSettingsFields(fields) {
     taskflowToken: fields.taskflowToken.value,
     tmdbCredential: fields.tmdbCredential.value,
     omdbApiKey: fields.omdbApiKey.value,
-    mdblistApiKey: fields.mdblistApiKey.value
+    mdblistApiKey: fields.mdblistApiKey.value,
+    prowlarrApiKey: fields.prowlarrApiKey.value
   };
 }
 
@@ -1915,11 +1986,12 @@ var embyPanel = new EmbyPanelController(
 );
 embyPanel.setStatus({ state: "idle" });
 initializeTooltips(document);
-initializeDismissiblePopover(
-  element("settings-button"),
-  element("settings-panel"),
-  document
-);
+initializeSettingsPanel({
+  opener: element("settings-button"),
+  panel: element("settings-panel"),
+  close: element("settings-close"),
+  background: [document.querySelector("body > header"), document.querySelector("body > main")]
+});
 initializeWebUiVersionCheck({
   button: element("webui-version-check"),
   state: element("webui-version-state")
@@ -2026,7 +2098,8 @@ function settingsFields() {
     taskflowToken: input("taskflow-token"),
     tmdbCredential: input("tmdb-token"),
     omdbApiKey: input("omdb-api-key"),
-    mdblistApiKey: input("mdblist-api-key")
+    mdblistApiKey: input("mdblist-api-key"),
+    prowlarrApiKey: input("prowlarr-api-key")
   };
 }
 function selectedVariants() {
@@ -2450,16 +2523,23 @@ async function readSnapshot(action = "snapshot") {
     element("search-status").textContent = `Ricerca automatica non riuscita: ${message}`;
   }
 }
-async function loadSettingsSummary() {
-  settings = await background("settings.get");
+function settingsFeedback(message, error = false) {
+  element("settings-state").textContent = message;
+  element("settings-state").classList.toggle("error", error);
+}
+function applySettingsSummary(summary) {
+  settings = summary;
   fillSettingsFields(settings, settingsFields());
   input("protected-execution").checked = settings.protectedExecution;
   input("emby-url").value = settings.embyBaseUrl;
   input("emby-token").value = settings.embyToken;
-  element("config-file-state").textContent = settings.configFileLinked ? "config.local.json collegato \xB7 Salva impostazioni aggiorna il file e Chromium." : "Config leggibile. Collega config.local.json una volta per salvarvi le modifiche.";
+  renderConfigFileLink(settings.configFileLinked);
   input("log-directory-config").value = settings.logDirectoryConfig;
-  element("settings-state").textContent = `TaskFlow: ${settings.taskflowConfigured ? "configurato" : "token mancante"} \xB7 TMDB: ${settings.tmdbConfigured ? "configurato" : "token mancante"} \xB7 OMDb: ${settings.omdbConfigured ? "configurato" : "API key mancante"} \xB7 MDBList: ${settings.mdblistConfigured ? "configurato" : "API key mancante"} \xB7 Emby: ${settings.embyConfigured ? "configurato" : "config locale mancante"}.`;
+  settingsFeedback(settings.configFileLinked ? "Le modifiche vengono salvate in config.local.json e sincronizzate con il browser." : "Collega config.local.json per poter salvare le modifiche.");
   renderCreateState();
+}
+async function loadSettingsSummary() {
+  applySettingsSummary(await background("settings.get"));
 }
 async function loadCatalog() {
   if (settings?.taskflowConfigured) {
@@ -2586,16 +2666,21 @@ element("link-config").addEventListener("click", () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL("settings-file.html") });
 });
 element("settings-button").addEventListener("click", () => {
-  void loadSettingsSummary().catch((reason) => status(reason.message, true));
+  void loadSettingsSummary().catch((reason) => settingsFeedback(reason.message, true));
 });
 element("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  const save = element("settings-save");
+  if (save.disabled) return;
+  save.disabled = true;
+  save.textContent = "Salvataggio\u2026";
+  settingsFeedback("Salvataggio in config.local.json\u2026");
   void (async () => {
     const visibleSettings = readSettingsFields(settingsFields());
     const baseUrl = normalizeTaskFlowBaseUrl(visibleSettings.taskflowBaseUrl.trim());
     const url = new URL(baseUrl);
     const originPattern = `${url.protocol}//${url.hostname}/*`;
-    if (!await chrome.permissions.contains({ origins: [originPattern] })) {
+    if (visibleSettings.taskflowToken.trim() && !await chrome.permissions.contains({ origins: [originPattern] })) {
       const granted = await chrome.permissions.request({ origins: [originPattern] });
       if (!granted) throw new Error("Permesso di collegamento a TaskFlow non concesso.");
     }
@@ -2607,12 +2692,14 @@ element("settings-form").addEventListener("submit", (event) => {
       embyToken: input("emby-token").value,
       _logDirectory: input("log-directory-config").value
     };
-    settings = await background("settings.save", { settings: patch });
-    await loadSettingsSummary();
-    await loadCatalog();
-    await logDirectorySettings.refresh();
-    status("Impostazioni salvate in config.local.json e copiate in Chromium.");
-  })().catch((reason) => status(reason.message, true));
+    applySettingsSummary(await background("settings.save", { settings: patch }));
+    settingsFeedback("Impostazioni salvate in config.local.json e sincronizzate con il browser.");
+    void loadCatalog().catch(() => void 0);
+    void logDirectorySettings.refresh().catch(() => void 0);
+  })().catch((reason) => settingsFeedback(reason instanceof Error ? reason.message : String(reason), true)).finally(() => {
+    save.disabled = false;
+    save.textContent = "Salva impostazioni";
+  });
 });
 function reportSubmissionError(reason) {
   const detail = reason.analysis?.failures?.map((failure) => `${failure.inputName}: ${failure.error ?? "errore"}`).join("; ");

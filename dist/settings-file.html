@@ -8,10 +8,23 @@
 </head>
 <body><main>
   <span class="eyebrow">JSPIDER · IMPOSTAZIONI</span>
+  <section id="config-link-form">
   <h1>Collega il file config<span>.</span></h1>
   <p>Seleziona il tuo <strong>config.local.json</strong> e consenti la scrittura. Se usi i sorgenti, scegli quello nella root JSpider; la build ne copia il contenuto in dist. Se hai scaricato soltanto l’estensione, scegli quello accanto a manifest.json.</p>
   <p>JSpider leggerà e aggiornerà direttamente il file scelto. Lo storage Chromium sarà una copia dei suoi valori.</p>
+  <div id="existing-config" hidden>
+    <label for="existing-config-name">File config già collegato</label>
+    <input id="existing-config-name" type="text" readonly>
+  </div>
+  <button id="confirm-existing-config" class="secondary" type="button" hidden>Conferma file già collegato</button>
   <button id="choose-config" type="button">Scegli config.local.json</button>
   <p id="config-state" role="status">Il collegamento serve una volta; il browser può chiedere nuovamente l’autorizzazione.</p>
+  </section>
+  <section id="config-linked" class="link-success" role="status" hidden>
+    <span class="link-success-check" aria-hidden="true">✓</span>
+    <h1>Collegato</h1>
+    <p><strong>config.local.json</strong> è collegato.</p>
+    <p>Chiudi questa pagina e torna a JSpider.</p>
+  </section>
 </main><script type="module" src="settings-file.js"></script></body>
 </html>

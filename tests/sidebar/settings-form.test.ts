@@ -13,6 +13,7 @@ function fields(): SettingsFields {
     <input id="tmdb">
     <input id="omdb">
     <input id="mdblist">
+    <input id="prowlarr">
   `;
   return {
     taskflowBaseUrl: document.querySelector<HTMLInputElement>('#url')!,
@@ -20,6 +21,7 @@ function fields(): SettingsFields {
     tmdbCredential: document.querySelector<HTMLInputElement>('#tmdb')!,
     omdbApiKey: document.querySelector<HTMLInputElement>('#omdb')!,
     mdblistApiKey: document.querySelector<HTMLInputElement>('#mdblist')!,
+    prowlarrApiKey: document.querySelector<HTMLInputElement>('#prowlarr')!,
   };
 }
 
@@ -33,6 +35,7 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      prowlarrApiKey: 'prowlarr-secret',
     }, view);
 
     expect(readSettingsFields(view)).toEqual({
@@ -41,6 +44,7 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      prowlarrApiKey: 'prowlarr-secret',
     });
   });
 
@@ -58,6 +62,7 @@ describe('visible settings form', () => {
       tmdbCredential: '',
       omdbApiKey: '',
       mdblistApiKey: '',
+      prowlarrApiKey: '',
     });
   });
 });

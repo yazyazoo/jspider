@@ -67,6 +67,33 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('visible extension settings', () => {
+  it('synchronizes Prowlarr from the authoritative file, saves UI edits and observes external changes', async () => {
+    localConfig = { prowlarrApiKey: 'file-prowlarr', customSetting: 'keep' };
+    storage[STORAGE_KEY] = { prowlarrApiKey: 'stale-browser' };
+    expect(await loadSettings()).toMatchObject({ prowlarrApiKey: 'file-prowlarr' });
+    expect(await settingsSummary()).toMatchObject({ prowlarrApiKey: 'file-prowlarr' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: 'file-prowlarr' });
+    expect(await updateSettings({ prowlarrApiKey: '  ui-prowlarr  ' })).toMatchObject({ prowlarrApiKey: 'ui-prowlarr' });
+    expect(localConfig).toMatchObject({ prowlarrApiKey: 'ui-prowlarr', customSetting: 'keep' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: 'ui-prowlarr' });
+    localConfig = { ...(localConfig as Record<string, unknown>), prowlarrApiKey: 'external-prowlarr' };
+    expect(await settingsSummary()).toMatchObject({ prowlarrApiKey: 'external-prowlarr' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: 'external-prowlarr' });
+    await updateSettings({ prowlarrApiKey: '' });
+    expect(localConfig).toMatchObject({ prowlarrApiKey: '' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: '' });
+  });
+
+  it('does not report or store a Prowlarr edit when writing the file fails', async () => {
+    localConfig = { prowlarrApiKey: 'original' };
+    await loadSettings();
+    writeFailure = true;
+    await expect(updateSettings({ prowlarrApiKey: 'unsaved' })).rejects.toThrow('Chromium non è stato aggiornato');
+    expect(localConfig).toEqual({ prowlarrApiKey: 'original' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: 'original' });
+  });
+
+
   it('defaults protected execution to true and remembers an explicit false from the UI', async () => {
     await expect(settingsSummary()).resolves.toMatchObject({ protectedExecution: true });
     await expect(updateSettings({ protectedExecution: false }))
@@ -96,6 +123,7 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -124,6 +152,7 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -132,6 +161,7 @@ describe('visible extension settings', () => {
     });
     expect(storage[STORAGE_KEY]).toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -174,6 +204,7 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
       tmdbCredential: 'tmdb-secret',
@@ -203,6 +234,7 @@ describe('visible extension settings', () => {
 
     await expect(settingsSummary()).resolves.toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
@@ -255,6 +287,7 @@ describe('visible extension settings', () => {
 
     expect(storage[STORAGE_KEY]).toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',
       tmdbCredential: '',
@@ -263,6 +296,7 @@ describe('visible extension settings', () => {
     });
     expect(result).toEqual({
       protectedExecution: true,
+      prowlarrApiKey: '',
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',

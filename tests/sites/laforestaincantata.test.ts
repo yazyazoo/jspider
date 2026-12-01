@@ -66,6 +66,25 @@ describe('La Foresta adapter', () => {
     expect(snapshot.variants[1]).toMatchObject({ password: '', unsupportedCollectors: ['https://filecrypt.cc/Container/ABC.html'] });
   });
 
+  it('reads legacy AVInaptic metrics from a still-locked single-version article', () => {
+    const report = ['Info sul file', 'Dimensione                  3931217349 bytes', 'Info generiche',
+      'Durata                      02:04:42 (7482.336 s)', 'Traccia video', 'Codec ID                    V_MPEGH/ISO/HEVC',
+      'Risoluzione                 1920 x 800', 'Dimensione stream           2732362192 bytes', 'Bitrate (bs)                2921.411044 kbps'];
+    const source = new DOMParser().parseFromString('<meta property="og:title" content="Oblivion (2013) FULL HD 1080p Hevc">'
+      + '<div id="full-story"><div class="text_spoiler">' + report.join('<br>') + '</div><div id="thx"><a onclick="tanksForNews(307841)">Ringrazia</a></div></div>', 'text/html');
+    expect(laForestaAdapter.readPage(source, 'https://laforestaincantata.me/index.php?newsid=307841').variants[0])
+      .toMatchObject({ locked: true, technical: { codec: 'HEVC', width: 1920, height: 800, duration: 7482.336, totalBytes: 3931217349, videoBitrate: 2921.411044 * 1000 } });
+  });
+
+  it('reads BDInfo from a full-disc version card without mixing audio into video', () => {
+    const report = ['Disc Title: Oblivion', 'Disc Size: 46,478,863,982 bytes', 'Playlist: 00800.MPLS', 'Length: 02:04:42.308',
+      'Total Bitrate: 41.05 Mbps', 'Video: MPEG-4 AVC Video / 26,988 kbps / 1080p / 23.976 fps', 'Audio: Italian / DTS / 2046 kbps'];
+    const source = new DOMParser().parseFromString('<meta property="og:title" content="Oblivion (2013) Full BluRay AVC 1080p">'
+      + '<div id="full-story">' + versionCard('FULL BD 2K', '', 'https://terabytez.org/a/disc.rar', report.join('\n')) + '</div>', 'text/html');
+    expect(laForestaAdapter.readPage(source, 'https://laforestaincantata.me/index.php?newsid=505619').variants[0])
+      .toMatchObject({ technical: { duration: 7482.308, totalBytes: 46478863982, overallBitrate: 41050000, videoBitrate: 26988000, resolution: 1080 } });
+  });
+
   it('retains Keeplinks without resolving it during article analysis', async () => {
     const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
     document.querySelector('#full-story')!.innerHTML = '<a href="' + url + '">Mirror</a>';

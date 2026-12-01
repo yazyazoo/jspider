@@ -5,6 +5,10 @@ Search uses each site's internal title search and reads matching articles with t
 
 On CtrlHits, MondoWarezz and LostPlanet, title search uses terms without requiring an exact whole-phrase match, which can return no results for existing articles. Local title, year, media-type and available IMDb checks still apply.
 
+Localized Oltre il Paradiso notices such as “la ricerca nel sito non ha prodotto risultati” are classified as empty searches rather than read errors.
+
+DDLItalia can show its empty-result notice outside the search form. JSpider reads that dedicated notice separately from access errors, temporary restrictions and network failures.
+
 The search includes all [nine supported sites](supported-sites.md), with the exact configured domains listed in the catalog.
 
 ### Search by ID or link
