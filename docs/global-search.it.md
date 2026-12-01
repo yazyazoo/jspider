@@ -3,7 +3,17 @@ Apri **Ricerca globale** nella barra di JSpider per partire dal titolo della sch
 
 La ricerca usa le ricerche interne dei siti e legge i MediaInfo degli articoli compatibili. Su HDItaliaBits cerca nei titoli senza imporre la frase esatta, che può escludere titoli composti; i risultati vengono poi filtrati localmente per identità. Ogni sito avanza indipendentemente: in coda, ricerca, analisi e completamento. Un sito senza risultati scompare; un sito non raggiungibile o che richiede accesso rimane visibile. Se necessario accedi al sito nello stesso profilo browser e ripeti la ricerca. Non vengono copiate password di login.
 
+Su CtrlHits, MondoWarezz e LostPlanet la ricerca nel titolo usa i termini senza imporre la corrispondenza esatta dell’intera frase, che può restituire zero risultati anche per articoli presenti. Le corrispondenze vengono comunque verificate localmente per titolo, anno, tipo e IMDb quando disponibile.
+
 La ricerca comprende tutti i [nove siti supportati](supported-sites.it.md), con i domini esatti elencati nel catalogo.
+
+### Ricerca con ID o link
+
+Il campo **ID IMDb / TMDB**, accanto ai pulsanti, accetta un ID IMDb come `tt0078748`, un numero TMDB come `348`, oppure il link completo del contenuto, per esempio `https://www.themoviedb.org/movie/348-alien` o `https://www.imdb.com/title/tt0078748/`.
+
+Con un ID compilato non devi inserire titolo e anno: JSpider li recupera da TMDB e aggiorna anche **Tipo**. Per un numero TMDB scegli prima Film o Serie TV, perché i due cataloghi hanno ID distinti; un link completo contiene già questa informazione. L’ID ha precedenza sul testo dei campi. Per tornare alla ricerca per titolo, svuota il campo ID. Se l’ID è errato o non trovato, compare un errore senza ripiegare sul vecchio titolo. Serve una chiave o un token TMDB configurato.
+
+Nella Ricerca globale la risoluzione dell’ID precede la ricerca sui siti: viene cercato il titolo identificato e i risultati conservano il controllo IMDb quando disponibile. Le versioni vengono poi scelte e importate normalmente; la conferma TMDB resta nella fase 1 della raccolta.
 
 ## Viste e colonne
 Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.

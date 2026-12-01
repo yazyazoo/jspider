@@ -56,7 +56,7 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 ## Dalla Ricerca globale al workflow nella pagina web
 
 1. Apri **Ricerca globale** dalla barra JSpider per usare il titolo corrente, oppure usa **clic destro sull’icona → Ricerca globale** per partire da una ricerca vuota.
-2. Inserisci titolo, anno e tipo; per una serie indica la stagione. Scegli profilo e soglia bitrate, quindi avvia la ricerca. I risultati e gli stati dei siti arrivano progressivamente.
+2. Inserisci titolo, anno e tipo oppure un ID/link nel campo **ID IMDb / TMDB** accanto ai pulsanti; per una serie indica la stagione. Scegli profilo e soglia bitrate, quindi avvia la ricerca. I risultati e gli stati dei siti arrivano progressivamente.
 3. Sblocca gli articoli con dati nascosti tramite il pulsante nella loro card. Dopo ogni ringraziamento riuscito il confronto viene rifatto e i flag seguono le nuove proposte. Completa quindi la scelta finale delle versioni.
 4. Premi **Importa nella raccolta**. La stessa scheda passa dalla Ricerca globale a JSpider a pagina intera con le sole versioni scelte, anche provenienti da siti diversi. Il lavoro prosegue qui, senza tornare alla sidebar precedente. La provenienza di ogni versione resta disponibile nel collegamento al relativo articolo.
 5. Nella pagina della raccolta completa le fasi 1–3 descritte sotto: conferma il titolo TMDB o titolo/anno, conferma o ringrazia le versioni selezionate e verifica password RAR e impostazioni workflow.
@@ -78,10 +78,20 @@ ID IMDb dalla pagina aperta. Se TMDB è configurato, avvia automaticamente la
 ricerca tramite il riferimento IMDb e mostra i candidati. Nessun candidato
 viene validato senza conferma dell’operatore.
 
+### Ricerca con ID o link
+
+Il campo **ID IMDb / TMDB**, accanto ai pulsanti, accetta un ID IMDb come `tt0078748`, un numero TMDB come `348`, oppure il link completo del contenuto, per esempio `https://www.themoviedb.org/movie/348-alien` o `https://www.imdb.com/title/tt0078748/`.
+
+Con un ID compilato non devi inserire titolo e anno: JSpider li recupera da TMDB e aggiorna anche **Tipo**. Per un numero TMDB scegli prima Film o Serie TV, perché i due cataloghi hanno ID distinti; un link completo contiene già questa informazione. L’ID ha precedenza sul testo dei campi. Per tornare alla ricerca per titolo, svuota il campo ID. Se l’ID è errato o non trovato, compare un errore senza ripiegare sul vecchio titolo. Serve una chiave o un token TMDB configurato.
+
+La ricerca nella sidebar prepara la scheda: **Valida questo titolo** rimane una conferma manuale e non avvia workflow.
+
 ### Comandi di ricerca
 
+Con il campo ID compilato, entrambi i pulsanti risolvono quell’identificativo. Senza ID valgono i comportamenti seguenti.
+
 - Correggi **Titolo**, **Anno** o **Tipo** se i valori estratti sono errati.
-- **Cerca tramite IMDb** riprova usando l’ID IMDb della pagina e, se necessario,
+- **Cerca su IMDb** riprova usando l’ID IMDb della pagina e, se necessario,
   passa al titolo/anno correnti.
 - **Cerca su TMDB** esegue una nuova ricerca usando i campi modificati. È il
   comando da usare dopo aver cambiato manualmente il titolo.

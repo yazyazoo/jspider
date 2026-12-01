@@ -55,7 +55,7 @@ at the bottom reports operation progress and errors.
 ## From Global Search to a workflow in the web page
 
 1. Open **Ricerca globale** from JSpider’s toolbar to use the current title, or **right-click the extension icon → Ricerca globale** for a blank search.
-2. Enter title, year and media type; specify the season for a series. Choose the profile and bitrate limit, then start the search. Site results and statuses arrive progressively.
+2. Enter title, year and media type, or an ID/link in **ID IMDb / TMDB** beside the buttons; specify the season for a series. Choose the profile and bitrate limit, then start the search. Site results and statuses arrive progressively.
 3. Unlock articles hiding data through their card button. Every successful thanks reruns comparison and updates checkboxes to the new recommendations. Make the final version selection afterwards.
 4. Choose **Importa nella raccolta**. The same browser tab changes from Global Search to the full-page JSpider view with only the chosen releases, including selections from different sites. Continue here without returning to the previous sidebar. Each release keeps its source article link.
 5. In the collection page, complete phases 1–3 below: confirm TMDB or title/year metadata, confirm or thank selected versions, and check the RAR password and workflow settings.
@@ -77,10 +77,20 @@ from the open page. With TMDB configured, it automatically searches through the
 IMDb reference and displays candidates. It never validates a candidate without
 operator confirmation.
 
+### Search by ID or link
+
+The **ID IMDb / TMDB** field beside the search buttons accepts an IMDb ID such as `tt0078748`, a TMDB number such as `348`, or a full title URL, for example `https://www.themoviedb.org/movie/348-alien` or `https://www.imdb.com/title/tt0078748/`.
+
+With an ID entered, you do not need to supply a title or year: JSpider retrieves them from TMDB and updates **Tipo** too. For a bare TMDB number, select Film or Serie TV first, because their ID namespaces differ; a full TMDB link already identifies the type. The ID takes precedence over text fields. Clear it to search by title again. An invalid or missing ID shows an error instead of falling back to an old title. A configured TMDB key or token is required.
+
+Sidebar lookup only prepares the candidate card: **Valida questo titolo** remains a manual confirmation and never starts a workflow.
+
 ### Search controls
 
+When the ID field is filled, both buttons resolve that identifier. Without an ID, the following behaviors apply.
+
 - Edit **Titolo**, **Anno** or **Tipo** if the extracted values are wrong.
-- **Cerca tramite IMDb** retries using the page IMDb ID, then falls back to the
+- **Cerca su IMDb** retries using the page IMDb ID, then falls back to the
   current title/year when necessary.
 - **Cerca su TMDB** performs a new title search using the edited fields. Use it
   after manually changing the title.

@@ -1,3 +1,4 @@
+import { parseMediaIdentifier } from './media-id';
 import type { MediaKind } from './models';
 
 export interface TmdbCandidate {
@@ -21,6 +22,7 @@ export interface TmdbSearchInput {
   mediaKind: MediaKind;
   imdbId: string;
   mode: 'auto' | 'title';
+  identifier?: string;
 }
 
 export type TmdbRequest = (
@@ -29,7 +31,7 @@ export type TmdbRequest = (
 ) => Promise<unknown>;
 
 export interface TmdbSearchResult {
-  method: 'imdb' | 'title';
+  method: 'imdb' | 'tmdb' | 'title';
   candidates: TmdbCandidate[];
 }
 
@@ -89,10 +91,36 @@ async function fillMissingEnglishOverviews(
   }));
 }
 
+
+export async function resolveMediaIdentifier(value: string, kind: string, request: TmdbRequest): Promise<TmdbSearchResult> {
+  const identifier = parseMediaIdentifier(value, kind);
+  let candidates: TmdbCandidate[];
+  if (identifier.source === 'imdb') {
+    const found = await request('/find/' + identifier.id, { external_source: 'imdb_id', language: 'it-IT' });
+    candidates = (['movie', 'tv'] as const).flatMap(mediaKind => arrayField(found, mediaKind + '_results')
+      .map(item => candidate(item, mediaKind, 'https://www.imdb.com/title/' + identifier.id + '/'))
+      .filter((item): item is TmdbCandidate => item !== null));
+  } else {
+    const details = await request('/' + identifier.mediaKind + '/' + identifier.id, { language: 'it-IT', append_to_response: 'external_ids' });
+    if (!isRecord(details) || details.id !== identifier.id) throw new Error('Dettagli TMDB non validi per l’ID richiesto.');
+    const external = isRecord(details.external_ids) ? details.external_ids : {};
+    const imdbId = typeof details.imdb_id === 'string' ? details.imdb_id : external.imdb_id;
+    const imdbUrl = typeof imdbId === 'string' && /^tt\d{5,12}$/.test(imdbId) ? 'https://www.imdb.com/title/' + imdbId + '/' : '';
+    const genres = Array.isArray(details.genres) ? details.genres : [];
+    const normalized = candidate({ ...details, genre_ids: genres.flatMap(genre => isRecord(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
+    candidates = normalized ? [{ ...normalized, imdbUrl: imdbUrl || imdbSearchUrl(normalized, '') }] : [];
+  }
+  if (!candidates.length || !candidates[0]!.title.trim()) throw new Error('Nessun film o serie trovato per questo ID.');
+  if (candidates.length !== 1) throw new Error('ID con più corrispondenze: verifica l’identificativo.');
+  return { method: identifier.source, candidates: await fillMissingEnglishOverviews(candidates, request) };
+}
+
 export async function searchTmdb(
   input: TmdbSearchInput,
   request: TmdbRequest,
 ): Promise<TmdbSearchResult> {
+  if (input.identifier !== undefined && typeof input.identifier !== 'string') throw new Error('Identificativo non valido.');
+  if (input.identifier?.trim()) return resolveMediaIdentifier(input.identifier, input.mediaKind, request);
   const title = input.title.trim();
   const year = input.year.trim();
   if (!title || title.length > 200) throw new Error('Inserisci un titolo di massimo 200 caratteri.');

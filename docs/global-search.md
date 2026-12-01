@@ -3,7 +3,17 @@ Choose **Ricerca globale** in JSpider's toolbar to start from the current title.
 
 Search uses each site's internal title search and reads matching articles with the existing MediaInfo adapters. HDItaliaBits title search does not require an exact phrase, which can hide composite titles; local identity checks still filter the results. Site cards progress independently through queue, search, analysis and completion. Completed empty sites are hidden; failures and login requirements remain visible. Log into a site in the same browser profile and retry when needed.
 
+On CtrlHits, MondoWarezz and LostPlanet, title search uses terms without requiring an exact whole-phrase match, which can return no results for existing articles. Local title, year, media-type and available IMDb checks still apply.
+
 The search includes all [nine supported sites](supported-sites.md), with the exact configured domains listed in the catalog.
+
+### Search by ID or link
+
+The **ID IMDb / TMDB** field beside the search buttons accepts an IMDb ID such as `tt0078748`, a TMDB number such as `348`, or a full title URL, for example `https://www.themoviedb.org/movie/348-alien` or `https://www.imdb.com/title/tt0078748/`.
+
+With an ID entered, you do not need to supply a title or year: JSpider retrieves them from TMDB and updates **Tipo** too. For a bare TMDB number, select Film or Serie TV first, because their ID namespaces differ; a full TMDB link already identifies the type. The ID takes precedence over text fields. Clear it to search by title again. An invalid or missing ID shows an error instead of falling back to an old title. A configured TMDB key or token is required.
+
+In Global Search, ID resolution happens before site searches: JSpider searches for the resolved title and retains IMDb matching when available. Choose and import releases as usual; manual TMDB confirmation remains in phase 1 of the collection.
 
 ## Views and columns
 Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Each offer appears once and checkbox choices remain the same across views.

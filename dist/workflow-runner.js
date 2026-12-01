@@ -3752,6 +3752,50 @@ async function runQuickWorkflow(input) {
   }
 }
 
+// src/domain/media-id.config.json
+var media_id_config_default = {
+  protocols: [
+    "https:",
+    "http:"
+  ],
+  imdbHosts: [
+    "www.imdb.com",
+    "imdb.com",
+    "m.imdb.com"
+  ],
+  tmdbHosts: [
+    "www.themoviedb.org",
+    "themoviedb.org"
+  ]
+};
+
+// src/domain/media-id.ts
+function tmdbIdentifier(id, kind) {
+  const number = Number(id);
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(number)) throw new Error("ID TMDB non valido.");
+  if (kind !== "movie" && kind !== "tv") throw new Error("Per un numero TMDB seleziona Film o Serie TV, oppure incolla il link completo.");
+  return { source: "tmdb", id: number, mediaKind: kind };
+}
+function parseMediaIdentifier(value, kind) {
+  const text = value.trim();
+  if (/^tt\d{5,12}$/i.test(text)) return { source: "imdb", id: text.toLowerCase() };
+  if (/^\d+$/.test(text)) return tmdbIdentifier(text, kind);
+  try {
+    const url = new URL(text);
+    if (!media_id_config_default.protocols.includes(url.protocol) || url.username || url.password || url.port) throw new Error();
+    if (media_id_config_default.imdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?title\/(tt\d{5,12})(?:\/|$)/i);
+      if (match) return { source: "imdb", id: match[1].toLowerCase() };
+    }
+    if (media_id_config_default.tmdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(movie|tv)\/([1-9]\d*)(?:[-/]|$)/i);
+      if (match) return tmdbIdentifier(match[2], match[1].toLowerCase());
+    }
+  } catch {
+  }
+  throw new Error("Inserisci un ID IMDb (tt\u2026), un numero TMDB o un link completo al film o alla serie.");
+}
+
 // src/domain/tmdb.ts
 function isRecord2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -3800,7 +3844,29 @@ async function fillMissingEnglishOverviews(candidates2, request2) {
     }
   }));
 }
+async function resolveMediaIdentifier(value, kind, request2) {
+  const identifier = parseMediaIdentifier(value, kind);
+  let candidates2;
+  if (identifier.source === "imdb") {
+    const found = await request2("/find/" + identifier.id, { external_source: "imdb_id", language: "it-IT" });
+    candidates2 = ["movie", "tv"].flatMap((mediaKind) => arrayField(found, mediaKind + "_results").map((item2) => candidate(item2, mediaKind, "https://www.imdb.com/title/" + identifier.id + "/")).filter((item2) => item2 !== null));
+  } else {
+    const details = await request2("/" + identifier.mediaKind + "/" + identifier.id, { language: "it-IT", append_to_response: "external_ids" });
+    if (!isRecord2(details) || details.id !== identifier.id) throw new Error("Dettagli TMDB non validi per l\u2019ID richiesto.");
+    const external = isRecord2(details.external_ids) ? details.external_ids : {};
+    const imdbId = typeof details.imdb_id === "string" ? details.imdb_id : external.imdb_id;
+    const imdbUrl = typeof imdbId === "string" && /^tt\d{5,12}$/.test(imdbId) ? "https://www.imdb.com/title/" + imdbId + "/" : "";
+    const genres = Array.isArray(details.genres) ? details.genres : [];
+    const normalized3 = candidate({ ...details, genre_ids: genres.flatMap((genre) => isRecord2(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
+    candidates2 = normalized3 ? [{ ...normalized3, imdbUrl: imdbUrl || imdbSearchUrl(normalized3, "") }] : [];
+  }
+  if (!candidates2.length || !candidates2[0].title.trim()) throw new Error("Nessun film o serie trovato per questo ID.");
+  if (candidates2.length !== 1) throw new Error("ID con pi\xF9 corrispondenze: verifica l\u2019identificativo.");
+  return { method: identifier.source, candidates: await fillMissingEnglishOverviews(candidates2, request2) };
+}
 async function searchTmdb(input, request2) {
+  if (input.identifier !== void 0 && typeof input.identifier !== "string") throw new Error("Identificativo non valido.");
+  if (input.identifier?.trim()) return resolveMediaIdentifier(input.identifier, input.mediaKind, request2);
   const title = input.title.trim();
   const year = input.year.trim();
   if (!title || title.length > 200) throw new Error("Inserisci un titolo di massimo 200 caratteri.");
@@ -5594,11 +5660,12 @@ async function handle(message, sender) {
   if (message.action === "tmdb.search") {
     const client3 = new TmdbClient(settings.tmdbCredential);
     const input = message.input;
-    const [result2, genres] = await Promise.all([
-      searchTmdb(input, (path, params) => client3.request(path, params)),
-      tmdbGenres.load(input.mediaKind, (path, params) => client3.request(path, params))
-    ]);
-    return withTmdbGenres(result2, genres);
+    const result2 = await searchTmdb(input, (path, params) => client3.request(path, params));
+    const candidates2 = await Promise.all(result2.candidates.map(async (item2) => {
+      const genres = await tmdbGenres.load(item2.mediaKind, (path, params) => client3.request(path, params));
+      return withTmdbGenres({ method: result2.method, candidates: [item2] }, genres).candidates[0];
+    }));
+    return { ...result2, candidates: candidates2 };
   }
   if (message.action === "mdblist.lookup") {
     return new MdbListClient(settings.mdblistApiKey).lookup(message.input);

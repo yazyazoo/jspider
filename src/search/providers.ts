@@ -55,7 +55,7 @@ function authenticationRequired(document: Document, url: string, hasContent: boo
 function knownEmpty(document: Document): boolean {
   const text = [document.querySelector('main, #dle-content, #search-results') ?? document.body,
     ...document.querySelectorAll('.berror, .berrors')].map(node => domText(node)).join('\n');
-  return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto/i.test(text);
+  return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
 }
 
 function lastPage(document: Document, current: number, searchUrl: string, config: ProviderConfig): number {

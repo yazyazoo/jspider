@@ -2789,7 +2789,7 @@ ${value}
             subaction: "search",
             full_search: "1",
             titleonly: "3",
-            all_word_seach: "1"
+            all_word_seach: "0"
           },
           resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #maincontent h2.postheader a[href]"
         },
@@ -2803,7 +2803,7 @@ ${value}
             subaction: "search",
             full_search: "1",
             titleonly: "3",
-            all_word_seach: "1"
+            all_word_seach: "0"
           },
           resultSelector: "#dle-content h2 a[href], #dle-content .short-title a[href], #dle-content .short .fone a[href], #dle-content .short .title a[href], #dle-content .th-item a.th-in[href]"
         },
@@ -2817,7 +2817,7 @@ ${value}
             subaction: "search",
             full_search: "1",
             titleonly: "3",
-            all_word_seach: "1"
+            all_word_seach: "0"
           },
           resultSelector: "#dle-content h2.story_h a[href], #dle-content h2 a[href]"
         },
@@ -2875,7 +2875,7 @@ ${value}
       document2.querySelector("main, #dle-content, #search-results") ?? document2.body,
       ...document2.querySelectorAll(".berror, .berrors")
     ].map((node) => domText(node)).join("\n");
-    return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto/i.test(text);
+    return /nessun[oa]?\s+(?:risultat|articol|titolo)|non\s+(?:è\s+stato\s+)?trovat[oaie]|(?:trovat[oi]|found)\s*:?\s*0\s*(?:risultat|result)|no\s+(?:results|items|titles)\s*(?:found)?|ricerca\s+non\s+ha\s+prodotto|the\s+search\s+did\s+not\s+return\s+any\s+results/i.test(text);
   }
   function lastPage(document2, current, searchUrl2, config) {
     let last = current;

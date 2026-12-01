@@ -296,11 +296,12 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
   if (message.action === 'tmdb.search') {
     const client = new TmdbClient(settings.tmdbCredential);
     const input = message.input as TmdbSearchInput;
-    const [result, genres] = await Promise.all([
-      searchTmdb(input, (path, params) => client.request(path, params)),
-      tmdbGenres.load(input.mediaKind, (path, params) => client.request(path, params)),
-    ]);
-    return withTmdbGenres(result, genres);
+    const result = await searchTmdb(input, (path, params) => client.request(path, params));
+    const candidates = await Promise.all(result.candidates.map(async item => {
+      const genres = await tmdbGenres.load(item.mediaKind, (path, params) => client.request(path, params));
+      return withTmdbGenres({ method: result.method, candidates: [item] }, genres).candidates[0]!;
+    }));
+    return { ...result, candidates };
   }
   if (message.action === 'mdblist.lookup') {
     return new MdbListClient(settings.mdblistApiKey).lookup(message.input as MdbListLookupInput);

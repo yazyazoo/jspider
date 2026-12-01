@@ -1,3 +1,88 @@
+// src/domain/media-id.config.json
+var media_id_config_default = {
+  protocols: [
+    "https:",
+    "http:"
+  ],
+  imdbHosts: [
+    "www.imdb.com",
+    "imdb.com",
+    "m.imdb.com"
+  ],
+  tmdbHosts: [
+    "www.themoviedb.org",
+    "themoviedb.org"
+  ]
+};
+
+// src/domain/media-id.ts
+function tmdbIdentifier(id, kind) {
+  const number = Number(id);
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(number)) throw new Error("ID TMDB non valido.");
+  if (kind !== "movie" && kind !== "tv") throw new Error("Per un numero TMDB seleziona Film o Serie TV, oppure incolla il link completo.");
+  return { source: "tmdb", id: number, mediaKind: kind };
+}
+function parseMediaIdentifier(value, kind) {
+  const text = value.trim();
+  if (/^tt\d{5,12}$/i.test(text)) return { source: "imdb", id: text.toLowerCase() };
+  if (/^\d+$/.test(text)) return tmdbIdentifier(text, kind);
+  try {
+    const url = new URL(text);
+    if (!media_id_config_default.protocols.includes(url.protocol) || url.username || url.password || url.port) throw new Error();
+    if (media_id_config_default.imdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?title\/(tt\d{5,12})(?:\/|$)/i);
+      if (match) return { source: "imdb", id: match[1].toLowerCase() };
+    }
+    if (media_id_config_default.tmdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(movie|tv)\/([1-9]\d*)(?:[-/]|$)/i);
+      if (match) return tmdbIdentifier(match[2], match[1].toLowerCase());
+    }
+  } catch {
+  }
+  throw new Error("Inserisci un ID IMDb (tt\u2026), un numero TMDB o un link completo al film o alla serie.");
+}
+
+// src/ui/media-id-field.ts
+function candidateImdbId(candidate) {
+  try {
+    const identifier2 = parseMediaIdentifier(candidate.imdbUrl, candidate.mediaKind);
+    return identifier2.source === "imdb" ? identifier2.id : "";
+  } catch {
+    return "";
+  }
+}
+function createMediaIdField(fields) {
+  function sync() {
+    const explicit = Boolean(fields.identifier.value.trim());
+    fields.form.noValidate = true;
+    fields.title.required = !explicit;
+    fields.kind.required = !explicit;
+  }
+  fields.identifier.addEventListener("input", sync);
+  sync();
+  return {
+    sync,
+    read(mode, pageImdbId = "") {
+      const identifier2 = fields.identifier.value.trim();
+      if (identifier2) parseMediaIdentifier(identifier2, fields.kind.value);
+      return {
+        title: identifier2 ? "" : fields.title.value,
+        year: identifier2 ? "" : fields.year.value,
+        mediaKind: fields.kind.value,
+        imdbId: pageImdbId,
+        mode,
+        ...identifier2 ? { identifier: identifier2 } : {}
+      };
+    },
+    apply(candidate) {
+      fields.title.value = candidate.title;
+      fields.year.value = candidate.year;
+      fields.kind.value = candidate.mediaKind;
+      sync();
+    }
+  };
+}
+
 // src/search/diagnostics.ts
 function diagnosticSnapshot(root, url, state2) {
   const copy = root.documentElement.cloneNode(true);
@@ -665,7 +750,9 @@ var mediaKind = element("media-kind");
 var season = element("season");
 var profile = element("profile");
 var limit = element("limit");
-var imdb = element("imdb");
+var identifier = element("media-id");
+var mediaId = createMediaIdField({ form, title, year, kind: mediaKind, identifier });
+var sourceImdbId = "";
 var start = element("start-search");
 var cancel = element("cancel-search");
 var reset = element("reset-selection");
@@ -705,7 +792,7 @@ function queryFromForm() {
     profile: profile.value,
     limitMbps: Number(limit.value) || 0,
     ...season.value !== "" ? { season: Number(season.value) } : {},
-    ...imdb.value.trim() ? { imdbId: imdb.value.trim() } : {}
+    ...sourceImdbId ? { imdbId: sourceImdbId } : {}
   };
 }
 function allOffers() {
@@ -800,10 +887,12 @@ function schedulePoll(token) {
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!form.reportValidity() || !title.value.trim() || importing || unlocking) return;
-  const query = queryFromForm();
+  mediaId.sync();
+  const explicit = Boolean(identifier.value.trim());
+  if (importing || unlocking || !explicit && (!form.reportValidity() || !title.value.trim())) return;
   const oldId = state && !state.done ? state.id : null;
   const token = ++generation;
+  const lookupSignature = JSON.stringify([identifier.value, title.value, year.value, mediaKind.value]);
   clearTimeout(timer);
   state = null;
   selection = null;
@@ -812,9 +901,31 @@ form.addEventListener("submit", async (event) => {
   starting = true;
   showError("");
   render();
-  status.textContent = `Avvio ricerca: ${query.title}\u2026`;
+  status.textContent = explicit ? "Risoluzione ID IMDb / TMDB\u2026" : `Avvio ricerca: ${title.value.trim()}\u2026`;
   if (oldId) void background("search.cancel", { id: oldId }).catch(() => void 0);
   try {
+    let imdbId = "";
+    if (explicit) {
+      const input = mediaId.read("title");
+      const resolved = await background("tmdb.search", { input });
+      if (token !== generation) return;
+      if (lookupSignature !== JSON.stringify([identifier.value, title.value, year.value, mediaKind.value])) {
+        throw new Error("Dati modificati durante la ricerca dell\u2019ID: avvia di nuovo la ricerca.");
+      }
+      if (resolved.candidates.length !== 1) throw new Error("L\u2019ID non identifica un solo film o serie.");
+      const candidate = resolved.candidates[0];
+      sourceImdbId = "";
+      mediaId.apply(candidate);
+      imdbId = candidateImdbId(candidate);
+    }
+    if (!form.reportValidity() || !title.value.trim()) {
+      starting = false;
+      status.textContent = "Verifica i campi della ricerca.";
+      render();
+      return;
+    }
+    const query = { ...queryFromForm(), ...imdbId ? { imdbId } : {} };
+    status.textContent = `Avvio ricerca: ${query.title}\u2026`;
     const result = await background("search.start", { query });
     if (token !== generation) {
       void background("search.cancel", { id: result.id }).catch(() => void 0);
@@ -893,15 +1004,21 @@ var initialProfile = params.get("profile");
 if (initialProfile && ["4k1080", "1080dual", "manual"].includes(initialProfile)) profile.value = initialProfile;
 var initialLimit = Number(params.get("limitMbps"));
 if (Number.isFinite(initialLimit) && initialLimit >= 0) limit.value = String(initialLimit);
-imdb.value = params.get("imdbId") ?? "";
-var seededImdb = imdb.value;
+identifier.value = params.get("identifier") ?? params.get("imdbId") ?? "";
+sourceImdbId = /^tt\d{5,12}$/.test(params.get("sourceImdbId") ?? "") ? params.get("sourceImdbId") : "";
+var seededImdb = params.has("identifier") ? "" : identifier.value;
 for (const field of [title, year, mediaKind]) field.addEventListener("input", () => {
-  if (seededImdb && imdb.value === seededImdb) imdb.value = "";
+  sourceImdbId = "";
+  if (seededImdb && identifier.value === seededImdb) {
+    identifier.value = "";
+    mediaId.sync();
+  }
 });
+mediaId.sync();
 window.addEventListener("pagehide", () => {
   generation++;
   clearTimeout(timer);
 });
 installSearchDiagnostics(() => state);
 render();
-if (title.value.trim()) form.requestSubmit();
+if (title.value.trim() || identifier.value.trim()) form.requestSubmit();

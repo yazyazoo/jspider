@@ -1,3 +1,80 @@
+// src/domain/media-id.config.json
+var media_id_config_default = {
+  protocols: [
+    "https:",
+    "http:"
+  ],
+  imdbHosts: [
+    "www.imdb.com",
+    "imdb.com",
+    "m.imdb.com"
+  ],
+  tmdbHosts: [
+    "www.themoviedb.org",
+    "themoviedb.org"
+  ]
+};
+
+// src/domain/media-id.ts
+function tmdbIdentifier(id, kind) {
+  const number = Number(id);
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(number)) throw new Error("ID TMDB non valido.");
+  if (kind !== "movie" && kind !== "tv") throw new Error("Per un numero TMDB seleziona Film o Serie TV, oppure incolla il link completo.");
+  return { source: "tmdb", id: number, mediaKind: kind };
+}
+function parseMediaIdentifier(value, kind) {
+  const text = value.trim();
+  if (/^tt\d{5,12}$/i.test(text)) return { source: "imdb", id: text.toLowerCase() };
+  if (/^\d+$/.test(text)) return tmdbIdentifier(text, kind);
+  try {
+    const url = new URL(text);
+    if (!media_id_config_default.protocols.includes(url.protocol) || url.username || url.password || url.port) throw new Error();
+    if (media_id_config_default.imdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?title\/(tt\d{5,12})(?:\/|$)/i);
+      if (match) return { source: "imdb", id: match[1].toLowerCase() };
+    }
+    if (media_id_config_default.tmdbHosts.includes(url.hostname)) {
+      const match = url.pathname.match(/^\/(movie|tv)\/([1-9]\d*)(?:[-/]|$)/i);
+      if (match) return tmdbIdentifier(match[2], match[1].toLowerCase());
+    }
+  } catch {
+  }
+  throw new Error("Inserisci un ID IMDb (tt\u2026), un numero TMDB o un link completo al film o alla serie.");
+}
+
+// src/ui/media-id-field.ts
+function createMediaIdField(fields) {
+  function sync() {
+    const explicit = Boolean(fields.identifier.value.trim());
+    fields.form.noValidate = true;
+    fields.title.required = !explicit;
+    fields.kind.required = !explicit;
+  }
+  fields.identifier.addEventListener("input", sync);
+  sync();
+  return {
+    sync,
+    read(mode, pageImdbId = "") {
+      const identifier = fields.identifier.value.trim();
+      if (identifier) parseMediaIdentifier(identifier, fields.kind.value);
+      return {
+        title: identifier ? "" : fields.title.value,
+        year: identifier ? "" : fields.year.value,
+        mediaKind: fields.kind.value,
+        imdbId: pageImdbId,
+        mode,
+        ...identifier ? { identifier } : {}
+      };
+    },
+    apply(candidate) {
+      fields.title.value = candidate.title;
+      fields.year.value = candidate.year;
+      fields.kind.value = candidate.mediaKind;
+      sync();
+    }
+  };
+}
+
 // src/workflow-runner/jobs.ts
 var JOB_PREFIX = "jspider.workflowJob.";
 
@@ -1787,6 +1864,7 @@ var FollowSeasonPreparationController = class {
 var element = (id) => document.getElementById(id);
 var input = (id) => element(id);
 var select = (id) => element(id);
+var mediaId = createMediaIdField({ form: element("search-form"), title: input("title"), year: input("year"), kind: select("kind"), identifier: input("media-id") });
 var collectionId = new URLSearchParams(location.search).get("collection");
 var snapshot = null;
 var selectedKeys = [];
@@ -2353,6 +2431,8 @@ async function readSnapshot(action = "snapshot") {
   input("title").value = fresh.title;
   input("year").value = fresh.year;
   select("kind").value = fresh.mediaKind;
+  input("media-id").value = "";
+  mediaId.sync();
   if (!input("workflow-name").value) input("workflow-name").value = normalizeWorkflowName(`${fresh.title}_${fresh.year}`);
   element("thanks-hint").textContent = fresh.thanksHint ?? "Le versioni gi\xE0 sbloccate vengono saltate.";
   renderVersions();
@@ -2407,7 +2487,7 @@ async function initializeOverlayWidth() {
 }
 element("global-search").addEventListener("click", () => {
   const sameTitle = snapshot && input("title").value.trim() === snapshot.title.trim() && input("year").value.trim() === snapshot.year && select("kind").value === snapshot.mediaKind;
-  const params = new URLSearchParams({ title: input("title").value, year: input("year").value, mediaKind: select("kind").value, profile: select("profile").value, limitMbps: input("limit").value || "0", imdbId: (sameTitle ? snapshot?.imdbId : "") ?? "" });
+  const params = new URLSearchParams({ title: input("title").value, year: input("year").value, mediaKind: select("kind").value, profile: select("profile").value, limitMbps: input("limit").value || "0", identifier: input("media-id").value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? "" : "" });
   const seasons = [...new Set(selectedVariants().flatMap((variant) => variant.season === void 0 ? [] : [variant.season]))];
   if (seasons.length === 1) params.set("season", String(seasons[0]));
   void chrome.tabs.create({ url: chrome.runtime.getURL("search.html?" + params.toString()) });
@@ -2457,33 +2537,33 @@ select("overlay-width").addEventListener("change", () => {
     select("overlay-width").value = String(result.width);
   }).catch((reason) => status(reason instanceof Error ? reason.message : "Larghezza non aggiornata.", true));
 });
-for (const id of ["title", "year", "kind"]) element(id).addEventListener("input", () => {
+for (const id of ["title", "year", "kind", "media-id"]) element(id).addEventListener("input", () => {
+  mediaId.sync();
   tmdbResultGate.invalidate();
   clearTmdbSelection();
 });
+async function searchMetadata(mode) {
+  const sameTitle = snapshot && input("title").value.trim() === snapshot.title.trim() && input("year").value.trim() === snapshot.year && select("kind").value === snapshot.mediaKind;
+  const request = mediaId.read(mode, sameTitle ? snapshot?.imdbId ?? "" : "");
+  if (!request.identifier && !element("search-form").reportValidity()) return;
+  clearTmdbSelection();
+  element("search-status").textContent = request.identifier ? "Ricerca dell\u2019ID in corso\u2026" : "Ricerca TMDB in corso\u2026";
+  const result = await tmdbResultGate.run(() => background("tmdb.search", { input: request }));
+  if (!result) return;
+  if (request.identifier && result.candidates.length === 1) mediaId.apply(result.candidates[0]);
+  applyTmdbResult(result);
+}
+function showMetadataError(reason) {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  element("search-status").textContent = message;
+  status(message, true);
+}
 element("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  void (async () => {
-    clearTmdbSelection();
-    element("search-status").textContent = "Ricerca TMDB in corso\u2026";
-    const result = await tmdbResultGate.run(() => background("tmdb.search", {
-      input: { title: input("title").value, year: input("year").value, mediaKind: select("kind").value, imdbId: snapshot?.imdbId ?? "", mode: "title" }
-    }));
-    if (result) applyTmdbResult(result);
-  })().catch((reason) => {
-    element("search-status").textContent = reason.message;
-    status(reason.message, true);
-  });
+  void searchMetadata("title").catch(showMetadataError);
 });
 element("imdb-search").addEventListener("click", () => {
-  void (async () => {
-    clearTmdbSelection();
-    element("search-status").textContent = "Ricerca tramite IMDb, con fallback titolo\u2026";
-    const result = await tmdbResultGate.run(() => background("tmdb.search", {
-      input: { title: input("title").value, year: input("year").value, mediaKind: select("kind").value, imdbId: snapshot?.imdbId ?? "", mode: "auto" }
-    }));
-    if (result) applyTmdbResult(result);
-  })().catch((reason) => status(reason.message, true));
+  void searchMetadata("auto").catch(showMetadataError);
 });
 element("thank-selected").addEventListener("click", () => {
   void (async () => {

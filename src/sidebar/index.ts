@@ -1,3 +1,4 @@
+import { createMediaIdField } from '../ui/media-id-field';
 import { runWorkflowOperation } from '../workflow-runner/client';
 import { CollectorUnlockController } from './collector-unlock';
 import { renderLinkAvailability } from './link-availability';
@@ -102,6 +103,7 @@ interface ThanksResponse {
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => element<HTMLInputElement>(id);
 const select = (id: string) => element<HTMLSelectElement>(id);
+const mediaId = createMediaIdField({ form: element<HTMLFormElement>('search-form'), title: input('title'), year: input('year'), kind: select('kind'), identifier: input('media-id') });
 const collectionId = new URLSearchParams(location.search).get('collection');
 let snapshot: PageSnapshot | null = null;
 let selectedKeys: string[] = [];
@@ -691,6 +693,8 @@ async function readSnapshot(action = 'snapshot'): Promise<void> {
   element('source-name').textContent = fresh.siteName.toUpperCase();
   element('source').textContent = `${fresh.title}${fresh.year ? ` (${fresh.year})` : ''} · ${fresh.variants.length} versioni`;
   input('title').value = fresh.title; input('year').value = fresh.year; select('kind').value = fresh.mediaKind;
+  input('media-id').value = '';
+  mediaId.sync();
   if (!input('workflow-name').value) input('workflow-name').value = normalizeWorkflowName(`${fresh.title}_${fresh.year}`);
   element('thanks-hint').textContent = fresh.thanksHint ?? 'Le versioni già sbloccate vengono saltate.';
   renderVersions();
@@ -749,7 +753,7 @@ async function initializeOverlayWidth(): Promise<void> {
 element('global-search').addEventListener('click', () => {
   const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
     && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
-  const params = new URLSearchParams({ title: input('title').value, year: input('year').value, mediaKind: select('kind').value, profile: select('profile').value, limitMbps: input('limit').value || '0', imdbId: (sameTitle ? snapshot?.imdbId : '') ?? '' });
+  const params = new URLSearchParams({ title: input('title').value, year: input('year').value, mediaKind: select('kind').value, profile: select('profile').value, limitMbps: input('limit').value || '0', identifier: input('media-id').value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? '' : '' });
   const seasons = [...new Set(selectedVariants().flatMap(variant => variant.season === undefined ? [] : [variant.season]))];
   if (seasons.length === 1) params.set('season', String(seasons[0]));
   void chrome.tabs.create({ url: chrome.runtime.getURL('search.html?' + params.toString()) });
@@ -795,35 +799,41 @@ select('overlay-width').addEventListener('change', () => {
   }).then((result) => { select('overlay-width').value = String(result.width); })
     .catch((reason) => status(reason instanceof Error ? reason.message : 'Larghezza non aggiornata.', true));
 });
-for (const id of ['title', 'year', 'kind']) element<HTMLInputElement | HTMLSelectElement>(id)
+for (const id of ['title', 'year', 'kind', 'media-id']) element<HTMLInputElement | HTMLSelectElement>(id)
   .addEventListener('input', () => {
+    mediaId.sync();
     tmdbResultGate.invalidate();
     clearTmdbSelection();
   });
 
-element<HTMLFormElement>('search-form').addEventListener('submit', (event) => {
+async function searchMetadata(mode: 'auto' | 'title'): Promise<void> {
+  const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
+    && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
+  const request = mediaId.read(mode, sameTitle ? snapshot?.imdbId ?? '' : '');
+  if (!request.identifier && !element<HTMLFormElement>('search-form').reportValidity()) return;
+  clearTmdbSelection();
+  element('search-status').textContent = request.identifier ? 'Ricerca dell’ID in corso…' : 'Ricerca TMDB in corso…';
+  const result = await tmdbResultGate.run(() =>
+    background<{ method: string; candidates: TmdbCandidate[] }>('tmdb.search', { input: request }));
+  if (!result) return;
+  if (request.identifier && result.candidates.length === 1) mediaId.apply(result.candidates[0]!);
+  applyTmdbResult(result);
+}
+
+function showMetadataError(reason: unknown): void {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  element('search-status').textContent = message;
+  status(message, true);
+}
+
+element<HTMLFormElement>('search-form').addEventListener('submit', event => {
   event.preventDefault();
-  void (async () => {
-    clearTmdbSelection();
-    element('search-status').textContent = 'Ricerca TMDB in corso…';
-    const result = await tmdbResultGate.run(() =>
-      background<{ method: string; candidates: TmdbCandidate[] }>('tmdb.search', {
-        input: { title: input('title').value, year: input('year').value, mediaKind: select('kind').value, imdbId: snapshot?.imdbId ?? '', mode: 'title' },
-      }));
-    if (result) applyTmdbResult(result);
-  })().catch((reason) => { element('search-status').textContent = reason.message; status(reason.message, true); });
+  void searchMetadata('title').catch(showMetadataError);
 });
 element('imdb-search').addEventListener('click', () => {
-  void (async () => {
-    clearTmdbSelection();
-    element('search-status').textContent = 'Ricerca tramite IMDb, con fallback titolo…';
-    const result = await tmdbResultGate.run(() =>
-      background<{ method: string; candidates: TmdbCandidate[] }>('tmdb.search', {
-        input: { title: input('title').value, year: input('year').value, mediaKind: select('kind').value, imdbId: snapshot?.imdbId ?? '', mode: 'auto' },
-      }));
-    if (result) applyTmdbResult(result);
-  })().catch((reason) => status(reason.message, true));
+  void searchMetadata('auto').catch(showMetadataError);
 });
+
 element('thank-selected').addEventListener('click', () => {
   void (async () => {
     if (!shouldSubmitSelectionThanks(snapshot?.thanksMode)) {

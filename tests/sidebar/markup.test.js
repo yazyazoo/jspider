@@ -107,7 +107,7 @@ describe('sidebar fallback action', () => {
 
   it('labels the two explicit metadata searches and removes the global fallback button', () => {
     const document = sidebar();
-    expect(document.querySelector('#imdb-search')?.textContent).toBe('Cerca tramite IMDb');
+    expect(document.querySelector('#imdb-search')?.textContent).toBe('Cerca su IMDb');
     expect(document.querySelector('#tmdb-search')?.textContent).toBe('Cerca su TMDB');
     expect(document.querySelector('#metadata-fallback')).toBeNull();
   });

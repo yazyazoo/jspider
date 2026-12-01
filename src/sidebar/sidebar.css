@@ -190,3 +190,7 @@ footer button { width: 100%; }
 }
 
 .version-links { margin: 8px 0; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+
+.actions.metadata-search { flex-wrap: wrap; flex-direction: row; align-items: flex-end; }
+.metadata-search .identifier-field { flex: 1 1 180px; min-width: 0; margin: 0; }
+.metadata-search .metadata-buttons { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 10px; max-width: 100%; }

@@ -55,6 +55,22 @@ describe('background Quick Workflow log actions', () => {
     });
   }
 
+  it('uses the resolved TV kind for genres even when the ID lookup starts with Film selected', async () => {
+    values['jspider.settings'] = { tmdbCredential: 'test-credential' };
+    const paths: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (request: Request | string) => {
+      const url = new URL(typeof request === 'string' ? request : request.url);
+      if (url.protocol === 'chrome-extension:') return new Response(JSON.stringify({ tmdbCredential: 'test-credential' }), { status: 200 });
+      paths.push(url.pathname);
+      return new Response(JSON.stringify(url.pathname.endsWith('/genre/tv/list')
+        ? { genres: [{ id: 18, name: 'Dramma' }] }
+        : { tv_results: [{ id: 42, name: 'Serie', first_air_date: '2025-01-01', overview: 'Trama', genre_ids: [18] }] }), { status: 200 });
+    }));
+    expect(await send('tmdb.search', { input: { title: '', year: '', mediaKind: 'movie', imdbId: '', mode: 'title', identifier: 'tt1234567' } }))
+      .toMatchObject({ ok: true, data: { candidates: [{ mediaKind: 'tv', genres: ['Dramma'] }] } });
+    expect(paths).toEqual(['/3/find/tt1234567', '/3/genre/tv/list']);
+  });
+
   it('serves and clears the local log without requiring TaskFlow settings', async () => {
     await expect(send('taskflow.quickWorkflowLog.get'))
       .resolves.toEqual({ ok: true, data: null });

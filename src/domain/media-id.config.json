@@ -1,0 +1,15 @@
+{
+  "protocols": [
+    "https:",
+    "http:"
+  ],
+  "imdbHosts": [
+    "www.imdb.com",
+    "imdb.com",
+    "m.imdb.com"
+  ],
+  "tmdbHosts": [
+    "www.themoviedb.org",
+    "themoviedb.org"
+  ]
+}

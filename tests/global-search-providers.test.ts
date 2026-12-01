@@ -47,6 +47,26 @@ function reader(search: string, documents: Record<string, string>, requested: st
 
 describe('global internal title providers', () => {
 
+  it.each(['ctrlhits', 'mondowarezz', 'lostplanet'])('finds composite titles using term search on %s and filters unrelated results', async site => {
+    const composite = { ...query, title: 'Tony - Diario di un giovane cuoco' };
+    const entry = sites.find(item => item[0] === site)!;
+    const url = entry[1] + '/films-hd/123-tony.html';
+    const calls: string[] = [];
+    const found = await searchSite(site, composite, async value => {
+      calls.push(value);
+      if (value === url) return { url: value, document: parse(article(site, 'Tony - Diario di un giovane cuoco (2026) WEB-DL 2160p HEVC')) };
+      const target = new URL(value);
+      expect(target.searchParams.get('titleonly')).toBe('3');
+      expect(target.searchParams.get('story')).toBe(composite.title);
+      return { url: value, document: parse(target.searchParams.get('all_word_seach') === '0'
+        ? result(url, 'Tony - Diario di un giovane cuoco (2026) WEB-DL 2160p') + result(entry[1] + '/films-hd/124-other.html', 'Tony Arzenta (2026) WEB-DL 2160p')
+        : '<div class="berror">La ricerca non ha prodotto nessun risultato.</div>') };
+    });
+    expect(found.status).toBe('complete');
+    expect(found.offers).toHaveLength(1);
+    expect(calls.slice(1)).toEqual([url]);
+  });
+
   it('uses non-exact title terms on HDItaliaBits so composite localized titles remain discoverable', async () => {
     const composite = { ...query, title:'Whalefall - Nella balena' };
     const url = new URL(buildSearchUrl('hditaliabits',composite));
@@ -63,6 +83,14 @@ describe('global internal title providers', () => {
         : '<main>No results found</main>')};
     });
     expect(found.status).toBe('complete');expect(found.offers).toHaveLength(1);expect(requests).toContain(path);
+  });
+
+  it('recognizes the ClubNews English empty notice instead of reporting an unreadable site', async () => {
+    const found = await searchSite('clubnews', { ...query, title: 'Tony - Diario di un giovane cuoco' },
+      reader('<div id="dle-content"><form id="fullsearch"></form></div><div class="berror">Information<br>The search did not return any results.</div>', {}));
+    expect(found.status).toBe('empty');
+    expect(found.offers).toHaveLength(0);
+    expect(found.message).toBeUndefined();
   });
 
   it('recognizes a LostPlanet empty result notice outside the search form container', async () => {

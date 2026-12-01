@@ -67,13 +67,13 @@
     <p id="source" class="muted">Lettura della scheda…</p>
     <section id="phase-1">
       <div class="section-title"><span class="step">1</span><h2>Trova e valida il titolo <button type="button" class="info-button" data-tooltip aria-describedby="tip-validation" aria-label="Informazioni sulla validazione TMDB">i</button></h2><span id="tip-validation" role="tooltip" hidden>Conferma sempre il candidato corretto, anche quando la corrispondenza IMDb sembra esatta.</span></div>
-      <form id="search-form">
+      <form id="search-form" novalidate>
         <label for="title">Titolo</label><input id="title" required maxlength="200">
         <div class="columns">
           <div><label for="year">Anno</label><input id="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Qualsiasi anno"></div>
           <div><label for="kind">Tipo</label><select id="kind" required><option value="">Scegli…</option><option value="movie">Film</option><option value="tv">Serie TV</option></select></div>
         </div>
-        <div class="actions"><button type="button" id="imdb-search" class="secondary">Cerca tramite IMDb</button><button type="submit" id="tmdb-search">Cerca su TMDB</button></div>
+        <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" title="Incolla un ID o un link IMDb/TMDB. Per un numero TMDB scegli Film o Serie TV; un link completo determina il tipo." maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo"></label><div class="metadata-buttons"><button type="button" id="imdb-search" class="secondary">Cerca su IMDb</button><button type="submit" id="tmdb-search">Cerca su TMDB</button></div></div>
       </form>
       <p id="search-status" class="muted" role="status"></p>
       <div id="results"></div>

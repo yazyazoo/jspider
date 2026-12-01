@@ -13,7 +13,7 @@
     <p class="muted">Confronta le versioni di tutti i siti, poi continua nella raccolta.</p>
   </header>
   <main>
-    <form id="search-form" class="search-panel" aria-label="Ricerca su tutti i siti">
+    <form id="search-form" novalidate class="search-panel" aria-label="Ricerca su tutti i siti">
       <div class="query-fields">
         <label class="title-field">Titolo<input id="title" name="title" required maxlength="200" autocomplete="off" placeholder="Titolo del film o della serie"></label>
         <label>Anno<input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}|" maxlength="4" placeholder="Qualsiasi"></label>
@@ -23,13 +23,12 @@
       <div class="option-fields">
         <label>Profilo<select id="profile" name="profile"><option value="4k1080">4K + 1080p</option><option value="1080dual">1080p sorgente + codifica</option><option value="manual">Scelta manuale</option></select></label>
         <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
-        <label>IMDb (facoltativo)<input id="imdb" name="imdbId" pattern="tt[0-9]+|" placeholder="tt1234567"></label>
       </div>
-      <div class="actions"><button type="submit" id="start-search">Cerca in tutti i siti</button><button type="button" class="secondary" id="cancel-search" disabled>Interrompi ricerca</button></div>
+      <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" title="Incolla un ID o un link IMDb/TMDB. Per un numero TMDB scegli Film o Serie TV; un link completo determina il tipo." name="identifier" maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo"></label><div class="metadata-buttons"><button type="submit" id="start-search">Cerca in tutti i siti</button><button type="button" class="secondary" id="cancel-search" disabled>Interrompi ricerca</button></div></div>
     </form>
     <p id="page-error" class="error-message" role="alert" hidden></p>
     <section class="results-section" aria-labelledby="results-title">
-      <div class="results-heading"><h2 id="results-title" tabindex="-1">Risultati</h2><p id="search-status" class="muted" role="status" aria-live="polite">Inserisci un titolo per iniziare.</p></div>
+      <div class="results-heading"><h2 id="results-title" tabindex="-1">Risultati</h2><p id="search-status" class="muted" role="status" aria-live="polite">Inserisci un titolo o un ID per iniziare.</p></div>
       <div class="results-toolbar" aria-label="Presentazione risultati">
         <label>Vista<select id="result-view"><option value="site">Per sito</option><option value="quality">Per qualità</option></select></label>
         <label>Colonne<select id="result-columns" title="Su finestre strette le colonne si adattano per non tagliare i nomi."><option value="1">1 colonna</option><option value="2">2 colonne</option><option value="3">3 colonne</option><option value="4">4 colonne</option></select></label>

@@ -71,7 +71,7 @@
       "subaction": "search",
       "full_search": "1",
       "titleonly": "3",
-      "all_word_seach": "1"
+      "all_word_seach": "0"
     },
     "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #maincontent h2.postheader a[href]"
   },
@@ -85,7 +85,7 @@
       "subaction": "search",
       "full_search": "1",
       "titleonly": "3",
-      "all_word_seach": "1"
+      "all_word_seach": "0"
     },
     "resultSelector": "#dle-content h2 a[href], #dle-content .short-title a[href], #dle-content .short .fone a[href], #dle-content .short .title a[href], #dle-content .th-item a.th-in[href]"
   },
@@ -99,7 +99,7 @@
       "subaction": "search",
       "full_search": "1",
       "titleonly": "3",
-      "all_word_seach": "1"
+      "all_word_seach": "0"
     },
     "resultSelector": "#dle-content h2.story_h a[href], #dle-content h2 a[href]"
   },
