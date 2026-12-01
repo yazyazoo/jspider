@@ -34,9 +34,26 @@ Alternatively, clone the repository and load the already compiled
 `dist/config.local.json` from the included example before use; that local file
 is ignored by Git.
 
-Current article support: TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz, LostPlanet and HDItaliaBits. DDLItalia reads MediaInfo from the open article and linked versions of the same title/season; archive links are unlocked by thanking the selected articles. The general article index is not queried.
+## Supported sites
 
-[New film/TV site adapters and usage](docs/sites-dle.md). [HDItaliaBits](docs/sites-hditaliabits.md).
+JSpider supports **9 sites** in single-article mode and Global Search:
+
+| Site | Configured domains |
+| --- | --- |
+| TitanHD | [titanhd.space](https://titanhd.space) |
+| La Foresta Incantata | [laforestaincantata.me](https://laforestaincantata.me) |
+| DDLItalia | [www.ddlitalia.biz](https://www.ddlitalia.biz) |
+| Oltre il Paradiso | [oltreilparadiso.fans](https://oltreilparadiso.fans) |
+| ClubNews | [clubnews.biz](https://clubnews.biz), [www.clubnews.biz](https://www.clubnews.biz) |
+| CtrlHits | [ctrlhits.online](https://ctrlhits.online) |
+| MondoWarezz | [mondowarezz.cz](https://mondowarezz.cz) |
+| LostPlanet | [lostplanet.online](https://lostplanet.online) |
+| HDItaliaBits | [hditaliabits.online](https://hditaliabits.online) |
+
+[Complete site catalog and guides](docs/supported-sites.md) · [Global Search](docs/global-search.md).
+
+Global Search opens a dedicated tab. After **Importa nella raccolta**, JSpider displays the selected releases in the same full-page tab. Complete validation, confirmation and Quick Workflow/TaskFlow there, without returning to the previous sidebar. Import alone does not submit packages or start workflows.
+
 
 ## Development
 
@@ -73,6 +90,8 @@ The archive is written under `release/` with `manifest.json` at its root.
 
 ## Documentation
 
+- [All supported sites and configured domains](docs/supported-sites.md)
+- [Global Search](docs/global-search.md)
 - [Configuration](docs/configuration.md)
 - [Installation and distribution](docs/installation.md)
 - [Development](docs/development.md)

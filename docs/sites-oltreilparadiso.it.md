@@ -6,7 +6,7 @@ JSpider supporta tutte le singole schede video: film, serie, documentari, progra
 
 Apri l’articolo con l’account del sito già connesso e fai clic su JSpider. L’estensione legge i report MediaInfo/AVInaptic, anche con BBCode non interpretato e spoiler chiusi. Link diretti Filestore/Terabytez, password RAR e riferimenti IMDb vengono estratti soltanto dal corpo dell’articolo. Per le serie i dati tecnici si riferiscono a un episodio campione.
 
-JSpider usa la ricerca interna solo per il titolo aperto. Prima di includere una versione controlla alias del titolo o IMDb concordanti, anno, tipo e stagioni. Legge al massimo tre pagine di risultati e venti articoli candidati, con tre letture contemporanee. Se la ricerca fallisce, la versione corrente rimane utilizzabile e compare un avviso. Se la stagione TV non è identificabile, viene proposta solo la scheda corrente. Non è una ricerca globale o multisito.
+JSpider usa la ricerca interna solo per il titolo aperto. Prima di includere una versione controlla alias del titolo o IMDb concordanti, anno, tipo e stagioni. Legge al massimo tre pagine di risultati e venti articoli candidati, con tre letture contemporanee. Se la ricerca fallisce, la versione corrente rimane utilizzabile e compare un avviso. Se la stagione TV non è identificabile, viene proposta solo la scheda corrente. Questo descrive il percorso della singola scheda. Oltre il Paradiso ha anche un provider nel flusso separato di [Ricerca globale](global-search.it.md).
 
 Nelle pagine verificate non serve ringraziare. **Conferma le versioni selezionate** valida localmente i link già leggibili. L’adapter esegue soltanto richieste GET.
 

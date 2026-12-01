@@ -1,7 +1,9 @@
 # Global search (prototype)
-Choose **Ricerca globale** in JSpider's toolbar to start from the current title. To open an empty search from any browser page, **right-click JSpider's extension icon → Ricerca globale**. A dedicated tab opens with the current title, year and media type. Edit these fields as needed; specify the season for TV series.
+Choose **Ricerca globale** in JSpider's toolbar to start from the current title. To open an empty search from any browser page, **right-click JSpider's extension icon → Ricerca globale**. A dedicated tab opens: the toolbar entry prefills the current title, year and media type, while the context-menu entry opens a blank form. Edit these fields as needed; specify the season for TV series.
 
 Search uses each site's internal title search and reads matching articles with the existing MediaInfo adapters. HDItaliaBits title search does not require an exact phrase, which can hide composite titles; local identity checks still filter the results. Site cards progress independently through queue, search, analysis and completion. Completed empty sites are hidden; failures and login requirements remain visible. Log into a site in the same browser profile and retry when needed.
+
+The search includes all [nine supported sites](supported-sites.md), with the exact configured domains listed in the catalog.
 
 ## Views and columns
 Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Each offer appears once and checkbox choices remain the same across views.
@@ -40,6 +42,16 @@ If an unlocked offer lacks Terabytez, it cannot be submitted. Different RAR pass
 Quick Workflow remains manual, using Submission → Create → Start. Existing phase JSON logs are preserved; `sources` records each collection package's provenance. Identical mirror archive sets are deduplicated; partially overlapping sets require choosing a source.
 
 **Follow season** remains restricted to the normal single-page flow.
+
+### Finish the workflow in the same tab
+
+1. Global Search is replaced by the full-page JSpider view in the same browser tab. That tab remains open; the previous site sidebar is not reopened.
+2. **Phase 1:** confirm the proposed TMDB title or explicitly choose title/year metadata. Emby presence remains informational.
+3. **Phase 2:** check the imported releases and confirm/thank them. Unlock any remaining protected containers through their controls; each version retains its source article. Check the RAR password, especially when sources use different passwords.
+4. **Phase 3:** check preset, Autodownload and Cleanup, then use **Quick Workflow**; alternatively choose **TaskFlow** and complete Create/Start in the embedded WebUI.
+5. Check the result and **Log JSON** on the current page. Use TaskFlow’s WebUI for subsequent task status.
+
+Import prepares a local collection: it does not submit links to JD/TaskFlow or create/start workflows. Only explicit phase-3 commands perform those actions. [Full operator manual](operator-manual.md).
 
 ## Optional local diagnostics
 To let the Local Bridge read this page, set `diagnosticBridgeExtensionId` in JSpider's `config.local.json` to the companion ID, and `jspiderExtensionId` in the bridge config to JSpider's ID. Both example values are disabled. The channel only reads the already open global page, returning visible HTML and site status summaries; it exposes no settings, API tokens or action commands. Normal JSpider operation does not depend on the bridge.

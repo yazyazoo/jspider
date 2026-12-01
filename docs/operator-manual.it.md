@@ -2,8 +2,7 @@
 
 # Manuale operativo JSpider
 
-Questo manuale accompagna l’operatore nella sidebar, dall’apertura della pagina
-di un titolo fino all’invio dei package o alla creazione del workflow.
+Questo manuale accompagna l’operatore nella sidebar della singola scheda e nella pagina web della raccolta importata dalla Ricerca globale, fino all’invio dei package e alla creazione del workflow.
 
 ## Cosa può modificare JSpider
 
@@ -13,6 +12,8 @@ queste azioni:
 
 | Azione | Effetto esterno |
 | --- | --- |
+| `Ringrazia e carica le versioni` / `Ringrazia e rileggi articolo` | Ringrazia l’articolo della card e rilegge versioni/MediaInfo; non invia package a JD/TaskFlow |
+| `Importa nella raccolta` | Nessun invio esterno: prepara la raccolta locale e apre JSpider a pagina intera nella stessa scheda |
 | `Ringrazia le versioni selezionate` | Invia il ringraziamento al sito sorgente e rilegge i link sbloccati |
 | `Quick Workflow` | Invia i package a TaskFlow/JD e può creare e avviare un workflow |
 | `Carica package su JD` | Invia i package a TaskFlow/JD, senza creare ancora il workflow |
@@ -22,7 +23,9 @@ Le ricerche TMDB e il controllo presenza Emby sono in sola lettura. JSpider non
 chiama mai JD direttamente e non offre comandi di cancellazione o rollback dei
 package.
 
-[Regole film/serie dei quattro siti aggiuntivi](sites-dle.it.md).
+[Elenco completo: nove siti supportati e domini](supported-sites.it.md).
+La [guida DLE condivisa](sites-dle.it.md) riguarda soltanto ClubNews, CtrlHits, MondoWarezz e LostPlanet.
+Per confrontare i candidati di tutti e nove i siti usa la [Ricerca globale](global-search.it.md).
 
 ## Prima di aprire la sidebar
 
@@ -49,6 +52,19 @@ JSpider**.
 Il bordo verde arrotondato indica che gli input obbligatori della fase sono
 validi. Le icone `i` nel cerchietto aprono spiegazioni contestuali. Il messaggio
 fisso in basso mostra avanzamento ed errori delle operazioni.
+
+## Dalla Ricerca globale al workflow nella pagina web
+
+1. Apri **Ricerca globale** dalla barra JSpider per usare il titolo corrente, oppure usa **clic destro sull’icona → Ricerca globale** per partire da una ricerca vuota.
+2. Inserisci titolo, anno e tipo; per una serie indica la stagione. Scegli profilo e soglia bitrate, quindi avvia la ricerca. I risultati e gli stati dei siti arrivano progressivamente.
+3. Sblocca gli articoli con dati nascosti tramite il pulsante nella loro card. Dopo ogni ringraziamento riuscito il confronto viene rifatto e i flag seguono le nuove proposte. Completa quindi la scelta finale delle versioni.
+4. Premi **Importa nella raccolta**. La stessa scheda passa dalla Ricerca globale a JSpider a pagina intera con le sole versioni scelte, anche provenienti da siti diversi. Il lavoro prosegue qui, senza tornare alla sidebar precedente. La provenienza di ogni versione resta disponibile nel collegamento al relativo articolo.
+5. Nella pagina della raccolta completa le fasi 1–3 descritte sotto: conferma il titolo TMDB o titolo/anno, conferma o ringrazia le versioni selezionate e verifica password RAR e impostazioni workflow.
+6. Scegli **Quick Workflow** per l’invio e Create/Start con preset, oppure **TaskFlow** per completare Create/Start nella WebUI integrata. Controlla l’esito e il **Log JSON** nella stessa pagina; usa la WebUI per seguire l’esecuzione dei task.
+
+**Importare la raccolta non invia package a JD/TaskFlow e non avvia il workflow.** L’invio avviene soltanto con l’apposito comando della fase 3. La scheda del sito sorgente può restare aperta separatamente; per completare queste scelte multisito continua nella pagina della raccolta.
+
+[Viste, colori, host ammessi e limiti della Ricerca globale](global-search.it.md).
 
 ## Fase 1 — Trova e valida il titolo
 

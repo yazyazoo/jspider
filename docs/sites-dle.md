@@ -2,6 +2,8 @@
 
 [Italiano](sites-dle.it.md)
 
+This guide covers **four of the nine supported sites**; see the [complete catalog](supported-sites.md) for all integrations.
+
 These four article adapters use the existing sidebar flow. They support films
 and all other video content: documentaries, docuseries, TV programs, animation,
 concerts, theatre and sport. Books, software, games and audio-only content remain
@@ -26,8 +28,7 @@ concurrent requests. ClubNews additionally uses a title-only GET search when
 related links contain no candidates, limited to two search-result pages.
 It uses the advanced form with full_search=1 and titleonly=3 (Titles), never
 the default Articles/full-text search. Search
-results are filtered by the same film/TV scope and identity checks. There is no
-MultiSearch UI, cross-site aggregation or full-index scan.
+results are filtered by the same film/TV scope and identity checks. This describes same-title discovery in single-article mode. The separate [Global Search](global-search.md) compares candidates across all nine sites and imports cross-site collections. Neither flow scans the entire article index.
 
 Mixed featured articles are accepted with recognized video categories or a real
 video-track report. Book/software/game categories remain excluded even when the

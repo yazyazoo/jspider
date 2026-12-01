@@ -37,9 +37,26 @@ In alternativa, clona la repository e carica la cartella già compilata
 crea `dist/config.local.json` dall’esempio incluso; il file locale rimane
 escluso da Git.
 
-Siti supportati: TitanHD, La Foresta Incantata, DDLItalia, Oltre il Paradiso, ClubNews, CtrlHits, MondoWarezz, LostPlanet e HDItaliaBits. Su DDLItalia vengono letti i MediaInfo della scheda aperta e delle versioni collegate dello stesso titolo/stagione; il ringraziamento sblocca i link dei soli articoli selezionati. Non viene interrogato l’indice generale.
+## Siti supportati
 
-[Nuovi adapter film/serie e uso](docs/sites-dle.it.md). [HDItaliaBits](docs/sites-hditaliabits.it.md).
+JSpider supporta **9 siti** nella modalità singola scheda e nella Ricerca globale:
+
+| Sito | Domini configurati |
+| --- | --- |
+| TitanHD | [titanhd.space](https://titanhd.space) |
+| La Foresta Incantata | [laforestaincantata.me](https://laforestaincantata.me) |
+| DDLItalia | [www.ddlitalia.biz](https://www.ddlitalia.biz) |
+| Oltre il Paradiso | [oltreilparadiso.fans](https://oltreilparadiso.fans) |
+| ClubNews | [clubnews.biz](https://clubnews.biz), [www.clubnews.biz](https://www.clubnews.biz) |
+| CtrlHits | [ctrlhits.online](https://ctrlhits.online) |
+| MondoWarezz | [mondowarezz.cz](https://mondowarezz.cz) |
+| LostPlanet | [lostplanet.online](https://lostplanet.online) |
+| HDItaliaBits | [hditaliabits.online](https://hditaliabits.online) |
+
+[Elenco completo e guide dei siti](docs/supported-sites.it.md) · [Ricerca globale](docs/global-search.it.md).
+
+La Ricerca globale apre una scheda dedicata. Dopo **Importa nella raccolta**, JSpider mostra le versioni selezionate a pagina intera nella stessa scheda: qui si completano validazione, conferma e Quick Workflow/TaskFlow, senza tornare alla sidebar precedente. L’importazione da sola non invia package né avvia workflow.
+
 
 ## Sviluppo
 
@@ -77,6 +94,8 @@ L’archivio viene scritto in `release/` con `manifest.json` alla radice.
 
 ## Documentazione
 
+- [Tutti i siti supportati e i domini configurati](docs/supported-sites.it.md)
+- [Ricerca globale](docs/global-search.it.md)
 - [Configurazione](docs/configuration.it.md)
 - [Installazione e distribuzione](docs/installation.it.md)
 - [Sviluppo](docs/development.it.md)

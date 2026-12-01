@@ -1,7 +1,9 @@
 # Ricerca globale (prototipo)
-Apri **Ricerca globale** nella barra di JSpider per partire dal titolo della scheda. Per una ricerca vuota, usa **clic destro sull’icona JSpider → Ricerca globale**, anche se sei su una pagina qualsiasi. Si apre una scheda dedicata, precompilata con titolo, anno e tipo della pagina corrente. Puoi modificarli; per le serie indica la stagione per evitare di confrontare stagioni diverse.
+Apri **Ricerca globale** nella barra di JSpider per partire dal titolo della scheda. Per una ricerca vuota, usa **clic destro sull’icona JSpider → Ricerca globale**, anche se sei su una pagina qualsiasi. Si apre una scheda dedicata: dalla barra è precompilata con titolo, anno e tipo della pagina corrente, mentre il clic destro apre il modulo vuoto. Puoi modificarli; per le serie indica la stagione per evitare di confrontare stagioni diverse.
 
 La ricerca usa le ricerche interne dei siti e legge i MediaInfo degli articoli compatibili. Su HDItaliaBits cerca nei titoli senza imporre la frase esatta, che può escludere titoli composti; i risultati vengono poi filtrati localmente per identità. Ogni sito avanza indipendentemente: in coda, ricerca, analisi e completamento. Un sito senza risultati scompare; un sito non raggiungibile o che richiede accesso rimane visibile. Se necessario accedi al sito nello stesso profilo browser e ripeti la ricerca. Non vengono copiate password di login.
+
+La ricerca comprende tutti i [nove siti supportati](supported-sites.it.md), con i domini esatti elencati nel catalogo.
 
 ## Viste e colonne
 Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
@@ -40,6 +42,16 @@ Se dopo lo sblocco Terabytez manca, JSpider blocca l'invio della versione e indi
 Il successivo Quick Workflow resta manuale e segue Submission → Create → Start. I log per fase rimangono disponibili; il campo `sources` conserva la provenienza di ciascun package della raccolta. I mirror con archivi identici vengono deduplicati; sovrapposizioni parziali richiedono una scelta esplicita.
 
 **Segui stagione** rimane disponibile nel flusso normale della singola pagina; non è attivo sulle raccolte globali.
+
+### Finalizzare il workflow nella stessa scheda
+
+1. La Ricerca globale viene sostituita da JSpider a pagina intera nella medesima scheda browser. La scheda resta aperta e non viene effettuato un ritorno alla sidebar del sito di partenza.
+2. **Fase 1:** conferma il titolo TMDB proposto oppure usa esplicitamente titolo e anno. Il controllo Emby rimane informativo.
+3. **Fase 2:** verifica le versioni importate e confermale/ringraziale. I link protetti rimasti si sbloccano nei rispettivi controlli; ogni versione mantiene il proprio articolo sorgente. Controlla la password RAR, soprattutto se le fonti ne usano di diverse.
+4. **Fase 3:** controlla preset, Autodownload e Cleanup, poi usa **Quick Workflow**; in alternativa scegli il ramo **TaskFlow** e completa Create/Start nella WebUI integrata.
+5. Verifica esito e **Log JSON** nella pagina corrente. Per lo stato successivo dei task usa la WebUI TaskFlow.
+
+L’importazione prepara la raccolta locale: non invia link a JD/TaskFlow e non crea o avvia workflow. Il workflow parte soltanto con i comandi espliciti della fase 3. [Manuale operativo completo](operator-manual.it.md).
 
 ## Diagnostica locale facoltativa
 Per consentire al Local Bridge di leggere questa pagina, imposta `diagnosticBridgeExtensionId` in `config.local.json` con l’ID della companion locale e `jspiderExtensionId` nel config del bridge con l’ID JSpider. Le due voci sono disabilitate negli example. Il canale risponde solo a una richiesta di lettura della pagina globale già aperta: restituisce HTML visibile e riepilogo degli stati dei siti, senza impostazioni, token o comandi di azione. Il normale funzionamento di JSpider non dipende dal bridge.

@@ -20,7 +20,7 @@ Supported page
 ## Page and scraper layer
 
 `src/sites/catalog.json` is the declarative source for site IDs, exact origins,
-page match patterns, and available capabilities. Each supported site lives in
+page match patterns, and available capabilities. Each of the [nine supported sites](supported-sites.md) lives in
 its own folder and exports a `SiteModule`:
 
 ```text
@@ -45,6 +45,26 @@ src/sites/
     read.ts
     discovery.ts
     article.ts
+  dle/
+    article.ts
+    read.ts
+    network.ts
+  clubnews/
+    module.ts
+    profile.json
+  ctrlhits/
+    module.ts
+    profile.json
+  mondowarezz/
+    module.ts
+    profile.json
+  lostplanet/
+    module.ts
+    profile.json
+  hditaliabits/
+    module.ts
+    read.ts
+    profile.json
 ```
 
 The content script knows only the common registry and `ArticleAdapter`
@@ -54,6 +74,8 @@ registry rejects zero or ambiguous matches instead of selecting an adapter by
 order. Exact origin checks remain inside each adapter as a second boundary.
 
 The registry also exposes Global Search providers. `src/search/` separates configured search parsing, authenticated browser transport, session orchestration, ranking/selection and collection handoff. Providers reuse `ArticleAdapter.readPage` without recursively running related-article discovery. Origins still come from the catalog; internal search parameters live in `providers.config.json`. Search is read-only; thanks is a distinct action for selected articles only. The content script also owns the portable Chromium overlay. [Usage and boundaries](global-search.md).
+
+The Global Search collection is saved in session storage and loaded by full-page JSpider in the same search tab. Import does not reopen the source-page overlay or run Submission/Create/Start; the operator finishes the normal phases in the collection page.
 
 DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Recognized containers are handled by separate src/collectors/ modules: Keeplinks uses inline textual CAPTCHA entry, while Filecrypt keeps verification on its original page and decrypts page data locally after unlocking. Containers are never passed off as archive URLs.
 

@@ -6,7 +6,7 @@ JSpider supports individual video articles, including documentaries, docuseries,
 
 Open the article while logged in and click JSpider. The extension reads the article's MediaInfo/AVInaptic report, including raw BBCode and closed spoilers. Direct Filestore/Terabytez links, RAR passwords and IMDb references are extracted only from the article body. TV technical data describe a sample episode.
 
-JSpider uses the site's internal search for the current title only. It checks title aliases or matching IMDb IDs, year, media kind and seasons before including another version. It reads at most three result pages and twenty candidate articles, with three concurrent article requests. Failed discovery keeps the current article usable and shows a warning. If a TV season cannot be identified, only the current article is offered. This is not a global or multisite search.
+JSpider uses the site's internal search for the current title only. It checks title aliases or matching IMDb IDs, year, media kind and seasons before including another version. It reads at most three result pages and twenty candidate articles, with three concurrent article requests. Failed discovery keeps the current article usable and shows a warning. If a TV season cannot be identified, only the current article is offered. This describes the single-article path. Oltre il Paradiso also has a provider in the separate [Global Search](global-search.md) flow.
 
 On the inspected pages no thanks operation is required. **Conferma le versioni selezionate** validates already readable links locally. The adapter performs GET requests only.
 

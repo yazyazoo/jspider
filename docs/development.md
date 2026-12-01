@@ -29,7 +29,7 @@ npm run build
 
 ## Add a supported article site
 
-The current release boundary is one supported page already open in Chromium.
+JSpider has a single-article flow and a separate Global Search flow across the [nine configured sites](supported-sites.md).
 To add another site without coupling it to the sidebar:
 
 1. add its exact HTTPS origin and article patterns to `src/sites/catalog.json`;
@@ -40,9 +40,7 @@ To add another site without coupling it to the sidebar:
 6. run the catalog/manifest tests and the complete verification.
 
 The build projects catalog entries into `dist/manifest.json`; do not duplicate
-site origins manually in the source manifest. `SearchProvider` is a reserved,
-optional capability. Do not add a concrete provider until the separate
-MultiSearch implementation is designed and tested.
+site origins manually in the source manifest. For Global Search, add the internal title-search parameters/selectors to `src/search/providers.config.json`, enable the catalog search capability and test the provider with authenticated-document fixtures. Providers reuse article parsing through the common search transport; single-article discovery remains inside the article adapter.
 
 ## Update the embedded TaskFlow WebUI
 

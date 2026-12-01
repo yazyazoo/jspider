@@ -29,8 +29,8 @@ npm run build
 
 ## Aggiungere un sito con schede supportate
 
-Il confine della release attuale è una singola pagina supportata già aperta in
-Chromium. Per aggiungere un sito senza legarlo alla sidebar:
+JSpider comprende il flusso della singola scheda e la Ricerca globale separata sui [nove siti configurati](supported-sites.it.md).
+Per aggiungere un sito senza legarlo alla sidebar:
 
 1. aggiungi origine HTTPS esatta e pattern articolo in `src/sites/catalog.json`;
 2. crea `src/sites/<site-id>/module.ts` e un `ArticleAdapter`;
@@ -40,9 +40,7 @@ Chromium. Per aggiungere un sito senza legarlo alla sidebar:
 6. esegui i test di catalogo/manifest e la verifica completa.
 
 La build proietta le voci del catalogo in `dist/manifest.json`: non duplicare
-manualmente le origini dei siti nel manifest sorgente. `SearchProvider` è una
-capacità opzionale riservata. Non aggiungere provider concreti prima del piano
-e dei test separati per MultiSearch.
+manualmente le origini dei siti nel manifest sorgente. Per la Ricerca globale, aggiungi parametri e selettori del search interno in `src/search/providers.config.json`, abilita la capacità search nel catalogo e verifica il provider con fixture dei documenti autenticati. I provider riusano il parsing articolo tramite il trasporto comune di ricerca; la scoperta delle edizioni nella singola scheda resta nell’adapter articolo.
 
 ## Aggiornare la WebUI TaskFlow incorporata
 

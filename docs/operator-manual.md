@@ -2,9 +2,7 @@ English | [Italiano](operator-manual.it.md)
 
 # JSpider operator manual
 
-This manual follows the operator through the sidebar from opening a supported
-title page to submitting packages or creating a workflow. Interface labels are
-shown as they appear in JSpider.
+This manual follows the operator through both the single-article sidebar and the full-page collection imported from Global Search, up to submitting packages and creating a workflow. Interface labels are shown as they appear in JSpider.
 
 ## What JSpider can change
 
@@ -13,6 +11,8 @@ the operator explicitly performs one of these actions:
 
 | Action | External effect |
 | --- | --- |
+| `Ringrazia e carica le versioni` / `Ringrazia e rileggi articolo` | Thanks the card’s article and reloads releases/MediaInfo; no package submission to JD/TaskFlow |
+| `Importa nella raccolta` | No external submission: prepares the local collection and opens full-page JSpider in the same tab |
 | `Ringrazia le versioni selezionate` | Sends thanks to the source site and rereads unlocked links |
 | `Quick Workflow` | Submits packages to TaskFlow/JD and may create and start a workflow |
 | `Carica package su JD` | Submits packages to TaskFlow/JD, without creating a workflow yet |
@@ -21,7 +21,9 @@ the operator explicitly performs one of these actions:
 TMDB searches and the Emby presence check are read-only. JSpider never calls JD
 directly and provides no package deletion or rollback command.
 
-[Film/TV rules for the four additional sites](sites-dle.md).
+[Complete catalog: nine supported sites and domains](supported-sites.md).
+The [shared DLE guide](sites-dle.md) covers ClubNews, CtrlHits, MondoWarezz and LostPlanet only.
+Use [Global Search](global-search.md) to compare candidates across all nine sites.
 
 ## Before opening the sidebar
 
@@ -49,6 +51,19 @@ WebUI is open.
 Green rounded borders indicate phases whose current required inputs are valid.
 The small circled `i` controls open contextual explanations. The sticky message
 at the bottom reports operation progress and errors.
+
+## From Global Search to a workflow in the web page
+
+1. Open **Ricerca globale** from JSpider’s toolbar to use the current title, or **right-click the extension icon → Ricerca globale** for a blank search.
+2. Enter title, year and media type; specify the season for a series. Choose the profile and bitrate limit, then start the search. Site results and statuses arrive progressively.
+3. Unlock articles hiding data through their card button. Every successful thanks reruns comparison and updates checkboxes to the new recommendations. Make the final version selection afterwards.
+4. Choose **Importa nella raccolta**. The same browser tab changes from Global Search to the full-page JSpider view with only the chosen releases, including selections from different sites. Continue here without returning to the previous sidebar. Each release keeps its source article link.
+5. In the collection page, complete phases 1–3 below: confirm TMDB or title/year metadata, confirm or thank selected versions, and check the RAR password and workflow settings.
+6. Choose **Quick Workflow** for submission and preset-based Create/Start, or **TaskFlow** to finish Create/Start in the embedded WebUI. Check the outcome and **Log JSON** on this same page; use the WebUI to monitor task execution.
+
+**Importing a collection does not submit packages to JD/TaskFlow or start a workflow.** Submission only happens through the explicit phase-3 command. The source site can remain open in a separate tab; finish these cross-site selections in the collection page.
+
+[Global Search views, colors, allowed hosts and limits](global-search.md).
 
 ## Phase 1 — Find and validate the title
 

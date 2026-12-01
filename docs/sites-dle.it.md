@@ -2,6 +2,8 @@
 
 [English](sites-dle.md)
 
+Questa guida riguarda **quattro dei nove siti supportati**: per tutte le integrazioni consulta l’[elenco completo](supported-sites.it.md).
+
 I quattro adapter usano il flusso già presente nella sidebar. Sono supportati
 tutti i contenuti video: film, serie, documentari, docuserie, programmi TV,
 animazione, concerti, teatro e sport. Libri, software, giochi e contenuti solo audio
@@ -26,8 +28,7 @@ link non basta. Il limite è 20 articoli con tre richieste contemporanee. Su
 ClubNews, quando i correlati non contengono candidati, si usa anche una ricerca
 GET nel titolo, limitata a due pagine. La richiesta usa il form avanzato con
 full_search=1 e titleonly=3 (Titles), mai la ricerca predefinita Articles nel testo. Si applicano gli stessi filtri film/serie
-e le stesse verifiche d’identità. Non ci sono UI MultiSearch, aggregazione tra
-siti o scansione dell’indice completo.
+e le stesse verifiche d’identità. Questa è la scoperta delle edizioni nella modalità singola scheda. La [Ricerca globale](global-search.it.md) è un flusso separato che confronta candidati tra tutti e nove i siti e importa raccolte multisito. Nessuno dei due flussi scansiona l’indice completo.
 
 Le vetrine sono miste. Una categoria video riconosciuta oppure un report con traccia video costituiscono evidenza sufficiente. Libri, software e giochi restano esclusi anche se il testo contiene un report copiato; il solo anno nel titolo non basta. Su MondoWarezz l’h1
 di avvertimento viene ignorato. Il numero di episodi viene dal titolo corrente,

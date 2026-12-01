@@ -20,7 +20,7 @@ Pagina supportata
 ## Livello pagina e scraper
 
 `src/sites/catalog.json` è la fonte dichiarativa per ID, origini esatte,
-pattern delle pagine e capacità disponibili. Ogni sito supportato vive nella
+pattern delle pagine e capacità disponibili. Ognuno dei [nove siti supportati](supported-sites.it.md) vive nella
 propria cartella ed esporta un `SiteModule`:
 
 ```text
@@ -45,6 +45,26 @@ src/sites/
     read.ts
     discovery.ts
     article.ts
+  dle/
+    article.ts
+    read.ts
+    network.ts
+  clubnews/
+    module.ts
+    profile.json
+  ctrlhits/
+    module.ts
+    profile.json
+  mondowarezz/
+    module.ts
+    profile.json
+  lostplanet/
+    module.ts
+    profile.json
+  hditaliabits/
+    module.ts
+    read.ts
+    profile.json
 ```
 
 Il content script conosce soltanto il registro comune e il contratto
@@ -54,6 +74,8 @@ registro rifiuta corrispondenze assenti o ambigue invece di scegliere in base
 all’ordine. Il controllo dell’origine esatta rimane anche dentro ogni adapter.
 
 Il registro espone anche i provider della Ricerca globale. `src/search/` separa ricerca configurabile, trasporto autenticato nel browser, orchestrazione delle sessioni, confronto/selezione e importazione nella raccolta. I provider riusano `ArticleAdapter.readPage` senza richiamare la scoperta ricorsiva delle versioni. Le origini restano quelle del catalogo e i parametri delle ricerche interne sono in `providers.config.json`. La ricerca è in sola lettura; il ringraziamento è un'azione distinta sui soli articoli selezionati. Il content script gestisce inoltre l’overlay portabile Chromium. [Uso e limiti](global-search.it.md).
+
+La raccolta della Ricerca globale viene salvata in storage di sessione e caricata da JSpider a pagina intera nella stessa scheda di ricerca. L’importazione non riapre l’overlay nella pagina sorgente e non avvia Submission/Create/Start: l’operatore completa le normali fasi nella pagina della raccolta.
 
 DDLItalia ha un adapter autonomo: scopre le altre versioni dai titoli e dalle immagini degli articoli collegati, senza interrogare l’indice globale. Verifica titolo, anno, tipo, stagione e gli eventuali ID IMDb prima di aggregare; legge al massimo 20 collegati con tre richieste contemporanee. Conferma il ringraziamento rileggendo l’articolo. Il parser testuale MediaInfo/AVInaptic è condiviso con Foresta in `src/domain/text-report.ts`; selettori ed endpoint rimangono nei rispettivi adapter. I contenitori riconosciuti sono passati ai moduli separati in src/collectors/: Keeplinks usa il CAPTCHA testuale nella sidebar, Filecrypt mantiene la verifica nella sua pagina originale e decifra localmente i dati dopo lo sblocco. I contenitori non sono trattati come URL di archivi.
 
