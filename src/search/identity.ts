@@ -4,11 +4,19 @@ import type { GlobalQuery } from './contracts';
 
 export interface GlobalIdentityMatch { matches: boolean; provisional: boolean }
 
+function subtitleBaseAliases(title: string, mediaKind: GlobalQuery['mediaKind']): string[] {
+  const base = title.split(/\s+[-–—]\s+|:\s*/)[0] ?? '';
+  return base === title ? [] : identityFromLabel(base, mediaKind).aliases;
+}
+
 /** Search labels may omit identity fields; known conflicts are checked again on the article. */
 export function matchesSearchLabel(query: GlobalQuery, label: string): boolean {
   const candidate = identityFromLabel(label, query.mediaKind);
   const reference = identityFromLabel(query.title, query.mediaKind);
-  if (!candidate.aliases.some(alias => reference.aliases.includes(alias))) return false;
+  const exact = candidate.aliases.some(alias => reference.aliases.includes(alias));
+  const subtitle = subtitleBaseAliases(candidate.title, query.mediaKind).some(alias => reference.aliases.includes(alias))
+    || subtitleBaseAliases(reference.title, query.mediaKind).some(alias => candidate.aliases.includes(alias));
+  if (!exact && !subtitle) return false;
   if (candidate.year && query.year && candidate.year !== query.year
     && !(query.mediaKind === 'tv' && query.season !== undefined
       && (!candidate.seasons.length || candidate.seasons.includes(query.season)))) return false;

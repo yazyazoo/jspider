@@ -34,6 +34,8 @@ With an ID entered, you do not need to supply a title or year: JSpider retrieves
 
 In Global Search, ID resolution happens before site searches: JSpider searches for the resolved title and retains IMDb matching when available. Choose and import releases as usual; manual TMDB confirmation remains in phase 1 of the collection.
 
+When a search result has a separated subtitle (e.g. Melania Rea – Oltre il caso), the discovery filter can read its article for a base-title search. Final verification still requires matching original-title/alias or IMDb identity while respecting year, type and season. A subtitle prefix alone does not admit a different title.
+
 ## Views and columns
 Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Each offer appears once and checkbox choices remain the same across views.
 

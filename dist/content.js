@@ -2693,10 +2693,16 @@ ${value}
   });
 
   // src/search/identity.ts
+  function subtitleBaseAliases(title, mediaKind) {
+    const base = title.split(/\s+[-–—]\s+|:\s*/)[0] ?? "";
+    return base === title ? [] : identityFromLabel(base, mediaKind).aliases;
+  }
   function matchesSearchLabel(query, label) {
     const candidate = identityFromLabel(label, query.mediaKind);
     const reference = identityFromLabel(query.title, query.mediaKind);
-    if (!candidate.aliases.some((alias) => reference.aliases.includes(alias))) return false;
+    const exact = candidate.aliases.some((alias) => reference.aliases.includes(alias));
+    const subtitle = subtitleBaseAliases(candidate.title, query.mediaKind).some((alias) => reference.aliases.includes(alias)) || subtitleBaseAliases(reference.title, query.mediaKind).some((alias) => candidate.aliases.includes(alias));
+    if (!exact && !subtitle) return false;
     if (candidate.year && query.year && candidate.year !== query.year && !(query.mediaKind === "tv" && query.season !== void 0 && (!candidate.seasons.length || candidate.seasons.includes(query.season)))) return false;
     if (candidate.seasons.length && query.mediaKind !== "tv") return false;
     return query.mediaKind !== "tv" || query.season === void 0 || !candidate.seasons.length || candidate.seasons.includes(query.season);

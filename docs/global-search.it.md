@@ -34,6 +34,8 @@ Con un ID compilato non devi inserire titolo e anno: JSpider li recupera da TMDB
 
 Nella Ricerca globale la risoluzione dell’ID precede la ricerca sui siti: viene cercato il titolo identificato e i risultati conservano il controllo IMDb quando disponibile. Le versioni vengono poi scelte e importate normalmente; la conferma TMDB resta nella fase 1 della raccolta.
 
+Quando un risultato ha un sottotitolo separato (es. Melania Rea – Oltre il caso), il filtro preliminare consente di leggere l’articolo anche cercando il titolo base. La verifica finale richiede comunque la corrispondenza del titolo originale/alias o dell’IMDb, rispettando anno, tipo e stagione. Un sottotitolo compatibile da solo non rende selezionabile un contenuto diverso.
+
 ## Viste e colonne
 Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
 

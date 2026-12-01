@@ -273,3 +273,20 @@ describe('global internal title providers', () => {
     expect(found.offers.map(offer => offer.sourceKey)).toEqual(['4k:0', '4k:0']);
   });
 });
+
+it('reads Foresta subtitle candidates and confirms their original title before offering versions',async()=>{
+ const tv={...query,title:'Melania Rea',year:'2026',mediaKind:'tv' as const,imdbId:'tt45114341'};
+ const wanted='https://laforestaincantata.me/index.php?newsid=503764';
+ const unrelated='https://laforestaincantata.me/index.php?newsid=999';
+ const label='Melania Rea – Oltre il caso - Stagione 1 (2026) WEB-DL 1080p HEVC';
+ const calls:string[]=[];
+ const found=await searchSite('laforestaincantata',tv,async url=>{
+  calls.push(url);
+  const html=url===wanted?article('laforestaincantata',label).replace('<div id="full-story">','<div id="full-story"><p>Titolo originale: Melania Rea</p>')
+   :url===unrelated?article('laforestaincantata','Melania Rea – Un altro programma - Stagione 1 (2026) WEB-DL 1080p')
+   :result(wanted,label)+result(unrelated,'Melania Rea – Un altro programma - Stagione 1 (2026) WEB-DL 1080p');
+  return {url,document:parse(html)};
+ });
+ expect(calls).toContain(wanted);expect(found.status).toBe('complete');
+ expect(found.offers).toHaveLength(1);expect(found.offers[0]!.articleUrl).toBe(wanted);
+});
