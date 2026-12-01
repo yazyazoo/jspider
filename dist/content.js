@@ -736,7 +736,7 @@ ${value}
       }
     })[0] ?? "";
     const identity3 = identityFromLabel(label, mediaKind, text, imdbId);
-    const reports = [...body.querySelectorAll(".text_spoiler,pre,code")].filter((node) => node.id !== "thanks").map(domText).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2));
+    const reports = [...new Set([...body.querySelectorAll(".text_spoiler,pre,code")].filter((node) => node.id !== "thanks").map((node) => domText(node).trim()).filter((value2) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value2)))];
     const report = reports[0] ?? "";
     const technical = parseTextReport(report, label);
     const warnings = report ? [] : ["MediaInfo assente o incompleto per questa versione."];
@@ -879,6 +879,7 @@ ${value}
       const primary = state.primary;
       const targets = /* @__PURE__ */ new Map();
       const canDiscover = primary.identity.year && (primary.identity.mediaKind !== "tv" || primary.identity.seasons.length);
+      const seasonsKnownInPage = Boolean(primary.identity.year) && primary.identity.mediaKind === "tv" && primary.snapshot.variants.length > 0 && primary.snapshot.variants.every((variant) => Number.isSafeInteger(variant.season) && variant.season >= 0);
       function collect(document3, selector) {
         for (const anchor of document3.querySelectorAll(selector)) {
           try {
@@ -893,7 +894,7 @@ ${value}
         }
       }
       if (canDiscover) collect(document2, profile.relatedSelector);
-      else state.warnings.push("Altre codifiche non aggregate: anno o stagione non identificati.");
+      else if (!seasonsKnownInPage) state.warnings.push("Altre codifiche non aggregate: anno o stagione non identificati.");
       const client3 = createDleClient(document2, value, definition9, profile, reader);
       if (canDiscover && !targets.size && profile.searchResultSelector) {
         let pages2 = 1;

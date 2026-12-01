@@ -22,6 +22,47 @@ function html(locked=true, extras='', category='/film/4k-uhd-untouched-2160p/') 
 const doc=(text=html())=>new DOMParser().parseFromString(text,'text/html');
 afterEach(()=>vi.unstubAllGlobals());
 describe('HDItaliaBits',()=>{
+
+ it('counts nested pre/code MediaInfo once without changing the technical data',()=>{
+   const base=adapter.readPage(doc(html(false)),url);
+   const d=doc(html(false));
+   for(const pre of d.querySelectorAll('pre')){
+     const code=d.createElement('code');code.className='dl-picker__raw hljs';code.textContent=pre.textContent;
+     pre.replaceChildren(code);
+   }
+   const result=adapter.readPage(d,url);
+   expect(result.variants.map(v=>v.technical)).toEqual(base.variants.map(v=>v.technical));
+   expect(result.warnings).toEqual([]);
+ });
+ it('still reports genuinely different technical reports inside the same quality',()=>{
+   const d=doc(html(false)), extra=d.createElement('pre');
+   extra.textContent=report(1920,12);
+   d.querySelector('.dl-picker__detail')!.append(extra);
+   const result=adapter.readPage(d,url);
+   expect(result.warnings?.some(w=>w.includes('Più report'))).toBe(true);
+   expect(result.variants[0]!.technical.videoBitrate).toBe(65000000);
+ });
+ it('does not warn about a missing season for a complete series whose panels already identify every season',async()=>{
+   const d=doc(html(false).replaceAll('Coyote vs. Acme (2026)','Example - Serie Completa (2026)')
+     .replaceAll('/film/4k-uhd-untouched-2160p/','/televisione-serie-tv/serie-tv-hd/'));
+   const picker=d.querySelector('.dl-picker')!;
+   const first=d.createElement('div');first.className='dl-picker__season';first.setAttribute('data-dl-season','1');
+   first.append(...picker.childNodes);picker.append(first);
+   for(const season of ['2','3']){const next=first.cloneNode(true) as Element;next.setAttribute('data-dl-season',season);picker.append(next);}
+   const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+   const result=await adapter.loadPage!(d,url);
+   expect(result.variants.map(v=>v.season)).toEqual([1,1,2,2,3,3]);
+   expect(result.warnings).toEqual([]);expect(fetcher).not.toHaveBeenCalled();
+ });
+ it('retains the discovery warning if the series seasons really are unknown',async()=>{
+   const d=doc(html(false).replaceAll('Coyote vs. Acme (2026)','Example - Serie Completa (2026)')
+     .replaceAll('/film/4k-uhd-untouched-2160p/','/televisione-serie-tv/serie-tv-hd/'));
+   vi.stubGlobal('fetch',vi.fn());
+   const result=await adapter.loadPage!(d,url);
+   expect(result.variants.every(v=>v.season===undefined)).toBe(true);
+   expect(result.warnings).toContain('Altre codifiche non aggregate: anno o stagione non identificati.');
+ });
+
  it('routes its own flat article URLs without treating them as Titan',()=>{
    expect(resolveArticleModule(url)?.definition.siteId).toBe('hditaliabits');
    expect(adapter.normalizeUrl(url+'?utm_source=test#links')).toBe(url);

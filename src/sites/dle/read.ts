@@ -42,8 +42,8 @@ export function parseDleArticle(document: Document, value: string, definition: S
     } catch { return []; }
   })[0] ?? '';
   const identity = identityFromLabel(label, mediaKind, text, imdbId);
-  const reports = [...body.querySelectorAll('.text_spoiler,pre,code')].filter(node => node.id !== 'thanks')
-    .map(domText).filter(value => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value));
+  const reports = [...new Set([...body.querySelectorAll('.text_spoiler,pre,code')].filter(node => node.id !== 'thanks')
+    .map(node => domText(node).trim()).filter(value => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(value)))];
   const report = reports[0] ?? '';
   const technical = parseTextReport(report, label);
   const warnings = report ? [] : ['MediaInfo assente o incompleto per questa versione.'];

@@ -37,6 +37,9 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
     const primary = state.primary;
     const targets = new Map<string, string>();
     const canDiscover = primary.identity.year && (primary.identity.mediaKind !== 'tv' || primary.identity.seasons.length);
+    const seasonsKnownInPage = Boolean(primary.identity.year) && primary.identity.mediaKind === 'tv'
+      && primary.snapshot.variants.length > 0
+      && primary.snapshot.variants.every(variant => Number.isSafeInteger(variant.season) && variant.season! >= 0);
     function collect(document: Document, selector: string) {
       for (const anchor of document.querySelectorAll(selector)) {
         try {
@@ -51,7 +54,7 @@ export function createDleAdapter(definition: SiteDefinition, profile: DleProfile
       }
     }
     if (canDiscover) collect(document, profile.relatedSelector);
-    else state.warnings.push('Altre codifiche non aggregate: anno o stagione non identificati.');
+    else if (!seasonsKnownInPage) state.warnings.push('Altre codifiche non aggregate: anno o stagione non identificati.');
     const client = createDleClient(document, value, definition, profile, reader);
     if (canDiscover && !targets.size && profile.searchResultSelector) {
       let pages = 1;
