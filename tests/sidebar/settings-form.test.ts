@@ -13,6 +13,7 @@ function fields(): SettingsFields {
     <input id="tmdb">
     <input id="omdb">
     <input id="mdblist">
+    <input id="prowlarr-url">
     <input id="prowlarr">
   `;
   return {
@@ -21,6 +22,7 @@ function fields(): SettingsFields {
     tmdbCredential: document.querySelector<HTMLInputElement>('#tmdb')!,
     omdbApiKey: document.querySelector<HTMLInputElement>('#omdb')!,
     mdblistApiKey: document.querySelector<HTMLInputElement>('#mdblist')!,
+    prowlarrBaseUrl: document.querySelector<HTMLInputElement>('#prowlarr-url')!,
     prowlarrApiKey: document.querySelector<HTMLInputElement>('#prowlarr')!,
   };
 }
@@ -35,6 +37,7 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
     }, view);
 
@@ -44,6 +47,7 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
     });
   });
@@ -62,6 +66,7 @@ describe('visible settings form', () => {
       tmdbCredential: '',
       omdbApiKey: '',
       mdblistApiKey: '',
+      prowlarrBaseUrl: '',
       prowlarrApiKey: '',
     });
   });

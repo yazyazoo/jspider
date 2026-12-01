@@ -38,6 +38,7 @@ describe('full-size settings panel', () => {
     }
     const key = panel.querySelector<HTMLInputElement>('#prowlarr-api-key')!;
     expect(key.type).toBe('text');
+    expect(panel.querySelector<HTMLInputElement>('#prowlarr-url')?.type).toBe('url');
     expect(panel.querySelectorAll('input[type="password"]')).toHaveLength(0);
     expect(panel.querySelector<HTMLButtonElement>('#settings-save')?.getAttribute('form')).toBe('settings-form');
   });

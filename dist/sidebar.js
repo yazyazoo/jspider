@@ -1380,6 +1380,7 @@ function fillSettingsFields(settings2, fields) {
   fields.tmdbCredential.value = settings2.tmdbCredential;
   fields.omdbApiKey.value = settings2.omdbApiKey;
   fields.mdblistApiKey.value = settings2.mdblistApiKey;
+  fields.prowlarrBaseUrl.value = settings2.prowlarrBaseUrl;
   fields.prowlarrApiKey.value = settings2.prowlarrApiKey;
 }
 function readSettingsFields(fields) {
@@ -1389,6 +1390,7 @@ function readSettingsFields(fields) {
     tmdbCredential: fields.tmdbCredential.value,
     omdbApiKey: fields.omdbApiKey.value,
     mdblistApiKey: fields.mdblistApiKey.value,
+    prowlarrBaseUrl: fields.prowlarrBaseUrl.value,
     prowlarrApiKey: fields.prowlarrApiKey.value
   };
 }
@@ -2099,6 +2101,7 @@ function settingsFields() {
     tmdbCredential: input("tmdb-token"),
     omdbApiKey: input("omdb-api-key"),
     mdblistApiKey: input("mdblist-api-key"),
+    prowlarrBaseUrl: input("prowlarr-url"),
     prowlarrApiKey: input("prowlarr-api-key")
   };
 }

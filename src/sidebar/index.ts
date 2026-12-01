@@ -274,6 +274,7 @@ function settingsFields(): SettingsFields {
     tmdbCredential: input('tmdb-token'),
     omdbApiKey: input('omdb-api-key'),
     mdblistApiKey: input('mdblist-api-key'),
+    prowlarrBaseUrl: input('prowlarr-url'),
     prowlarrApiKey: input('prowlarr-api-key'),
   };
 }

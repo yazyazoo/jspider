@@ -17,7 +17,7 @@ JSpider: per le build dai sorgenti scegli quello nella root della repository.
 La copia in `dist` serve solo all’avvio prima del collegamento e viene aggiornata
 dalla build. Non serve autorizzare l’intera cartella progetto.
 
-Le impostazioni occupano tutta la larghezza e altezza del pannello JSpider. Usa le sezioni per applicazione o i collegamenti rapidi in alto; **Salva impostazioni** resta visibile in basso. **Torna a JSpider** o Esc chiude il pannello conservando la home. Il campo **Prowlarr → API key Prowlarr** legge e salva `prowlarrApiKey` con lo stesso flusso JSON/storage degli altri servizi.
+Le impostazioni occupano tutta la larghezza e altezza del pannello JSpider. Usa le sezioni per applicazione o i collegamenti rapidi in alto; **Salva impostazioni** resta visibile in basso. **Torna a JSpider** o Esc chiude il pannello conservando la home. I campi **Prowlarr → URL base Prowlarr / API key Prowlarr** leggono e salvano `prowlarrBaseUrl` e `prowlarrApiKey` con lo stesso flusso JSON/storage degli altri servizi.
 
 Nella pagina di collegamento, se Chromium conserva già il file, usa **Conferma file già collegato** per riutilizzarlo senza navigare tra le cartelle. **Scegli config.local.json** resta disponibile per cambiarlo. Dopo il successo, sia per il file sia per la cartella log, una grande spunta verde conferma il collegamento e invita a chiudere la pagina e tornare a JSpider.
 
@@ -33,6 +33,7 @@ Quando il file è collegato, la sezione Configurazione locale mostra il LED verd
 | `tmdbCredential` | Token di lettura TMDB oppure API key v3 |
 | `omdbApiKey` | API key OMDb usata esclusivamente come fallback dei premi mancanti in MDBList |
 | `mdblistApiKey` | API key MDBList usata per leggere rating e premi |
+| `prowlarrBaseUrl` | URL base del server Prowlarr, con eventuale sottopercorso e senza `/api/v1` |
 | `prowlarrApiKey` | API key Prowlarr, modificabile dalla sezione dedicata nelle impostazioni |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |

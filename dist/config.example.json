@@ -9,5 +9,6 @@
   "embyToken": "INSERISCI_TOKEN_EMBY",
   "_logDirectory": "INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG",
   "diagnosticBridgeExtensionId": "",
-  "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR"
+  "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR",
+  "prowlarrBaseUrl": "https://prowlarr.example"
 }

@@ -4051,6 +4051,7 @@ var SETTINGS_KEYS = [
   "tmdbCredential",
   "omdbApiKey",
   "mdblistApiKey",
+  "prowlarrBaseUrl",
   "prowlarrApiKey"
 ];
 function isRecord3(value) {
@@ -4096,6 +4097,7 @@ function normalizeStored(value) {
     tmdbCredential: typeof raw.tmdbCredential === "string" ? raw.tmdbCredential : "",
     omdbApiKey: typeof raw.omdbApiKey === "string" ? raw.omdbApiKey : "",
     mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : "",
+    prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === "string" ? raw.prowlarrBaseUrl : "",
     prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : ""
   };
 }
@@ -4128,6 +4130,7 @@ async function settingsSummary() {
     tmdbCredential: settings.tmdbCredential,
     omdbApiKey: settings.omdbApiKey,
     mdblistApiKey: settings.mdblistApiKey,
+    prowlarrBaseUrl: settings.prowlarrBaseUrl,
     prowlarrApiKey: settings.prowlarrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
@@ -4151,6 +4154,7 @@ async function saveSettingsFile(patch) {
     tmdbCredential: typeof patch.tmdbCredential === "string" ? patch.tmdbCredential.trim() : current.tmdbCredential,
     omdbApiKey: typeof patch.omdbApiKey === "string" ? patch.omdbApiKey.trim() : current.omdbApiKey,
     mdblistApiKey: typeof patch.mdblistApiKey === "string" ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
+    prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === "string" ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
     prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey
   };
   const document2 = { ...local, ...next };

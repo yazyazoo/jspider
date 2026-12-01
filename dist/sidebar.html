@@ -103,12 +103,18 @@
             <span class="settings-app-mark" aria-hidden="true">PR</span>
             <div>
               <h3 tabindex="-1">Prowlarr</h3>
-              <p>Chiave per l’integrazione Prowlarr.</p>
+              <p>Indirizzo del server e chiave per l’integrazione Prowlarr.</p>
             </div>
           </div>
-          <div>
-            <label for="prowlarr-api-key">API key Prowlarr</label>
-            <input id="prowlarr-api-key" type="text" autocomplete="off" spellcheck="false">
+          <div class="settings-fields">
+            <div>
+              <label for="prowlarr-url">URL base Prowlarr</label>
+              <input id="prowlarr-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://prowlarr.example">
+            </div>
+            <div>
+              <label for="prowlarr-api-key">API key Prowlarr</label>
+              <input id="prowlarr-api-key" type="text" autocomplete="off" spellcheck="false">
+            </div>
           </div>
         </section>
         <section id="settings-tmdb" class="settings-section">
