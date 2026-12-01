@@ -767,8 +767,6 @@ element('global-search').addEventListener('click', () => {
   const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
     && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
   const params = new URLSearchParams({ title: input('title').value, year: input('year').value, mediaKind: select('kind').value, profile: select('profile').value, limitMbps: input('limit').value || '0', identifier: input('media-id').value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? '' : '' });
-  const seasons = [...new Set(selectedVariants().flatMap(variant => variant.season === undefined ? [] : [variant.season]))];
-  if (seasons.length === 1) params.set('season', String(seasons[0]));
   void chrome.tabs.create({ url: chrome.runtime.getURL('search.html?' + params.toString()) });
 });
 element('refresh').addEventListener('click', () => void readSnapshot('refresh').catch((reason) => status(reason.message, true)));

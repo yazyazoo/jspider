@@ -18,17 +18,19 @@
         <label class="title-field">Titolo<input id="title" name="title" required maxlength="200" autocomplete="off" placeholder="Titolo del film o della serie"></label>
         <label>Anno<input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}|" maxlength="4" placeholder="Qualsiasi"></label>
         <label>Tipo<select id="media-kind" name="mediaKind"><option value="movie">Film</option><option value="tv">Serie TV</option></select></label>
-        <label>Stagione<input id="season" name="season" type="number" min="1" step="1" placeholder="Tutte"></label>
+        <label>Stagione<input id="season" name="season" type="text" pattern="(?:[sS])?0*[1-9][0-9]*" maxlength="8" autocomplete="off" placeholder="Tutte (es. S01)"></label>
       </div>
       <div class="option-fields">
         <label>Profilo<select id="profile" name="profile"><option value="4k1080">4K + 1080p</option><option value="1080dual">1080p sorgente + codifica</option><option value="manual">Scelta manuale</option></select></label>
         <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
       </div>
-      <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" title="Incolla un ID o un link IMDb/TMDB. Per un numero TMDB scegli Film o Serie TV; un link completo determina il tipo." name="identifier" maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo"></label><div class="metadata-buttons"><button type="submit" id="start-search">Cerca in tutti i siti</button><button type="button" class="secondary" id="cancel-search" disabled>Interrompi ricerca</button></div></div>
+      <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" title="Incolla un ID o un link IMDb/TMDB. Per un numero TMDB scegli Film o Serie TV; un link completo determina il tipo." name="identifier" maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo"></label><div class="metadata-buttons"><button type="submit" id="start-search">Cerca nei siti</button><button type="button" id="search-prowlarr">Cerca su Prowlarr</button><button type="button" id="search-prowlarr-ita" class="secondary" title="Cerca titolo anno con ita su Prowlarr">Cerca ITA</button></div></div>
     </form>
-    <p id="page-error" class="error-message" role="alert" hidden></p>
-    <section class="results-section" aria-labelledby="results-title">
-      <div class="results-heading"><h2 id="results-title" tabindex="-1">Risultati</h2><p id="search-status" class="muted" role="status" aria-live="polite">Inserisci un titolo o un ID per iniziare.</p></div>
+    <details id="sites-results" class="source-spoiler">
+      <summary><strong>Siti</strong><span id="sites-query">Ricerca non ancora avviata</span><span id="search-status" class="source-state" role="status" aria-live="polite"></span></summary>
+      <div class="source-content">
+      <p id="page-error" class="error-message" role="alert" hidden></p>
+      <div class="results-heading"><h2 id="results-title" tabindex="-1">Risultati</h2><button type="button" class="secondary" id="cancel-search" disabled>Interrompi ricerca sui siti</button></div>
       <div class="results-toolbar" aria-label="Presentazione risultati">
         <label>Vista<select id="result-view"><option value="site">Per sito</option><option value="quality">Per qualità</option></select></label>
         <label>Colonne<select id="result-columns" title="Su finestre strette le colonne si adattano per non tagliare i nomi."><option value="1">1 colonna</option><option value="2">2 colonne</option><option value="3">3 colonne</option><option value="4">4 colonne</option></select></label>
@@ -38,11 +40,29 @@
       <p id="ranking-notes" class="muted small" hidden></p>
       <div id="sites" class="sites"></div>
       <p id="empty-results" class="muted" hidden>Nessuna versione trovata per questa ricerca.</p>
-    </section>
-  </main>
-  <footer class="selection-bar">
+      <footer class="selection-bar">
     <div><strong id="selection-count">0 versioni selezionate</strong><p id="selection-mode" class="muted small">Le proposte globali vengono preselezionate.</p></div>
     <div class="actions"><button id="reset-selection" type="button" class="secondary" disabled>Usa proposte globali</button><button id="import-selected" type="button" disabled>Importa nella raccolta</button></div>
   </footer>
+      </div>
+    </details>
+    <details id="prowlarr-results" class="source-spoiler">
+      <summary><strong>Prowlarr</strong><span id="prowlarr-query">Ricerca non ancora avviata</span><span id="prowlarr-status" class="source-state" role="status" aria-live="polite"></span></summary>
+      <div class="source-content">
+        <button id="prowlarr-authorize" type="button" hidden>Autorizza e cerca</button>
+        <p id="prowlarr-error" class="error-message" role="alert" hidden></p>
+        <div class="results-toolbar prowlarr-toolbar">
+          <label class="prowlarr-filter">Filtra risultati…<input id="prowlarr-filter" type="search" autocomplete="off" placeholder="Es. S01, 1080p, HEVC" disabled></label>
+          <button id="prowlarr-clear-filter" type="button" class="secondary" disabled>Svuota filtro</button>
+          <strong id="prowlarr-count" aria-live="polite">0 / 0</strong>
+          <button id="cancel-prowlarr" type="button" class="secondary" disabled>Interrompi ricerca Prowlarr</button>
+        </div>
+        <div id="prowlarr-table" class="prowlarr-table" role="region" aria-label="Risultati Prowlarr" tabindex="0" hidden>
+          <table><thead><tr><th scope="col" aria-sort="none"><button type="button" class="prowlarr-sort" data-prowlarr-sort="title"><span class="sort-label">Nome</span><span data-sort-indicator aria-hidden="true">↕</span></button></th><th scope="col" aria-sort="none"><button type="button" class="prowlarr-sort" data-prowlarr-sort="indexer"><span class="sort-label">Indexer</span><span data-sort-indicator aria-hidden="true">↕</span></button></th><th scope="col" aria-sort="none"><button type="button" class="prowlarr-sort" data-prowlarr-sort="size"><span class="sort-label">Dimensione</span><span data-sort-indicator aria-hidden="true">↕</span></button></th><th scope="col" aria-sort="none"><button type="button" class="prowlarr-sort" data-prowlarr-sort="seeders"><span class="sort-label">Seeders</span><span data-sort-indicator aria-hidden="true">↕</span></button></th><th scope="col" aria-sort="none"><button type="button" class="prowlarr-sort" data-prowlarr-sort="publishDate"><span class="sort-label">Pubblicato</span><span data-sort-indicator aria-hidden="true">↕</span></button></th></tr></thead><tbody id="prowlarr-rows"></tbody></table>
+        </div>
+        <p id="prowlarr-empty" class="muted" hidden></p>
+      </div>
+    </details>
+  </main>
 </body>
 </html>

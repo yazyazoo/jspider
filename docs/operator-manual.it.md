@@ -55,6 +55,8 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 
 ## Dalla Ricerca globale al workflow nella pagina web
 
+La pagina contiene due spoiler indipendenti, **Siti** e **Prowlarr**. I due pulsanti usano gli stessi campi; Prowlarr si avvia solo col suo pulsante e dispone di filtro temporaneo sui nomi (es. S01). Chiudere uno spoiler conserva i risultati. La raccolta si importa dai soli Siti. [Dettagli della ricerca Prowlarr](global-search.it.md#siti-e-prowlarr).
+
 1. Apri **Ricerca globale** dalla barra JSpider per usare il titolo corrente, oppure usa **clic destro sull’icona → Ricerca globale** per partire da una ricerca vuota.
 2. Inserisci titolo, anno e tipo oppure un ID/link nel campo **ID IMDb / TMDB** accanto ai pulsanti; per una serie indica la stagione. Scegli profilo e soglia bitrate, quindi avvia la ricerca. I risultati e gli stati dei siti arrivano progressivamente.
 3. Sblocca gli articoli con dati nascosti tramite il pulsante nella loro card. Dopo ogni ringraziamento riuscito il confronto viene rifatto e i flag seguono le nuove proposte. Completa quindi la scelta finale delle versioni.

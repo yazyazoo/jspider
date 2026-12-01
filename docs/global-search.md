@@ -1,4 +1,19 @@
 # Global search (prototype)
+
+## Sites and Prowlarr
+
+Title, year, type, season and ID fields are shared. **Cerca nei siti** updates only the **Siti** collapsible section; **Cerca su Prowlarr** starts and updates only **Prowlarr**. Starting a search opens its own section. Both may stay open. Collapsing preserves results and selections without cancelling the search. Headers retain the searched title/year, progress and errors. Collection-import controls belong only to Sites.
+
+Configure the Prowlarr URL and API key in settings. On first use, choose **Autorizza e cerca** to grant Chromium access to the configured server. HTTPS servers and HTTP on localhost/127.0.0.1 are supported; use HTTPS for remote servers. The extension page calls Prowlarr APIs directly, without an iframe or the optional Local Bridge. Opening the page or searching the sites does not query Prowlarr.
+
+IMDb/TMDB IDs and full links are resolved using TMDB first. Prowlarr receives plain **title year**, without parentheses, for movies and series. **Stagione** starts empty even when opening from an article: leave it empty for all seasons, or enter **S01** or **1** to append S01. **Cerca ITA**, beside the normal Prowlarr button, appends **ita** for that search only: title year ita, or title year S01 ita. Shared title fields are unchanged and the next normal search does not retain ITA. The section header displays the exact query sent. Requests use the Movies or TV video category.
+
+The Prowlarr table shows complete names, indexers, sizes, seeders and publication dates when available. Linked titles open tracker pages in new tabs. **Filtra risultati…** filters already received titles instantly and case-insensitively, e.g. S01 or HEVC. The counter shows visible/total results. **Svuota filtro** restores all rows. Filtering makes no API requests, is not saved and resets on the next search. The table scrolls internally with a sticky header. Network/authentication failures are distinct from empty results. **Interrompi ricerca Prowlarr** cancels only that branch.
+
+Click **Nome**, **Indexer**, **Dimensione**, **Seeders** or **Pubblicato** to sort ascending; click the same header again to reverse the order. The arrow shows the direction. Sizes and seeders sort numerically, dates chronologically, and missing values stay at the bottom. Filtering retains the sort without new requests. A new search resets to Prowlarr’s response order.
+
+This integration reads results and tracker links. It does not download torrents or submit anything to download clients or TaskFlow/JD. Torrents do not enter the sites’ MediaInfo recommendation ranking.
+
 Choose **Ricerca globale** in JSpider's toolbar to start from the current title. To open an empty search from any browser page, **right-click JSpider's extension icon → Ricerca globale**. A dedicated tab opens: the toolbar entry prefills the current title, year and media type, while the context-menu entry opens a blank form. Edit these fields as needed; specify the season for TV series.
 
 Search uses each site's internal title search and reads matching articles with the existing MediaInfo adapters. HDItaliaBits title search does not require an exact phrase, which can hide composite titles; local identity checks still filter the results. Site cards progress independently through queue, search, analysis and completion. Completed empty sites are hidden; failures and login requirements remain visible. Log into a site in the same browser profile and retry when needed.

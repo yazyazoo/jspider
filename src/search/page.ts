@@ -1,12 +1,15 @@
-import { candidateImdbId, createMediaIdField } from '../ui/media-id-field';
+import { readSearchQuery } from './query-form';
+import { initializeProwlarrPanel } from '../prowlarr/panel';
+import { hasProwlarrAccess, requestProwlarrAccess } from '../prowlarr/permissions';
+import type { ProwlarrConnection } from '../prowlarr/contracts';
+import { createMediaIdField } from '../ui/media-id-field';
 import type { TmdbSearchResult } from '../domain/tmdb';
 import { installSearchDiagnostics } from './diagnostics';
-import type { RecommendationProfile } from '../domain/models';
 import { renderSearchResults } from './results';
 import { normalizePresentation } from './presentation';
 import presentationConfig from './presentation.config.json';
 import config from './config.json';
-import type { GlobalOffer, GlobalQuery, GlobalSearchState } from './contracts';
+import type { GlobalOffer, GlobalSearchState } from './contracts';
 import { rankGlobalOffers, reconcileGlobalSelection, setOfferSelected, type GlobalSelectionState } from './selection';
 
 interface RuntimeResponse<T> { ok: boolean; data?: T; error?: { message?: string } }
@@ -38,7 +41,9 @@ const reset = element<HTMLButtonElement>('reset-selection');
 const importButton = element<HTMLButtonElement>('import-selected');
 const error = element<HTMLParagraphElement>('page-error');
 const sites = element<HTMLDivElement>('sites');
-const status = element<HTMLParagraphElement>('search-status');
+const status = element<HTMLElement>('search-status');
+const sitesSpoiler = element<HTMLDetailsElement>('sites-results');
+const sitesCaption = element<HTMLElement>('sites-query');
 const viewControl = element<HTMLSelectElement>('result-view');
 const columnControl = element<HTMLSelectElement>('result-columns');
 let presentation = normalizePresentation(null);
@@ -62,14 +67,17 @@ function showError(message: string): void {
   error.hidden = !message;
 }
 
-function queryFromForm(): GlobalQuery {
-  return {
-    title: title.value.trim(), year: year.value.trim(), mediaKind: mediaKind.value === 'tv' ? 'tv' : 'movie',
-    profile: profile.value as RecommendationProfile, limitMbps: Number(limit.value) || 0,
-    ...(season.value !== '' ? { season: Number(season.value) } : {}),
-    ...(sourceImdbId ? { imdbId: sourceImdbId } : {}),
-  };
-}
+const readQuery = () => {
+  const explicit = Boolean(identifier.value.trim());
+  const result = readSearchQuery(document, input => background<TmdbSearchResult>('tmdb.search', {input}), sourceImdbId);
+  return explicit ? result.then(query => { sourceImdbId = ''; return query; }) : result;
+};
+const prowlarrPanel = initializeProwlarrPanel(document, {
+  readQuery,
+  loadConnection: () => background<ProwlarrConnection>('settings.get', {}),
+  hasAccess: hasProwlarrAccess,
+  requestAccess: requestProwlarrAccess,
+});
 
 function allOffers(): GlobalOffer[] { return state?.sites.flatMap(site => site.offers) ?? []; }
 
@@ -98,8 +106,9 @@ function render(): void {
     const failures = state.sites.filter(site => ['error', 'authentication-required'].includes(site.status)).length;
     const waiting = offers.filter(offer => offer.metadataLocked).length;
     const progress = `${finished}/${state.sites.length} siti · ${offers.length - waiting} versioni${waiting ? ` · ${waiting} ${waiting === 1 ? 'articolo da leggere' : 'articoli da leggere'}` : ''}${failures ? ` · ${failures} siti da verificare` : ''}`;
-    status.textContent = `${interrupted ? 'Ricerca interrotta' : state.done ? 'Ricerca terminata' : 'Ricerca in corso'}: ${state.query.title} · ${progress}`;
+    status.textContent = `${interrupted ? 'Ricerca interrotta' : state.done ? 'Ricerca terminata' : 'Ricerca in corso'} · ${progress}`;
     element('results-title').textContent = `Risultati per ${state.query.title}`;
+    sitesCaption.textContent = state.query.title + (state.query.year ? ` (${state.query.year})` : '') + (state.query.season !== undefined ? ` · S${String(state.query.season).padStart(2, '0')}` : '');
   }
   const visibleSites = state?.sites.filter(site => !(site.offers.length === 0 && ['empty', 'complete'].includes(site.status) && !site.truncated && !site.message)) ?? [];
   element('empty-results').hidden = !state?.done || interrupted || visibleSites.length > 0;
@@ -160,53 +169,27 @@ function schedulePoll(token: number): void {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   mediaId.sync();
-  const explicit = Boolean(identifier.value.trim());
-  if (importing || unlocking || (!explicit && (!form.reportValidity() || !title.value.trim()))) return;
+  if (importing || unlocking || starting) return;
+  if (!identifier.value.trim() && (!form.reportValidity() || !title.value.trim())) return;
   const oldId = state && !state.done ? state.id : null;
   const token = ++generation;
-  const lookupSignature = JSON.stringify([identifier.value, title.value, year.value, mediaKind.value]);
   clearTimeout(timer);
-  state = null;
-  selection = null;
-  unlockErrors = {};
-  interrupted = false;
-  starting = true;
-  showError('');
-  render();
-  status.textContent = explicit ? 'Risoluzione ID IMDb / TMDB…' : `Avvio ricerca: ${title.value.trim()}…`;
+  state = null; selection = null; unlockErrors = {}; interrupted = false; starting = true;
+  sitesSpoiler.open = true;
+  sitesCaption.textContent = identifier.value.trim() || title.value.trim() + (year.value.trim() ? ' (' + year.value.trim() + ')' : '');
+  showError(''); render();
+  status.textContent = identifier.value.trim() ? 'Risoluzione ID IMDb / TMDB…' : 'Avvio ricerca…';
   if (oldId) void background('search.cancel', { id: oldId }).catch(() => undefined);
   try {
-    let imdbId = '';
-    if (explicit) {
-      const input = mediaId.read('title');
-      const resolved = await background<TmdbSearchResult>('tmdb.search', { input });
-      if (token !== generation) return;
-      if (lookupSignature !== JSON.stringify([identifier.value, title.value, year.value, mediaKind.value])) {
-        throw new Error('Dati modificati durante la ricerca dell’ID: avvia di nuovo la ricerca.');
-      }
-      if (resolved.candidates.length !== 1) throw new Error('L’ID non identifica un solo film o serie.');
-      const candidate = resolved.candidates[0]!;
-      sourceImdbId = '';
-      mediaId.apply(candidate);
-      imdbId = candidateImdbId(candidate);
-    }
-    if (!form.reportValidity() || !title.value.trim()) {
-      starting = false;
-      status.textContent = 'Verifica i campi della ricerca.';
-      render();
-      return;
-    }
-    const query = { ...queryFromForm(), ...(imdbId ? { imdbId } : {}) };
-    status.textContent = `Avvio ricerca: ${query.title}…`;
+    const query = await readQuery();
+    if (token !== generation) return;
+    sitesCaption.textContent = query.title + (query.year ? ' (' + query.year + ')' : '');
     const result = await background<GlobalSearchState>('search.start', { query });
     if (token !== generation) {
       void background('search.cancel', { id: result.id }).catch(() => undefined);
       return;
     }
-    state = result;
-    starting = false;
-    render();
-    schedulePoll(token);
+    state = result; starting = false; render(); schedulePoll(token);
   } catch (cause) {
     if (token !== generation) return;
     starting = false;
@@ -267,8 +250,7 @@ const params = new URLSearchParams(location.search);
 title.value = params.get('title') ?? '';
 year.value = params.get('year') ?? '';
 mediaKind.value = params.get('mediaKind') === 'tv' ? 'tv' : 'movie';
-const initialSeason = params.get('season');
-if (initialSeason !== null && /^\d+$/.test(initialSeason)) season.value = initialSeason;
+season.value = '';
 const initialProfile = params.get('profile');
 if (initialProfile && ['4k1080', '1080dual', 'manual'].includes(initialProfile)) profile.value = initialProfile;
 const initialLimit = Number(params.get('limitMbps'));
@@ -281,7 +263,7 @@ for (const field of [title, year, mediaKind]) field.addEventListener('input', ()
   if (seededImdb && identifier.value === seededImdb) { identifier.value = ''; mediaId.sync(); }
 });
 mediaId.sync();
-window.addEventListener('pagehide', () => { generation++; clearTimeout(timer); });
+window.addEventListener('pagehide', () => { generation++; clearTimeout(timer); prowlarrPanel.dispose(); });
 installSearchDiagnostics(() => state);
 render();
 if (title.value.trim() || identifier.value.trim()) form.requestSubmit();

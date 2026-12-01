@@ -1,0 +1,9 @@
+{
+  "searchPath": "/api/v1/search",
+  "timeoutMs": 180000,
+  "categories": {
+    "movie": 2000,
+    "tv": 5000
+  },
+  "searchType": "search"
+}

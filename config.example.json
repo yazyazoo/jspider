@@ -5,10 +5,10 @@
   "tmdbCredential": "INSERISCI_TOKEN_O_API_KEY_TMDB",
   "omdbApiKey": "INSERISCI_API_KEY_OMDB",
   "mdblistApiKey": "INSERISCI_API_KEY_MDBLIST",
+  "prowlarrBaseUrl": "https://prowlarr.example",
+  "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR",
   "embyBaseUrl": "https://emby.example",
   "embyToken": "INSERISCI_TOKEN_EMBY",
   "_logDirectory": "INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG",
-  "diagnosticBridgeExtensionId": "",
-  "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR",
-  "prowlarrBaseUrl": "https://prowlarr.example"
+  "diagnosticBridgeExtensionId": ""
 }

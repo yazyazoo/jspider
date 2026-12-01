@@ -1,4 +1,19 @@
 # Ricerca globale (prototipo)
+
+## Siti e Prowlarr
+
+I campi titolo, anno, tipo, stagione e ID sono comuni. **Cerca nei siti** aggiorna soltanto lo spoiler **Siti**; **Cerca su Prowlarr** avvia e aggiorna soltanto **Prowlarr**. Ogni ricerca apre il proprio spoiler. Puoi lasciarli aperti entrambi: chiuderli conserva risultati e selezioni, senza interrompere le ricerche. Titolo/anno cercati, avanzamento ed eventuali errori restano leggibili nelle intestazioni. I comandi per importare nella raccolta appartengono solo ai Siti.
+
+Configura URL e API key nella sezione Prowlarr delle impostazioni. Al primo uso compare **Autorizza e cerca**: premilo per concedere a Chromium accesso al solo server configurato. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1; per server remoti usa HTTPS. Prowlarr viene interrogato via API nella pagina estensione, senza iframe e senza dipendere dal Local Bridge. Non viene interrogato all’apertura della pagina o quando premi Cerca nei siti.
+
+Gli ID/link IMDb e TMDB vengono prima risolti con TMDB. Prowlarr riceve sempre il testo **titolo anno**, senza parentesi, sia per film sia per serie. **Stagione** parte vuoto, anche arrivando da un articolo: lascia vuoto per tutte le stagioni oppure inserisci **S01** o **1** per aggiungere S01 alla query. **Cerca ITA**, accanto a Cerca su Prowlarr, avvia soltanto quella ricerca aggiungendo **ita** in fondo: titolo anno ita, oppure titolo anno S01 ita. Il titolo nei campi comuni resta invariato; il pulsante normale non conserva ITA. Nell’intestazione dello spoiler si vede il testo esatto inviato. La richiesta è limitata alla categoria video Movies o TV.
+
+La tabella Prowlarr mostra nome completo, indexer, dimensione, seeders e data quando presenti. Il titolo apre la pagina del tracker in una nuova scheda quando disponibile. **Filtra risultati…** filtra immediatamente i nomi già ricevuti, senza distinguere maiuscole/minuscole: ad esempio S01 o HEVC. Il contatore indica visibili/totali. **Svuota filtro** ripristina tutta la tabella. Il filtro non viene salvato e riparte vuoto alla ricerca successiva. La tabella usa l’intestazione fissa e scorrimento interno; gli errori di rete/autenticazione sono distinti dai risultati vuoti. **Interrompi ricerca Prowlarr** annulla soltanto quel ramo.
+
+Premi le intestazioni **Nome**, **Indexer**, **Dimensione**, **Seeders** o **Pubblicato** per ordinare in crescente; premi di nuovo la stessa intestazione per il decrescente. La freccia indica la direzione. Dimensioni e seeders usano valori numerici, le date il loro istante reale; i valori mancanti restano in fondo. Il filtro conserva l’ordinamento, senza nuove richieste. Una nuova ricerca riparte nell’ordine restituito da Prowlarr.
+
+Questa integrazione consulta risultati e collegamenti del tracker: non scarica torrent e non invia nulla ai client o a TaskFlow/JD. I torrent non partecipano alla classifica MediaInfo delle versioni dei siti.
+
 Apri **Ricerca globale** nella barra di JSpider per partire dal titolo della scheda. Per una ricerca vuota, usa **clic destro sull’icona JSpider → Ricerca globale**, anche se sei su una pagina qualsiasi. Si apre una scheda dedicata: dalla barra è precompilata con titolo, anno e tipo della pagina corrente, mentre il clic destro apre il modulo vuoto. Puoi modificarli; per le serie indica la stagione per evitare di confrontare stagioni diverse.
 
 La ricerca usa le ricerche interne dei siti e legge i MediaInfo degli articoli compatibili. Su HDItaliaBits cerca nei titoli senza imporre la frase esatta, che può escludere titoli composti; i risultati vengono poi filtrati localmente per identità. Ogni sito avanza indipendentemente: in coda, ricerca, analisi e completamento. Un sito senza risultati scompare; un sito non raggiungibile o che richiede accesso rimane visibile. Se necessario accedi al sito nello stesso profilo browser e ripeti la ricerca. Non vengono copiate password di login.

@@ -13,7 +13,7 @@ p { margin:8px 0; }
 .dot { color:var(--accent); }
 .muted { color:var(--muted); }
 .small, .field-hint { font-size:12px; }
-main { width:100%; margin:auto; padding-block:18px 140px; }
+main { width:100%; margin:auto; padding-block:18px 28px; }
 .search-panel { padding:16px; background:var(--surface); border:1px solid var(--border); border-radius:12px; }
 .query-fields { display:grid; grid-template-columns:minmax(220px,3fr) minmax(90px,.8fr) minmax(130px,1fr) minmax(95px,.8fr); gap:16px; }
 .option-fields { display:grid; grid-template-columns:minmax(220px,2fr) minmax(150px,1fr); gap:16px; margin-top:16px; }
@@ -27,7 +27,6 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 a { color:var(--accent); text-underline-offset:3px; }
 .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .search-panel > .actions { margin-top:18px; }
-.results-section { margin-top:20px; }
 .results-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0; }
 .results-toolbar label { min-width:145px; }
 .results-toolbar select { padding-block:7px; }
@@ -69,12 +68,12 @@ a { color:var(--accent); text-underline-offset:3px; }
 .version-technical { margin:10px 0; font-size:12px; }
 .version-technical-line { display:block; }
 .version-ambiguity, .offer-reason { font-size:12px; color:#e0c78c; overflow-wrap:anywhere; }
-.selection-bar { position:fixed; inset:auto 0 0; display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:16px; background:#111d27f5; border-top:1px solid var(--border); box-shadow:0 -8px 25px #0002; }
+.selection-bar { position:sticky; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:16px; background:#111d27f5; border-top:1px solid var(--border); box-shadow:0 -8px 25px #0002; }
 .selection-bar p { margin:3px 0 0; }
 @media (max-width:1439px) { .sites[data-columns="4"] { --columns:3; } }
 @media (max-width:1099px) { .sites[data-columns="3"], .sites[data-columns="4"] { --columns:2; } }
 @media (max-width:719px) { .sites[data-columns] { --columns:1; } .layout-hint { width:100%; margin-left:0; } }
-@media (max-width:800px) { .page-header { align-items:flex-start; flex-direction:column; gap:8px; } .page-header p { margin:0; } .query-fields,.option-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .title-field { grid-column:1 / -1; } .selection-bar { align-items:flex-start; flex-direction:column; gap:10px; } main { padding-bottom:205px; } .selection-bar .actions { width:100%; } .selection-bar button { flex:1; } }
+@media (max-width:800px) { .page-header { align-items:flex-start; flex-direction:column; gap:8px; } .page-header p { margin:0; } .query-fields,.option-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .title-field { grid-column:1 / -1; } .selection-bar { align-items:flex-start; flex-direction:column; gap:10px; }  .selection-bar .actions { width:100%; } .selection-bar button { flex:1; } }
 @media (max-width:450px) { .search-panel { padding:15px; } .query-fields,.option-fields { grid-template-columns:minmax(0,1fr); } .title-field { grid-column:auto; } .offer-row { padding:14px 12px; gap:8px; } .site-header { padding:14px 12px; } .selection-bar button { padding-inline:10px; } }
 h1, h2, #search-status { overflow-wrap:anywhere; }
 
@@ -90,3 +89,34 @@ h1, h2, #search-status { overflow-wrap:anywhere; }
 .metadata-search { align-items: flex-end; }
 .metadata-search .identifier-field { flex: 1 1 260px; min-width: 0; max-width: 600px; }
 .metadata-search .metadata-buttons { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 10px; max-width: 100%; }
+
+.source-spoiler { margin-top:18px; border:1px solid var(--border); border-radius:12px; background:var(--bg); }
+.source-spoiler > summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; padding:16px; border-radius:12px; background:var(--surface); cursor:pointer; list-style:none; }
+.source-spoiler > summary::-webkit-details-marker { display:none; }
+.source-spoiler > summary::before { content:'▸'; color:var(--accent); }
+.source-spoiler[open] > summary::before { content:'▾'; }
+.source-spoiler[open] > summary { border-bottom:1px solid var(--border); border-radius:12px 12px 0 0; }
+.source-spoiler > summary strong { font-size:17px; }
+.source-state { margin-left:auto; color:var(--muted); font-size:12px; }
+.source-content { min-width:0; padding:16px; }
+.source-content .selection-bar { padding-inline:0; margin-top:16px; }
+.prowlarr-filter { flex:1 1 260px; }
+.prowlarr-toolbar { align-items:flex-end; }
+#prowlarr-count { padding:10px 0; color:var(--muted); white-space:nowrap; }
+.prowlarr-table { max-height:65vh; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+.prowlarr-table table { width:100%; min-width:660px; border-collapse:collapse; }
+.prowlarr-table th, .prowlarr-table td { padding:12px; text-align:left; border-bottom:1px solid var(--border); vertical-align:top; }
+.prowlarr-table th { position:sticky; top:0; background:var(--surface); z-index:1; white-space:nowrap; }
+.prowlarr-table td { font-size:13px; }
+.prowlarr-release-title { min-width:260px; overflow-wrap:anywhere; font-weight:600; }
+.source-spoiler > summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (max-width:600px) { .source-state { margin-left:0; width:100%; } .source-content { padding:12px; } .source-content .selection-bar .actions { width:100%; } }
+
+.source-spoiler > summary span { min-width:0; overflow-wrap:anywhere; }
+
+.prowlarr-table th:has(.prowlarr-sort) { padding:0; }
+.prowlarr-sort { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:12px; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; font-weight:700; text-align:left; white-space:nowrap; }
+.prowlarr-sort:hover { background:#29404c; }
+.prowlarr-sort [data-sort-indicator] { color:var(--muted); font-size:12px; }
+.prowlarr-table th[aria-sort="ascending"] .prowlarr-sort, .prowlarr-table th[aria-sort="descending"] .prowlarr-sort { color:var(--accent); }
+.prowlarr-table th[aria-sort="ascending"] [data-sort-indicator], .prowlarr-table th[aria-sort="descending"] [data-sort-indicator] { color:var(--accent); }

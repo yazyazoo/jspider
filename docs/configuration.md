@@ -21,6 +21,8 @@ On the linking page, use **Conferma file già collegato** to reuse a file alread
 
 Once linked, Local Configuration shows the green **Collegato · config.local.json** status. The button changes to **Cambia file**: it only selects a different config and does not mean that linking is still required.
 
+Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `prowlarrApiKey`, already included in the example. The key is sent in the `X-Api-Key` header. HTTPS servers and HTTP on localhost/127.0.0.1 are supported. Season, filtering, sorting and **Cerca ITA** are temporary and add no config preferences. [Prowlarr guide](global-search.md#sites-and-prowlarr).
+
 ## Fields
 
 | Key | Purpose |

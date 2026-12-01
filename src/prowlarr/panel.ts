@@ -1,0 +1,105 @@
+import { buildProwlarrQuery } from './query';
+import { initializeProwlarrSorting, sortProwlarrResults } from './sorting';
+import { ProwlarrClient } from './client';
+import type { ProwlarrConnection, ProwlarrQuery, ProwlarrRelease } from './contracts';
+import { filterProwlarrResults, renderProwlarrResults } from './results';
+interface PanelPorts {
+  readQuery(): Promise<ProwlarrQuery>;
+  loadConnection(): Promise<ProwlarrConnection>;
+  hasAccess(baseUrl: string): Promise<boolean>;
+  requestAccess(baseUrl: string): Promise<boolean>;
+  search?(connection: ProwlarrConnection, query: ProwlarrQuery, signal: AbortSignal): Promise<ProwlarrRelease[]>;
+}
+interface SearchContext { token: number; signal: AbortSignal; query: ProwlarrQuery; connection: ProwlarrConnection; client: ProwlarrClient }
+export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { dispose(): void } {
+  const element = <T extends HTMLElement>(id: string) => root.getElementById(id) as T;
+  const button = element<HTMLButtonElement>('search-prowlarr'), cancel = element<HTMLButtonElement>('cancel-prowlarr');
+  const italianButton = element<HTMLButtonElement>('search-prowlarr-ita');
+  const grant = element<HTMLButtonElement>('prowlarr-authorize');
+  const details = element<HTMLDetailsElement>('prowlarr-results'), filter = element<HTMLInputElement>('prowlarr-filter'), clear = element<HTMLButtonElement>('prowlarr-clear-filter');
+  const status = element('prowlarr-status'), caption = element('prowlarr-query'), error = element('prowlarr-error'), empty = element('prowlarr-empty');
+  const body = element('prowlarr-rows'), table = element('prowlarr-table'), count = element('prowlarr-count');
+  let rows: ProwlarrRelease[] = [], loading = false, completed = false, generation = 0, controller: AbortController | undefined;
+  let pendingAccess: SearchContext | undefined;
+  const sorting = initializeProwlarrSorting(root, () => render());
+  function render(): void {
+    const visible = sortProwlarrResults(filterProwlarrResults(rows, filter.value), sorting.order);
+    renderProwlarrResults(body, visible);
+    count.textContent = visible.length + ' / ' + rows.length;
+    filter.disabled = !completed; clear.disabled = !filter.value; button.disabled = loading; italianButton.disabled = loading; cancel.disabled = !loading;
+    grant.hidden = !pendingAccess;
+    table.hidden = !rows.length; empty.hidden = !completed || Boolean(visible.length);
+    empty.textContent = rows.length ? 'Nessun risultato corrisponde al filtro.' : 'Nessun risultato Prowlarr.';
+    if (completed) status.textContent = 'Completata · ' + rows.length + ' risultati' + (filter.value ? ' · ' + visible.length + ' visibili' : '');
+  }
+  function fail(cause: unknown, token: number): void {
+    if (token !== generation) return;
+    error.textContent = cause instanceof Error ? cause.message : 'Ricerca Prowlarr non riuscita.';
+    error.hidden = false; status.textContent = 'Ricerca non riuscita';
+  }
+  function finish(token: number): void {
+    if (token === generation && !pendingAccess) { loading = false; render(); }
+  }
+  async function search(context: SearchContext): Promise<void> {
+    if (context.token !== generation) return;
+    status.textContent = 'Ricerca in corso sugli indexer…';
+    const { connection, query, signal, client } = context;
+    const found = await (ports.search ? ports.search(connection, query, signal) : client.search(query, signal));
+    if (context.token !== generation) return;
+    rows = found; completed = true;
+  }
+  async function run(italianOnly = false): Promise<void> {
+    if (loading) return;
+    const token = ++generation;
+    controller = new AbortController(); const signal = controller.signal;
+    loading = true; completed = false; rows = []; filter.value = ''; pendingAccess = undefined;
+    sorting.reset();
+    error.hidden = true; details.open = true; caption.textContent = ''; status.textContent = 'Preparazione ricerca…'; render();
+    try {
+      const [metadata, connection] = await Promise.all([ports.readQuery(), ports.loadConnection()]);
+      if (token !== generation) return;
+      const query: ProwlarrQuery = { ...metadata, ...(italianOnly ? { italianOnly: true } : {}) };
+      caption.textContent = buildProwlarrQuery(query).query;
+      const context = { token, signal, query, connection, client: new ProwlarrClient(connection.prowlarrBaseUrl, connection.prowlarrApiKey) };
+      const allowed = await ports.hasAccess(connection.prowlarrBaseUrl);
+      if (token !== generation) return;
+      if (!allowed) {
+        pendingAccess = context;
+        status.textContent = 'Autorizzazione richiesta · premi Autorizza e cerca';
+        render(); return;
+      }
+      await search(context);
+    } catch (cause) { fail(cause, token); }
+    finally { finish(token); }
+  }
+  const authorize = () => {
+    const context = pendingAccess;
+    if (!context) return;
+    // Request immediately in this click, after the connection/query have already been loaded.
+    let permission: Promise<boolean>;
+    try { permission = ports.requestAccess(context.connection.prowlarrBaseUrl); }
+    catch (cause) { pendingAccess = undefined; fail(cause, context.token); finish(context.token); return; }
+    pendingAccess = undefined; render();
+    void (async () => {
+      try {
+        if (!await permission) throw new Error('Permesso di collegamento a Prowlarr non concesso.');
+        await search(context);
+      } catch (cause) { fail(cause, context.token); }
+      finally { finish(context.token); }
+    })();
+  };
+  const start = () => { void run(); };
+  const startItalian = () => { void run(true); };
+  const cancelSearch = () => { generation++; controller?.abort(); pendingAccess = undefined; loading = false; status.textContent = 'Ricerca interrotta'; render(); };
+  const filterResults = () => render();
+  const clearFilter = () => { filter.value = ''; render(); filter.focus(); };
+  italianButton.addEventListener('click', startItalian);
+  button.addEventListener('click', start); cancel.addEventListener('click', cancelSearch); grant.addEventListener('click', authorize);
+  filter.addEventListener('input', filterResults); clear.addEventListener('click', clearFilter); render();
+  return { dispose() {
+    generation++; controller?.abort(); pendingAccess = undefined; sorting.dispose();
+    italianButton.removeEventListener('click', startItalian);
+    button.removeEventListener('click', start); cancel.removeEventListener('click', cancelSearch); grant.removeEventListener('click', authorize);
+    filter.removeEventListener('input', filterResults); clear.removeEventListener('click', clearFilter);
+  } };
+}
