@@ -23,7 +23,7 @@ Nella pagina di collegamento, se Chromium conserva già il file, usa **Conferma 
 
 Quando il file è collegato, la sezione Configurazione locale mostra il LED verde **Collegato · config.local.json**. Il pulsante diventa **Cambia file**: serve solo per scegliere un altro config, non richiede un nuovo collegamento.
 
-Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrBaseUrl` e `prowlarrApiKey`, già presenti nell’example. La API key viaggia nell’header `X-Api-Key`. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1. Stagione, filtro, ordinamento e pulsante **Cerca ITA** sono temporanei: non aggiungono preferenze al config. [Guida Prowlarr](global-search.it.md#siti-e-prowlarr).
+Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrBaseUrl` e `prowlarrApiKey`, già presenti nell’example. Per **Invia al client**, configura un client download abilitato in Prowlarr; **Scarica .torrent** sul PC non lo richiede. Non servono nuove chiavi o campi nell’example. La API key viaggia nell’header `X-Api-Key`. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1. Stagione, filtro, ordinamento e pulsante **Cerca ITA** sono temporanei: non aggiungono preferenze al config. [Guida Prowlarr](global-search.it.md#siti-e-prowlarr).
 
 ## Campi
 

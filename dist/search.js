@@ -153,6 +153,16 @@ function readSearchQuery(root, lookup, sourceImdbId2 = "") {
   return promise;
 }
 
+// src/prowlarr/icons.ts
+function prowlarrActionIcon(doc, kind, phase) {
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [name, value2] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false", class: "prowlarr-action-icon" })) svg.setAttribute(name, value2);
+  const path = doc.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", phase === "pending" ? "M20 12a8 8 0 1 1-8-8" : phase === "done" ? "m5 12 4 4L19 6" : kind === "client" ? "m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" : "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5");
+  svg.append(path);
+  return svg;
+}
+
 // src/prowlarr/config.json
 var config_default = {
   searchPath: "/api/v1/search",
@@ -161,8 +171,120 @@ var config_default = {
     movie: 2e3,
     tv: 5e3
   },
-  searchType: "search"
+  searchType: "search",
+  objectUrlLifetimeMs: 6e4
 };
+
+// src/prowlarr/local-file.ts
+function prowlarrDownloadPath(value2, base) {
+  if (typeof value2 !== "string" || !value2) return;
+  try {
+    const server = new URL(base), url = new URL(value2, base + "/");
+    const prefix = server.pathname.replace(/\/+$/, "") + "/";
+    if (url.origin !== server.origin || url.username || url.password || !url.pathname.startsWith(prefix) || !/^[1-9]\d*\/download$/.test(url.pathname.slice(prefix.length))) return;
+    for (const name of [...url.searchParams.keys()]) if (name.toLowerCase() === "apikey") url.searchParams.delete(name);
+    return url.pathname + url.search;
+  } catch {
+    return;
+  }
+}
+async function downloadProwlarrFile(base, key, path, fetcher, timeoutMs) {
+  const safe = prowlarrDownloadPath(path, base);
+  if (!safe) throw new Error("File torrent non disponibile per questo risultato.");
+  const controller = new AbortController(), timer2 = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetcher(new Request(new URL(safe, base), {
+      method: "GET",
+      headers: { "X-Api-Key": key.trim() },
+      signal: controller.signal,
+      redirect: "error"
+    }));
+    if (response.status === 401 || response.status === 403) throw new Error("API key Prowlarr non valida o non autorizzata.");
+    if (!response.ok) throw new Error("Download Prowlarr non riuscito (HTTP " + response.status + ").");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 2 || bytes[0] !== 100 || bytes[bytes.length - 1] !== 101) throw new Error("Prowlarr non ha restituito un file torrent valido.");
+    return new Blob([bytes], { type: "application/x-bittorrent" });
+  } catch (cause) {
+    if (cause instanceof Error && /^(?:API key Prowlarr|Download Prowlarr|Prowlarr non ha restituito)/.test(cause.message)) throw cause;
+    throw new Error(controller.signal.aborted ? "Download Prowlarr scaduto. Puoi riprovare." : "File torrent non recuperabile. Verifica Prowlarr o ripeti la ricerca.");
+  } finally {
+    clearTimeout(timer2);
+  }
+}
+function saveProwlarrFile(blob, title2, doc) {
+  const url = URL.createObjectURL(blob), anchor = doc.createElement("a");
+  anchor.href = url;
+  anchor.download = title2.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/\.torrent$/i, "").slice(0, 180).replace(/[. ]+$/, "") + ".torrent";
+  anchor.hidden = true;
+  doc.body.append(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), config_default.objectUrlLifetimeMs);
+  }
+}
+
+// src/prowlarr/downloads.ts
+function createProwlarrDownloads(changed) {
+  const states = /* @__PURE__ */ new Map();
+  let connection;
+  return {
+    configure(base, actions) {
+      connection = { base: base.replace(/\/+$/, ""), actions };
+    },
+    clear() {
+      connection = void 0;
+    },
+    render(item, doc) {
+      const cell = doc.createElement("td"), context = connection;
+      cell.className = "prowlarr-download";
+      const actions = doc.createElement("div");
+      actions.className = "prowlarr-row-actions";
+      cell.append(actions);
+      for (const mode of ["client", "file"]) {
+        const key = JSON.stringify([context?.base, mode, item.grab?.indexerId, item.grab?.guid, mode === "file" ? item.downloadPath : ""]);
+        const state2 = states.get(key), available = mode === "client" ? Boolean(item.grab) : Boolean(item.downloadPath);
+        const button = doc.createElement("button"), message = doc.createElement("span");
+        button.className = mode === "client" ? "prowlarr-grab" : "prowlarr-file secondary";
+        button.type = "button";
+        button.textContent = state2?.phase === "pending" ? mode === "client" ? "Invio\u2026" : "Download\u2026" : mode === "client" && state2?.phase === "done" ? "Inviato al client" : mode === "client" ? "Invia al client" : "Scarica .torrent";
+        button.disabled = !context || !available || state2?.phase === "pending" || mode === "client" && state2?.phase === "done";
+        button.title = !available ? mode === "client" ? "Identificativo non disponibile. Ripeti la ricerca." : "File torrent non disponibile per questo risultato." : mode === "client" ? "Invia al client configurato in Prowlarr" : "Salva il file .torrent sul PC, senza inviarlo al client";
+        const label = doc.createElement("span");
+        label.className = "visually-hidden";
+        label.textContent = button.textContent;
+        button.replaceChildren(prowlarrActionIcon(doc, mode, state2?.phase), label);
+        button.classList.toggle("is-pending", state2?.phase === "pending");
+        if (state2?.phase === "pending" || state2?.phase === "done") button.title = (mode === "file" && state2.phase === "done" ? "Download avviato. Scarica di nuovo il .torrent" : label.textContent) ?? "";
+        button.setAttribute("aria-label", label.textContent + ": " + item.title);
+        message.className = "prowlarr-download-message";
+        message.setAttribute("role", "status");
+        message.textContent = state2?.message ?? "";
+        message.classList.add(state2?.phase === "error" ? "failed" : "visually-hidden");
+        button.addEventListener("click", () => {
+          const current = states.get(key);
+          if (!context || !available || current?.phase === "pending" || mode === "client" && current?.phase === "done") return;
+          states.set(key, { phase: "pending", message: "" });
+          changed();
+          void (async () => {
+            try {
+              if (mode === "client") await context.actions.send(item.grab);
+              else saveProwlarrFile(await context.actions.file(item.downloadPath), item.title, doc);
+              states.set(key, { phase: "done", message: mode === "file" ? "Download avviato" : "" });
+            } catch (cause) {
+              states.set(key, { phase: "error", message: cause instanceof Error ? cause.message : "Operazione Prowlarr non riuscita." });
+            }
+            changed();
+          })();
+        });
+        actions.append(button);
+        cell.append(message);
+      }
+      return cell;
+    }
+  };
+}
 
 // src/prowlarr/query.ts
 function buildProwlarrQuery(input) {
@@ -246,6 +368,34 @@ function initializeProwlarrSorting(root, onChange) {
   };
 }
 
+// src/prowlarr/grab.ts
+var uncertain = "Esito non verificabile: controlla il client Prowlarr prima di riprovare.";
+async function grabProwlarrRelease(base, key, reference, fetcher, timeoutMs) {
+  if (!reference.guid?.trim() || !Number.isSafeInteger(reference.indexerId) || reference.indexerId <= 0)
+    throw new Error("Prowlarr: identificativo del risultato mancante. Ripeti la ricerca.");
+  const controller = new AbortController(), timer2 = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let response;
+    try {
+      response = await fetcher(new Request(base + config_default.searchPath, {
+        method: "POST",
+        headers: { "X-Api-Key": key.trim(), "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ guid: reference.guid, indexerId: reference.indexerId }),
+        signal: controller.signal,
+        redirect: "error"
+      }));
+    } catch {
+      throw new Error(uncertain);
+    }
+    if (response.status === 401 || response.status === 403) throw new Error("API key Prowlarr non valida o non autorizzata.");
+    if (response.status === 404) throw new Error("Risultato Prowlarr scaduto. Ripeti la ricerca.");
+    if (response.status === 409) throw new Error("Invio rifiutato da Prowlarr: verifica il client e la disponibilit\xE0 del risultato.");
+    if (!response.ok) throw new Error("Invio Prowlarr non riuscito (HTTP " + response.status + "). Verifica il client configurato.");
+  } finally {
+    clearTimeout(timer2);
+  }
+}
+
 // src/prowlarr/client.ts
 function normalizeProwlarrBaseUrl(value2) {
   let url;
@@ -268,14 +418,18 @@ function infoUrl(value2, key) {
     return "";
   }
 }
-function releases(value2, key) {
+function releases(value2, key, base) {
   if (!Array.isArray(value2))
     throw new Error("Prowlarr: risposta non valida.");
   return value2.map((item) => {
     if (!item || typeof item !== "object" || typeof item.title !== "string" || !item.title.trim())
       throw new Error("Prowlarr: risposta non valida.");
     const number = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+    const grab = typeof item.guid === "string" && item.guid.trim() && Number.isSafeInteger(item.indexerId) && item.indexerId > 0 ? { guid: item.guid, indexerId: item.indexerId } : void 0;
+    const downloadPath = item.protocol === "usenet" ? void 0 : prowlarrDownloadPath(item.downloadUrl, base);
     return {
+      ...downloadPath ? { downloadPath } : {},
+      ...grab ? { grab } : {},
       title: item.title,
       indexer: typeof item.indexer === "string" ? item.indexer : "Indexer sconosciuto",
       size: number(item.size),
@@ -298,6 +452,12 @@ var ProwlarrClient = class {
   fetcher;
   timeoutMs;
   base;
+  downloadFile(path) {
+    return downloadProwlarrFile(this.base, this.key, path, this.fetcher, this.timeoutMs);
+  }
+  grab(reference) {
+    return grabProwlarrRelease(this.base, this.key, reference, this.fetcher, this.timeoutMs);
+  }
   async search(input, signal) {
     const query = buildProwlarrQuery(input), url = new URL(this.base + config_default.searchPath);
     url.searchParams.set("query", query.query);
@@ -317,7 +477,7 @@ var ProwlarrClient = class {
       } catch {
         throw new Error("Prowlarr: risposta JSON non valida.");
       }
-      return releases(value2, this.key.trim());
+      return releases(value2, this.key.trim(), this.base);
     } catch (reason) {
       if (signal?.aborted)
         throw new DOMException("Ricerca Prowlarr interrotta.", "AbortError");
@@ -344,7 +504,7 @@ function size(value2) {
     return (value2 / 1024 ** 3).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " GiB";
   return (value2 / 1024 ** 2).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " MiB";
 }
-function renderProwlarrResults(body, rows) {
+function renderProwlarrResults(body, rows, action) {
   const doc = body.ownerDocument, fragment = doc.createDocumentFragment();
   for (const item of rows) {
     const tr = doc.createElement("tr"), title2 = doc.createElement("td");
@@ -369,6 +529,7 @@ function renderProwlarrResults(body, rows) {
       td.textContent = text;
       tr.append(td);
     }
+    if (action) tr.append(action(item, doc));
     fragment.append(tr);
   }
   body.replaceChildren(fragment);
@@ -385,10 +546,11 @@ function initializeProwlarrPanel(root, ports) {
   const body = element2("prowlarr-rows"), table = element2("prowlarr-table"), count = element2("prowlarr-count");
   let rows = [], loading = false, completed = false, generation2 = 0, controller;
   let pendingAccess;
+  const downloads = createProwlarrDownloads(() => render2());
   const sorting = initializeProwlarrSorting(root, () => render2());
   function render2() {
     const visible = sortProwlarrResults(filterProwlarrResults(rows, filter.value), sorting.order);
-    renderProwlarrResults(body, visible);
+    renderProwlarrResults(body, visible, downloads.render);
     count.textContent = visible.length + " / " + rows.length;
     filter.disabled = !completed;
     clear.disabled = !filter.value;
@@ -419,6 +581,7 @@ function initializeProwlarrPanel(root, ports) {
     const { connection, query, signal, client } = context;
     const found = await (ports.search ? ports.search(connection, query, signal) : client.search(query, signal));
     if (context.token !== generation2) return;
+    downloads.configure(connection.prowlarrBaseUrl, { send: (reference) => client.grab(reference), file: (path) => client.downloadFile(path) });
     rows = found;
     completed = true;
   }
@@ -430,6 +593,7 @@ function initializeProwlarrPanel(root, ports) {
     loading = true;
     completed = false;
     rows = [];
+    downloads.clear();
     filter.value = "";
     pendingAccess = void 0;
     sorting.reset();
@@ -758,7 +922,7 @@ function recommendVersions(variants, profile2 = "4k1080", limitMbps = 0) {
     };
     if (spread("duration")) issues.push("durata diversa");
     if (spread("width") || spread("height") || spread("fps")) issues.push("dimensioni/FPS diversi");
-    const uncertain = issues.length > 0;
+    const uncertain2 = issues.length > 0;
     const singleText = {
       untouched: "priorit\xE0 REMUX",
       source: "unica versione WEB-DL",
@@ -768,13 +932,13 @@ function recommendVersions(variants, profile2 = "4k1080", limitMbps = 0) {
     const prefix = selected ? "Proposta" : `Candidata ${group}`;
     const decision = pool.length > 1 ? videoRate(best) > 0 ? comparisonText(best) : "bitrate video non disponibile" : singleText;
     let reason = `${prefix}: ${decision}.`;
-    if (uncertain) reason += ` Indicativa: ${issues.join(" \xB7 ")}.`;
+    if (uncertain2) reason += ` Indicativa: ${issues.join(" \xB7 ")}.`;
     result.reasons[best.key] = reason;
     for (const variant of eligible) {
       if (variant === best) continue;
       result.reasons[variant.key] = tier(variant) < highestTier ? highestTier >= priority.source ? "Alternativa: priorit\xE0 inferiore alla sorgente/REMUX." : "Alternativa: priorit\xE0 inferiore." : videoRate(variant) > 0 ? `Alternativa: ${comparisonText(variant)}.` : "Alternativa: bitrate video non disponibile.";
     }
-    result.comparisons.push({ resolution, key: best.key, uncertain, selected, group });
+    result.comparisons.push({ resolution, key: best.key, uncertain: uncertain2, selected, group });
     if (selected) result.keys.push(best.key);
   };
   const profileResolutions = profile2 === "4k1080" ? [2160, 1080] : [1080];

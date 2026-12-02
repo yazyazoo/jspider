@@ -1,4 +1,6 @@
-import type { ProwlarrQuery, ProwlarrRelease } from './contracts';
+import { downloadProwlarrFile, prowlarrDownloadPath } from './local-file';
+import { grabProwlarrRelease } from './grab';
+import type { ProwlarrGrabReference, ProwlarrQuery, ProwlarrRelease } from './contracts';
 import { buildProwlarrQuery } from './query';
 import config from './config.json';
 type Fetcher = (request: Request) => Promise<Response>;
@@ -25,14 +27,17 @@ function infoUrl(value: unknown, key: string): string {
         return '';
     }
 }
-function releases(value: unknown, key: string): ProwlarrRelease[] {
+function releases(value: unknown, key: string, base: string): ProwlarrRelease[] {
     if (!Array.isArray(value))
         throw new Error('Prowlarr: risposta non valida.');
     return value.map(item => {
         if (!item || typeof item !== 'object' || typeof item.title !== 'string' || !item.title.trim())
             throw new Error('Prowlarr: risposta non valida.');
         const number = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
-        return { title: item.title, indexer: typeof item.indexer === 'string' ? item.indexer : 'Indexer sconosciuto', size: number(item.size), seeders: number(item.seeders),
+        const grab = typeof item.guid === 'string' && item.guid.trim() && Number.isSafeInteger(item.indexerId) && item.indexerId > 0
+            ? { guid: item.guid, indexerId: item.indexerId } : undefined;
+        const downloadPath = item.protocol === 'usenet' ? undefined : prowlarrDownloadPath(item.downloadUrl, base);
+        return { ...(downloadPath ? { downloadPath } : {}), ...(grab ? { grab } : {}), title: item.title, indexer: typeof item.indexer === 'string' ? item.indexer : 'Indexer sconosciuto', size: number(item.size), seeders: number(item.seeders),
             publishDate: typeof item.publishDate === 'string' && Number.isFinite(Date.parse(item.publishDate)) ? item.publishDate : '', infoUrl: infoUrl(item.infoUrl, key) };
     });
 }
@@ -42,6 +47,12 @@ export class ProwlarrClient {
         this.base = normalizeProwlarrBaseUrl(base);
         if (!key.trim() || /^(?:INSERISCI_|YOUR_|REPLACE_)/i.test(key))
             throw new Error('API key Prowlarr non configurata.');
+    }
+    downloadFile(path: string): Promise<Blob> {
+        return downloadProwlarrFile(this.base, this.key, path, this.fetcher, this.timeoutMs);
+    }
+    grab(reference: ProwlarrGrabReference): Promise<void> {
+        return grabProwlarrRelease(this.base, this.key, reference, this.fetcher, this.timeoutMs);
     }
     async search(input: ProwlarrQuery, signal?: AbortSignal): Promise<ProwlarrRelease[]> {
         const query = buildProwlarrQuery(input), url = new URL(this.base + config.searchPath);
@@ -63,7 +74,7 @@ export class ProwlarrClient {
             catch {
                 throw new Error('Prowlarr: risposta JSON non valida.');
             }
-            return releases(value, this.key.trim());
+            return releases(value, this.key.trim(), this.base);
         }
         catch (reason) {
             if (signal?.aborted)

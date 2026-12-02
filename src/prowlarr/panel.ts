@@ -1,3 +1,4 @@
+import { createProwlarrDownloads } from './downloads';
 import { buildProwlarrQuery } from './query';
 import { initializeProwlarrSorting, sortProwlarrResults } from './sorting';
 import { ProwlarrClient } from './client';
@@ -21,10 +22,11 @@ export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { di
   const body = element('prowlarr-rows'), table = element('prowlarr-table'), count = element('prowlarr-count');
   let rows: ProwlarrRelease[] = [], loading = false, completed = false, generation = 0, controller: AbortController | undefined;
   let pendingAccess: SearchContext | undefined;
+  const downloads = createProwlarrDownloads(() => render());
   const sorting = initializeProwlarrSorting(root, () => render());
   function render(): void {
     const visible = sortProwlarrResults(filterProwlarrResults(rows, filter.value), sorting.order);
-    renderProwlarrResults(body, visible);
+    renderProwlarrResults(body, visible, downloads.render);
     count.textContent = visible.length + ' / ' + rows.length;
     filter.disabled = !completed; clear.disabled = !filter.value; button.disabled = loading; italianButton.disabled = loading; cancel.disabled = !loading;
     grant.hidden = !pendingAccess;
@@ -46,13 +48,14 @@ export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { di
     const { connection, query, signal, client } = context;
     const found = await (ports.search ? ports.search(connection, query, signal) : client.search(query, signal));
     if (context.token !== generation) return;
+    downloads.configure(connection.prowlarrBaseUrl, { send: reference => client.grab(reference), file: path => client.downloadFile(path) });
     rows = found; completed = true;
   }
   async function run(italianOnly = false): Promise<void> {
     if (loading) return;
     const token = ++generation;
     controller = new AbortController(); const signal = controller.signal;
-    loading = true; completed = false; rows = []; filter.value = ''; pendingAccess = undefined;
+    loading = true; completed = false; rows = []; downloads.clear(); filter.value = ''; pendingAccess = undefined;
     sorting.reset();
     error.hidden = true; details.open = true; caption.textContent = ''; status.textContent = 'Preparazione ricerca…'; render();
     try {

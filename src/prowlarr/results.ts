@@ -10,7 +10,7 @@ function size(value: number | null): string {
         return (value / 1024 ** 3).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' GiB';
     return (value / 1024 ** 2).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MiB';
 }
-export function renderProwlarrResults(body: HTMLElement, rows: readonly ProwlarrRelease[]): void {
+export function renderProwlarrResults(body: HTMLElement, rows: readonly ProwlarrRelease[], action?: (item: ProwlarrRelease, doc: Document) => HTMLElement): void {
     const doc = body.ownerDocument, fragment = doc.createDocumentFragment();
     for (const item of rows) {
         const tr = doc.createElement('tr'), title = doc.createElement('td');
@@ -36,6 +36,7 @@ export function renderProwlarrResults(body: HTMLElement, rows: readonly Prowlarr
             td.textContent = text;
             tr.append(td);
         }
+        if (action) tr.append(action(item, doc));
         fragment.append(tr);
     }
     body.replaceChildren(fragment);

@@ -83,3 +83,85 @@ it('searches title year ita from the extra button without changing the next norm
  expect((ports.search.mock.calls[1] as unknown as [unknown,{italianOnly?:boolean}])[1].italianOnly).not.toBe(true);
  expect(document.getElementById('prowlarr-query')?.textContent).toBe('Silo 2023');
 });
+
+
+it('starts only the clicked release and keeps its sent status through filter and sort',async()=>{
+ let finish!:(response:Response)=>void;const requests:Request[]=[];
+ vi.stubGlobal('fetch',(request:Request)=>{requests.push(request);return new Promise<Response>(resolve=>{finish=resolve;});});
+ try {
+  const {button,filter}=setup(vi.fn(async()=>rows.map((row,i)=>({...row,grab:{guid:'release-'+i,indexerId:i+1}}))));
+  button.click();await vi.waitFor(()=>expect(document.querySelectorAll('#prowlarr-rows tr')).toHaveLength(2));expect(requests).toHaveLength(0);
+  const action=document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!;
+  expect(action.textContent).toBe('Invia al client');action.click();action.click();expect(requests).toHaveLength(1);
+  filter.value='S02';filter.dispatchEvent(new Event('input'));filter.value='';filter.dispatchEvent(new Event('input'));
+  expect(document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!.disabled).toBe(true);
+  finish(new Response('{}'));await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows tr')!.textContent).toContain('Inviato al client'));
+  document.querySelector<HTMLButtonElement>('[data-prowlarr-sort=title]')!.click();
+  const sent=[...document.querySelectorAll('#prowlarr-rows tr')].find(row=>row.textContent?.includes('S01'))!;
+  expect(sent.querySelector<HTMLButtonElement>('.prowlarr-grab')!.disabled).toBe(true);
+  expect(await requests[0]!.json()).toEqual({guid:'release-0',indexerId:1});
+ } finally {vi.unstubAllGlobals();}
+});
+it('shows a row error for expired results and disables missing identifiers',async()=>{
+ vi.stubGlobal('fetch',async()=>new Response('not cached',{status:404}));
+ try {
+  const {button}=setup(vi.fn(async()=>[{...rows[0]!,grab:{guid:'one',indexerId:1}},rows[1]!]));button.click();
+  await vi.waitFor(()=>expect(document.querySelectorAll('#prowlarr-rows .prowlarr-grab')).toHaveLength(2));
+  const actions=document.querySelectorAll<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab');expect(actions[1]!.disabled).toBe(true);actions[0]!.click();
+  await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows tr')!.textContent).toContain('Ripeti la ricerca'));
+  expect(document.getElementById('prowlarr-error')!.hidden).toBe(true);
+ } finally {vi.unstubAllGlobals();}
+});
+it('does not attach a previous download completion to new search results',async()=>{
+ let finish!:(response:Response)=>void;vi.stubGlobal('fetch',()=>new Promise<Response>(resolve=>{finish=resolve;}));
+ try {
+  let round=0;
+  const {button}=setup(vi.fn(async()=>[{...rows[0]!,grab:{guid:++round === 1 ? 'one' : 'two',indexerId:1}}]));button.click();
+  await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')).not.toBeNull());
+  document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!.click();button.click();
+  await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')?.textContent).toBe('Invia al client'));
+  finish(new Response('{}'));await new Promise(resolve=>setTimeout(resolve,10));
+  expect(document.querySelector('#prowlarr-rows .prowlarr-grab')!.textContent).toBe('Invia al client');
+ } finally {vi.unstubAllGlobals();}
+});
+
+it('keeps the local file action independent from client submission',async()=>{
+ const requests:Request[]=[];let clickedName='';
+ vi.stubGlobal('fetch',async(request:Request)=>{requests.push(request);return new Response('d4:infod4:name4:Siloee');});
+ const create=vi.fn(()=> 'blob:local-torrent'),revoke=vi.fn();
+ vi.stubGlobal('URL',class extends URL { static createObjectURL=create; static revokeObjectURL=revoke; });
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(function(this:HTMLAnchorElement){clickedName=this.download;});
+ try {
+  const {button,filter}=setup(vi.fn(async()=>[{...rows[0]!,grab:{guid:'one',indexerId:1},downloadPath:'/1/download?link=opaque'},rows[1]!]));button.click();
+  await vi.waitFor(()=>expect(document.querySelectorAll('#prowlarr-rows .prowlarr-file')).toHaveLength(2));
+  const files=document.querySelectorAll<HTMLButtonElement>('#prowlarr-rows .prowlarr-file');expect(files[1]!.disabled).toBe(true);files[0]!.click();
+  await vi.waitFor(()=>expect(clickedName,document.querySelector('#prowlarr-rows tr')!.textContent ?? '').toBe('Silo S01 1080p.torrent'));
+  expect(requests.map(request=>request.method)).toEqual(['GET']);expect(document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!.disabled).toBe(false);
+  filter.value='S01';filter.dispatchEvent(new Event('input'));expect(document.querySelector('#prowlarr-rows tr')!.textContent).toContain('Download avviato');
+ } finally {click.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('keeps a pending client submission locked when the same release is found again',async()=>{
+ let finish!:(response:Response)=>void;let sent=0;
+ vi.stubGlobal('fetch',()=>{sent++;return new Promise<Response>(resolve=>{finish=resolve;});});
+ try {
+  const {button,ports}=setup(vi.fn(async()=>[{...rows[0]!,grab:{guid:'one',indexerId:1}}]));button.click();
+  await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')).not.toBeNull());
+  document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!.click();button.click();
+  await vi.waitFor(()=>expect(ports.search).toHaveBeenCalledTimes(2));
+  await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')?.textContent).toBe('Invio…'));
+  document.querySelector<HTMLButtonElement>('#prowlarr-rows .prowlarr-grab')!.click();expect(sent).toBe(1);
+  finish(new Response('{}'));await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')?.textContent).toBe('Inviato al client'));
+ } finally {vi.unstubAllGlobals();}
+});
+
+it('exposes compact icon actions with distinct tooltips and accessible names',async()=>{
+ const {button}=setup(vi.fn(async()=>[{...rows[0]!,grab:{guid:'one',indexerId:1},downloadPath:'/1/download?link=opaque'}]));button.click();
+ await vi.waitFor(()=>expect(document.querySelector('#prowlarr-rows .prowlarr-grab')).not.toBeNull());
+ const cell=document.querySelector('#prowlarr-rows .prowlarr-download')!;
+ const actions=cell.querySelector('.prowlarr-row-actions')!;expect(actions).not.toBeNull();
+ const send=actions.querySelector<HTMLButtonElement>('.prowlarr-grab')!,file=actions.querySelector<HTMLButtonElement>('.prowlarr-file')!;
+ expect(send.title).toContain('client');expect(file.title).toContain('.torrent');
+ expect(send.getAttribute('aria-label')).toContain('Invia al client');expect(file.getAttribute('aria-label')).toContain('Scarica .torrent');
+ for(const action of [send,file])expect(action.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+});

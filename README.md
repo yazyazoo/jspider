@@ -55,7 +55,7 @@ JSpider supports **9 sites** in single-article mode and Global Search:
 Global Search opens a dedicated tab. After **Importa nella raccolta**, JSpider displays the selected releases in the same full-page tab. Complete validation, confirmation and Quick Workflow/TaskFlow there, without returning to the previous sidebar. Import alone does not submit packages or start workflows.
 
 
-Global Search also has an independent **Prowlarr** section. Configure its base URL and API key from the included example. Search by title/year or resolved IMDb/TMDB ID, use **Cerca ITA** to append ita, and optionally enter S01 or 1 for a season; season starts empty. Results support temporary text filtering and ascending/descending sorting on every column. Collapsing either section preserves its state. Prowlarr reads torrent results and tracker links without downloading or submitting them. [Prowlarr search guide](docs/global-search.md#sites-and-prowlarr).
+Global Search also has an independent **Prowlarr** section. Configure its base URL and API key from the included example. Search by title/year or resolved IMDb/TMDB ID, use **Cerca ITA** to append ita, and optionally enter S01 or 1 for a season; season starts empty. Results support temporary text filtering and ascending/descending sorting on every column. Collapsing either section preserves its state. Each Prowlarr result offers **Invia al client** for its configured server-side client and **Scarica .torrent** for the PC when available. Both actions run only on a click. [Prowlarr search guide](docs/global-search.md#sites-and-prowlarr).
 
 ## Development
 

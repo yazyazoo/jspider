@@ -58,7 +58,7 @@ JSpider supporta **9 siti** nella modalità singola scheda e nella Ricerca globa
 La Ricerca globale apre una scheda dedicata. Dopo **Importa nella raccolta**, JSpider mostra le versioni selezionate a pagina intera nella stessa scheda: qui si completano validazione, conferma e Quick Workflow/TaskFlow, senza tornare alla sidebar precedente. L’importazione da sola non invia package né avvia workflow.
 
 
-La Ricerca globale comprende anche uno spoiler **Prowlarr** indipendente. Configura URL base e API key dai campi dell’example. Cerca con titolo/anno o ID IMDb/TMDB risolto, usa **Cerca ITA** per aggiungere ita e inserisci eventualmente S01 o 1 per la stagione, che parte vuota. I risultati hanno filtro temporaneo e ordinamento crescente/decrescente su tutte le colonne. Chiudere uno spoiler conserva il suo stato. Prowlarr consulta torrent e collegamenti del tracker senza scaricarli o inviarli. [Guida alla ricerca Prowlarr](docs/global-search.it.md#siti-e-prowlarr).
+La Ricerca globale comprende anche uno spoiler **Prowlarr** indipendente. Configura URL base e API key dai campi dell’example. Cerca con titolo/anno o ID IMDb/TMDB risolto, usa **Cerca ITA** per aggiungere ita e inserisci eventualmente S01 o 1 per la stagione, che parte vuota. I risultati hanno filtro temporaneo e ordinamento crescente/decrescente su tutte le colonne. Chiudere uno spoiler conserva il suo stato. Ogni risultato Prowlarr offre **Invia al client** configurato sul server e **Scarica .torrent** sul PC, quando disponibile. Le due azioni partono solo al clic. [Guida alla ricerca Prowlarr](docs/global-search.it.md#siti-e-prowlarr).
 
 ## Sviluppo
 

@@ -12,7 +12,13 @@ export interface ProwlarrQuery {
     imdbId?: string;
     tmdbId?: number;
 }
+export interface ProwlarrGrabReference {
+    guid: string;
+    indexerId: number;
+}
 export interface ProwlarrRelease {
+    grab?: ProwlarrGrabReference;
+    downloadPath?: string;
     title: string;
     indexer: string;
     size: number | null;

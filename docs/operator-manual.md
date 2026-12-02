@@ -54,7 +54,7 @@ at the bottom reports operation progress and errors.
 
 ## From Global Search to a workflow in the web page
 
-The page has independent **Siti** and **Prowlarr** collapsible sections using the same input fields. Prowlarr starts only from its own button and has a temporary title filter (e.g. S01). Collapsing retains results. Collection import applies only to Sites. [Prowlarr search details](global-search.md#sites-and-prowlarr).
+The page has independent **Siti** and **Prowlarr** collapsible sections using the same input fields. Prowlarr starts only from its own button and has a temporary title filter (e.g. S01). Collapsing retains results. Collection import applies only to Sites. Each Prowlarr result has two inline icons with tooltips: **Invia al client** (configured in Prowlarr) and **Scarica .torrent** for the PC when available, with row-local status and errors. [Prowlarr search details](global-search.md#sites-and-prowlarr).
 
 1. Open **Ricerca globale** from JSpider’s toolbar to use the current title, or **right-click the extension icon → Ricerca globale** for a blank search.
 2. Enter title, year and media type, or an ID/link in **ID IMDb / TMDB** beside the buttons; specify the season for a series. Choose the profile and bitrate limit, then start the search. Site results and statuses arrive progressively.

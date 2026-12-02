@@ -12,7 +12,9 @@ The Prowlarr table shows complete names, indexers, sizes, seeders and publicatio
 
 Click **Nome**, **Indexer**, **Dimensione**, **Seeders** or **Pubblicato** to sort ascending; click the same header again to reverse the order. The arrow shows the direction. Sizes and seeders sort numerically, dates chronologically, and missing values stay at the bottom. Filtering retains the sort without new requests. A new search resets to Prowlarr’s response order.
 
-This integration reads results and tracker links. It does not download torrents or submit anything to download clients or TaskFlow/JD. Torrents do not enter the sites’ MediaInfo recommendation ranking.
+Each compact row offers two inline icons with tooltips and accessible names: **Invia al client** sends the result to the client selected by Prowlarr configuration; **Scarica .torrent** starts saving the file on the PC without sending it to the client. Actions run only on a click and show row-local progress/errors retained through filtering and sorting. The client button is disabled while sending and after success to avoid duplicate submissions in the open page. Repeat the search if Prowlarr reports an expired result; check the client before retrying an uncertain network outcome. The local action is disabled when no downloadable file is provided; magnet-only results are not converted into .torrent files. If the indexer proxy redirects instead of returning a file, use the tracker page or Invia al client. Local downloads follow browser settings.
+
+Torrents are not sent to TaskFlow/JD and do not enter the sites’ MediaInfo recommendation ranking.
 
 Choose **Ricerca globale** in JSpider's toolbar to start from the current title. To open an empty search from any browser page, **right-click JSpider's extension icon → Ricerca globale**. A dedicated tab opens: the toolbar entry prefills the current title, year and media type, while the context-menu entry opens a blank form. Edit these fields as needed; specify the season for TV series.
 
