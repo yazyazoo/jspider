@@ -41,11 +41,36 @@ describe('subtitle discovery before article verification',()=>{
   expect(matchesGlobalIdentity(melania,source,variant,'Titolo Originale: Melania Rea\nGenere: Drama').matches).toBe(true);
   expect(matchesGlobalIdentity(melania,{...source,imdbId:'tt9999999'},variant,'Titolo originale: Melania Rea').matches).toBe(false);
  });
- it('keeps wrong year, numbered sequels and different full subtitles out',()=>{
-  expect(matchesSearchLabel(melania,'Melania Rea – Oltre il caso - Stagione 1 (2025)')).toBe(false);
+ it('inspects season release years but keeps movie years, numbered sequels and different full subtitles out',()=>{
+  expect(matchesSearchLabel({title:melania.title,year:melania.year,mediaKind:melania.mediaKind,profile:melania.profile,limitMbps:melania.limitMbps},'Melania Rea – Oltre il caso - Stagione 1 (2025)')).toBe(true);
+  expect(matchesSearchLabel({...query,year:'1979'},'Alien (2017) 1080p')).toBe(false);
   expect(matchesSearchLabel({...melania,title:'Melania Rea – Altro programma'},'Melania Rea – Oltre il caso - Stagione 1 (2026)')).toBe(false);
   expect(matchesSearchLabel(query,'Alien³ (1992) 1080p')).toBe(false);
   expect(matchesSearchLabel(query,'Aliens (1986) 1080p')).toBe(false);
   expect(matchesGlobalIdentity(query,{title:'Alien: Covenant',year:'2017',mediaKind:'movie',imdbId:''},variant).matches).toBe(false);
  });
+});
+
+describe('verified bilingual series titles and season release years',()=>{
+ const series:GlobalQuery={title:"L'Istituto",year:'2025',mediaKind:'tv',imdbId:'tt10946316',profile:'4k1080',limitMbps:35};
+ const source={title:"L'Istituto - The Institute",year:'2025',mediaKind:'tv' as const,imdbId:''};
+ const season={...variant,packageName:"L'Istituto - The Institute - Stagione 2 (2026) 1080p",season:2};
+ it('recognizes the localized title when the original component is explicitly documented',()=>{
+  expect(matchesGlobalIdentity(series,source,season,'Titolo Originale: The Institute\nAnno: 2025')).toEqual({matches:true,provisional:false});
+  expect(matchesGlobalIdentity(series,source,season)).toEqual({matches:false,provisional:false});
+ });
+ it('keeps same-title seasons with different release years visible but provisional when their IMDb is absent',()=>{
+  expect(matchesGlobalIdentity(series,{...source,year:'2026'},season,'Titolo originale: The Institute')).toEqual({matches:true,provisional:true});
+  expect(matchesGlobalIdentity(series,{...source,year:'2026',imdbId:'tt9999999'},season,'Titolo originale: The Institute').matches).toBe(false);
+  expect(matchesGlobalIdentity({...series,mediaKind:'movie'},{...source,year:'2026',mediaKind:'movie'}, variant,'Titolo originale: The Institute').matches).toBe(false);
+ });
+ it('does not turn a franchise/subtitle into an alias without an independently documented original title',()=>{
+  expect(matchesGlobalIdentity({...series,title:'Alien',year:'2017',mediaKind:'movie'}, {title:'Alien - Covenant',year:'2017',mediaKind:'movie',imdbId:''},variant,'Titolo originale: Alien: Covenant').matches).toBe(false);
+ });
+});
+
+it('discovers and retains future-season release years in title/year searches without requiring an IMDb ID',()=>{
+ const series:GlobalQuery={title:"L'Istituto",year:'2025',mediaKind:'tv',profile:'4k1080',limitMbps:35};
+ expect(matchesSearchLabel(series,"L'Istituto - The Institute - Stagione 2 (2026) 1080p")).toBe(true);
+ expect(matchesGlobalIdentity(series,{title:"L'Istituto - The Institute",year:'2026',mediaKind:'tv',imdbId:''},{...variant,season:2},'Titolo originale: The Institute')).toEqual({matches:true,provisional:true});
 });

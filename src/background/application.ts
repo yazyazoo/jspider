@@ -1,3 +1,4 @@
+import {handleComparison} from '../search/comparison/background';
 import { unlockSearchArticle } from '../search/article-unlock';
 import { receiveSearchProgress } from '../search/browser-transport';
 import { startGlobalSearch, getGlobalSearch, cancelGlobalSearch } from '../search/background';
@@ -137,6 +138,7 @@ function requireQuickWorkflowFollow(message: Message): FollowSeasonLogContext | 
 
 export async function handle(message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> {
   if (message.target !== 'background') throw new Error('Destinazione messaggio non valida.');
+  if (message.action?.startsWith('comparison.')) return handleComparison(message,sender);
   if (message.action === 'search.progress') return receiveSearchProgress(message.requestId, sender.tab?.id);
   if (message.action === 'search.start') return startGlobalSearch(message.query);
   if (message.action === 'search.get') return getGlobalSearch(String(message.id ?? ''));

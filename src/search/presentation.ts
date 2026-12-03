@@ -8,7 +8,7 @@ import type { GlobalOffer, SiteProgress } from './contracts';
 import type { GlobalRanking } from './selection';
 import config from './presentation.config.json';
 
-export type ResultView = 'site' | 'quality';
+export type ResultView = 'site' | 'quality' | 'resolution';
 export interface Presentation { view: ResultView; columns: number }
 export type OfferTier = 'global' | 'site' | 'alternative';
 export interface ResultGroup { id: string; name: string; offers: GlobalOffer[]; status?: SiteProgress['status']; message?: string; truncated?: boolean }
@@ -26,16 +26,32 @@ export function resultGroups(sites: readonly SiteProgress[], ranking: GlobalRank
   if (view === 'site') return sites.map(site => ({ id: site.siteId, name: site.siteName, offers: site.offers, status: site.status,
     ...(site.message ? { message: site.message } : {}), ...(site.truncated ? { truncated: true } : {}) }));
   const offers = sites.flatMap(site => site.offers);
-  const groups: ResultGroup[] = ([['global', 'Migliori globali'], ['site', 'Migliori dei singoli siti'], ['alternative', 'Altre versioni']] as const)
+  const groups: ResultGroup[] = view === 'resolution' ? resolutionGroups(offers, ranking) : ([['global', 'Migliori globali'], ['site', 'Migliori dei singoli siti'], ['alternative', 'Altre versioni']] as const)
     .map(([id,name]) => ({ id, name, offers: offers.filter(offer => !offer.metadataLocked && offerTier(offer, ranking) === id) }))
     .filter(group => group.offers.length > 0);
   const locked = offers.filter(offer => offer.metadataLocked);
   if (locked.length) groups.push({ id: 'locked', name: 'Articoli da leggere', offers: locked });
   return groups;
 }
+function resolutionGroups(offers: GlobalOffer[], ranking: GlobalRanking): ResultGroup[] {
+  const tier = (offer: GlobalOffer) => ({ global: 0, site: 1, alternative: 2 })[offerTier(offer, ranking)];
+  const visible = offers.filter(offer => !offer.metadataLocked);
+  const group = (id: string, name: string, items: GlobalOffer[]): ResultGroup => ({
+    id, name, offers: items.sort((a, b) => tier(a) - tier(b)),
+    ...(!items.length ? { message: 'Nessuna versione disponibile.' } : {}),
+  });
+  const other = visible.filter(offer => ![2160,1080].includes(offer.variant.technical.resolution ?? 0))
+    .sort((a,b) => (b.variant.technical.resolution ?? 0) - (a.variant.technical.resolution ?? 0));
+  return [
+    group('resolution-2160', '4K · 2160p', visible.filter(offer => offer.variant.technical.resolution === 2160)),
+    group('resolution-1080', '1080p', visible.filter(offer => offer.variant.technical.resolution === 1080)),
+    ...(other.length ? [{ id: 'resolution-other', name: 'Altre risoluzioni', offers: other }] : []),
+  ];
+}
 export function linkDeliveryLabels(variant: Pick<ReleaseVariant, 'links' | 'collectors' | 'unsupportedCollectors' | 'locked' | 'linksLoaded'>): string[] {
   const labels = new Set<string>();
   if (variant.links.some(link => normalizeArchiveUrl(link))) labels.add('Link diretti');
+  if(variant.links.some(link=>{const normalized=normalizeArchiveUrl(link);return normalized&&new URL(normalized).hostname==='terabytez.org';})) return [...labels];
   for (const url of [...(variant.collectors ?? []), ...(variant.unsupportedCollectors ?? [])]) {
     const interactive = resolveCollector(url);
     if (interactive) labels.add(interactive.label);

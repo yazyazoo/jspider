@@ -20,8 +20,7 @@ function variant(key: string, links: string[]): ReleaseVariant {
     technical: {
       codec: '', bitDepth: null, resolution: null, videoBitrate: null,
       overallBitrate: null, videoBytes: null, totalBytes: null, duration: null,
-      width: null, height: null, fps: null, hdr: '', category: 'unknown',
-      sourceFamily: '', provider: '', bitrateEstimated: false,
+      width: null, height: null, fps: null, hdr: '', bitrateEstimated: false,
     },
   };
 }

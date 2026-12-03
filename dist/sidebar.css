@@ -236,3 +236,5 @@ body.settings-open { overflow: hidden; }
 
 #config-file-state.connected { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 700; font-size: 13px; }
 #config-file-state.connected::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #6ce5be18; }
+
+.audio-line { display:block; font-weight:normal; }

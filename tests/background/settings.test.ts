@@ -67,6 +67,32 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('visible extension settings', () => {
+  it('mirrors aMule from the file, saves UI edits and preserves password whitespace', async () => {
+    localConfig = { amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password', custom: 'keep' };
+    storage[STORAGE_KEY] = { amuleBaseUrl: 'https://stale.example', amulePassword: 'stale' };
+    expect(await loadSettings()).toMatchObject({ amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password' });
+    expect(await settingsSummary()).toMatchObject({ amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ amulePassword: 'file-password' });
+    await updateSettings({ amuleBaseUrl: '  https://new.example/amule  ', amulePassword: '  exact password  ' });
+    expect(localConfig).toMatchObject({ amuleBaseUrl: 'https://new.example/amule', amulePassword: '  exact password  ', custom: 'keep' });
+    expect(storage[STORAGE_KEY]).toEqual(localConfig);
+    localConfig = { ...(localConfig as Record<string, unknown>), amulePassword: 'external-edit' };
+    expect(await settingsSummary()).toMatchObject({ amulePassword: 'external-edit' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ amulePassword: 'external-edit' });
+    await updateSettings({ amuleBaseUrl: '', amulePassword: '' });
+    expect(localConfig).toMatchObject({ amuleBaseUrl: '', amulePassword: '' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ amuleBaseUrl: '', amulePassword: '' });
+  });
+
+  it('does not mirror an aMule edit when writing the config fails', async () => {
+    localConfig = { amuleBaseUrl: 'https://original.example', amulePassword: 'original' };
+    await loadSettings();
+    writeFailure = true;
+    await expect(updateSettings({ amuleBaseUrl: 'https://unsaved.example', amulePassword: 'unsaved' })).rejects.toThrow('Chromium non è stato aggiornato');
+    expect(localConfig).toEqual({ amuleBaseUrl: 'https://original.example', amulePassword: 'original' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ amuleBaseUrl: 'https://original.example', amulePassword: 'original' });
+  });
+
   it('synchronizes the Prowlarr base URL from JSON, saves UI edits and supports clearing it', async () => {
     localConfig = { prowlarrBaseUrl: 'https://prowlarr.example', prowlarrApiKey: 'keep-key' };
     storage[STORAGE_KEY] = { prowlarrBaseUrl: 'https://stale.example' };
@@ -139,6 +165,8 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
@@ -169,6 +197,8 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
@@ -179,6 +209,8 @@ describe('visible extension settings', () => {
     });
     expect(storage[STORAGE_KEY]).toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
@@ -223,6 +255,8 @@ describe('visible extension settings', () => {
 
     await expect(loadSettings()).resolves.toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
@@ -254,6 +288,8 @@ describe('visible extension settings', () => {
 
     await expect(settingsSummary()).resolves.toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       configFileLinked: true,
@@ -308,6 +344,8 @@ describe('visible extension settings', () => {
 
     expect(storage[STORAGE_KEY]).toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
@@ -318,6 +356,8 @@ describe('visible extension settings', () => {
     });
     expect(result).toEqual({
       protectedExecution: true,
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
       configFileLinked: true,

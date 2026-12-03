@@ -92,7 +92,7 @@ describe('manual collector controls', () => {
     try {
       const filecrypt='https://filecrypt.cc/Container/638BC8E0AE.html';
       const current={key:'version',collectors:[filecrypt],links:[]} as unknown as ReleaseVariant;
-      const request=vi.fn().mockResolvedValue({state:'waiting',message:'Verify'});
+      const request=vi.fn().mockResolvedValue({state:'waiting' as const,message:'Verify'});
       const controller=new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved:vi.fn()});
       const card=document.createElement('article');
       controller.render(card,'article',current,true);card.querySelector('button')!.click();
@@ -145,4 +145,28 @@ describe('manual collector controls', () => {
     expect(request).toHaveBeenCalledWith('keeplinks.cancel',{url});
     expect(resolved).not.toHaveBeenCalled();
   });
+});
+
+it('does not offer a redundant unlock when the selected host already has direct links',()=>{
+ let usable=true;const request=vi.fn();const controller=new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved:vi.fn(),hasUsableDirectLinks:()=>usable});
+ const current={...variant,links:['https://terabytez.org/abcdefghijkl/Film.rar']};const card=document.createElement('article');
+ controller.render(card,'article',current,true);expect(card.querySelector('button')).toBeNull();
+ usable=false;controller.render(card,'article',current,true);expect(card.querySelector('button')?.textContent).toContain('Sblocca');expect(request).not.toHaveBeenCalled();
+});
+
+it('keeps unresolved sibling containers after one container yields links',async()=>{
+ const second=url.replace('a9ps9cd2v242z','b9ps9cd2v242z'),current={key:'multi',collectors:[url,second],links:[]} as unknown as ReleaseVariant;
+ const card=document.createElement('article'),request=vi.fn().mockResolvedValue({state:'ready',links:['https://terabytez.org/abcdefghijkl/Film.rar']});let controller:CollectorUnlockController;
+ const redraw=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
+ controller=new CollectorUnlockController({request,redraw,isActive:()=>true,hasUsableDirectLinks:v=>v.links.length>0,resolved(_identity,_key,container,links){current.links.push(...links);current.collectors=current.collectors?.filter(value=>value!==container)??[];}});
+ redraw();card.querySelector('button')!.click();await vi.waitFor(()=>expect(current.links).toHaveLength(1));
+ expect(card.querySelectorAll('button')).toHaveLength(1);expect(card.textContent).toContain('Sblocca');
+});
+it('cancels an active challenge before hiding it when original direct links become usable',async()=>{
+ const current={key:'waiting',collectors:['https://filecrypt.cc/Container/638BC8E0AE.html'],links:[]} as unknown as ReleaseVariant;
+ let usable=false;const card=document.createElement('article');const request=vi.fn(async(_action:string,_data:Record<string,unknown>)=>({state:'waiting' as const,message:'Verify'}));let controller:CollectorUnlockController;
+ const redraw=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
+ controller=new CollectorUnlockController({request,redraw,isActive:()=>true,hasUsableDirectLinks:()=>usable,resolved:vi.fn()});
+ redraw();card.querySelector('button')!.click();await vi.waitFor(()=>expect(card.textContent).toContain('Verify'));expect(controller.busy()).toBe(true);
+ usable=true;redraw();expect(controller.busy()).toBe(false);expect(card.querySelector('button')).toBeNull();expect(request.mock.calls.some(call=>call[0]==='filecrypt.cancel')).toBe(true);
 });

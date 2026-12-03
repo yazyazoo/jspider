@@ -1,4 +1,5 @@
-import type { SourceCategory, TechnicalInfo } from './models';
+import { parseAudioTracks } from './audio';
+import type { TechnicalInfo } from './models';
 
 const RESOLUTION_PROFILES = [
   { maxWidth: 640, maxHeight: 360, resolution: 360 },
@@ -47,13 +48,6 @@ function parseDuration(text: unknown): number | null {
     total += amount * (/^(?:h|o)/.test(unit) ? 3600 : /^m/.test(unit) ? 60 : 1);
   }
   return total || null;
-}
-
-function classifySource(label: string): SourceCategory {
-  if (/\b(?:untouched|remux|bdremux)\b/i.test(label)) return 'untouched';
-  if (/\bweb[ .-]?dl\b/i.test(label)) return 'source';
-  if (/\b(?:re-?encode|encode|codifica|web-?rip|bd-?rip|br-?rip|x264|x265)\b/i.test(label)) return 'encode';
-  return 'unknown';
 }
 
 export function parseTechnicalReport(report: unknown, label = '', summary = ''): TechnicalInfo {
@@ -112,21 +106,13 @@ export function parseTechnicalReport(report: unknown, label = '', summary = ''):
     /\bHDR10\b/i.test(hdrHint) ? 'HDR10' : '',
     /\bHLG\b/i.test(hdrHint) ? 'HLG' : '',
   ].filter(Boolean).join(' / ') || (/\bHDR\b/i.test(hdrHint) ? 'HDR' : /\bSDR\b/i.test(hdrHint) ? 'SDR' : '');
-  const sourceFamily = /blu[ .-]?ray|bdremux|bdrip|br-?rip/i.test(label) ? 'bluray'
-    : /\bweb[ .-]?(?:dl|rip)\b/i.test(label) ? 'web' : '';
-  const provider = /\b(?:AMZN|Amazon)\b/i.test(label) ? 'amazon'
-    : /\b(?:Netflix|NF)\b/i.test(label) ? 'netflix'
-      : /\b(?:iTunes|iT[ .-]WEB)\b/i.test(label) ? 'itunes'
-        : /\b(?:Movies Anywhere|MA[ .-]WEB)\b/i.test(label) ? 'movies-anywhere'
-          : /\b(?:DSNP|Disney)\b/i.test(label) ? 'disney'
-            : /\b(?:ATVP|Apple TV)\b/i.test(label) ? 'apple' : '';
   const fpsMatch = video['frame rate']?.match(/\d+(?:[.,]\d+)?/);
 
   return {
     codec, bitDepth: depth?.[1] ? Number(depth[1]) : null, resolution,
     width, height, videoBitrate, overallBitrate, videoBytes, totalBytes, duration,
     fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(',', '.')) : null,
-    hdr, category: classifySource(label), sourceFamily, provider,
+    hdr, audio: parseAudioTracks(String(report ?? ''), value => parseQuantity(value, 'bitrate')),
     bitrateEstimated: explicitVideoBitrate === null && videoBitrate !== null,
   };
 }

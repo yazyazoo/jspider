@@ -159,20 +159,16 @@ Sono letti anche i report AVInaptic a colonne senza parentesi o due punti e i ri
 
 - **4K + 1080p**: propone i candidati preferiti per entrambe le risoluzioni,
   quando disponibili.
-- **1080p sorgente/untouched + codifica**: propone una versione 1080p
-  sorgente/untouched e un’alternativa codificata.
 - **Scelta manuale**: non propone automaticamente; decide l’operatore.
 
 **Scarta sorgenti oltre · Mb/s totali** applica un limite al bitrate totale.
 Vuoto oppure `0` significa nessun limite. Le proposte usano i metadati
 disponibili e restano indicative; tutte le checkbox sono modificabili.
 
-All’interno della stessa risoluzione e priorità, JSpider confronta il bitrate
+All’interno della stessa risoluzione e stagione, JSpider confronta il bitrate
 della sola traccia video. Per stimare una qualità equivalente applica il fattore
 empirico AVC/H.264 `×1` e HEVC/H.265 `×2`; il bitrate totale non entra nella
-classifica e serve soltanto al limite opzionale. Le motivazioni mostrano la
-decisione in forma breve e aggiungono `Indicativa` solo in presenza di dati
-incompleti o non direttamente confrontabili.
+classifica e serve soltanto al limite opzionale. Non ci sono categorie o priorità REMUX/WEB-DL/codifica. Se manca il bitrate video e non è ricavabile da dimensione della traccia e durata, la scelta resta manuale.
 
 Ogni scheda mostra risoluzione, codec/HDR, bitrate video e totale, dimensione
 del file e della traccia video, oltre alla motivazione della proposta. Eventuali
@@ -334,3 +330,16 @@ preset, ordine task, JSON dei task, cleanup e azione finale Create/Start.
 JSpider non contiene volutamente un comando “cancella package da JD”. Se
 l’operatore abbandona una submission, la pulizia si esegue direttamente in JD o
 tramite gli strumenti amministrativi TaskFlow appropriati.
+
+## Ricerca aMule nella pagina globale
+
+Puoi entrare dalla sidebar con il titolo precompilato oppure dal clic destro sull’icona JSpider e compilare titolo/anno o ID IMDb/TMDB. Premi **Cerca su aMule** o **Cerca su aMule ITA**: entrambi usano Tutte le reti; ITA aggiunge ita solo per quel clic. Al primo uso autorizza il server e il collegamento al modulo originale. Lo spoiler mostra la WebUI live già autenticata con la nuova ricerca selezionata. Usa i suoi filtri, le schede e i pulsanti di download. **Apri / ricarica WebUI aMule** riapre l’interfaccia senza avviare altre ricerche. In caso di esito incerto controlla le schede già presenti prima di ripetere l’avvio.
+
+## Filtrare le stagioni
+
+Nella fase 2 della sidebar i flag **Stagioni** mostrano S01, S02 e così via, inizialmente tutti attivi. Disattiva una stagione per escluderne versioni, proposte e invio a entrambi i rami workflow. **Tutte** riabilita le stagioni. Le proposte automatiche si ricalcolano per le stagioni ammesse; le scelte manuali ancora ammesse vengono conservate.
+
+Gli stessi flag sono disponibili nello spoiler **Siti** della Ricerca globale, per Card e Tabella: le stagioni escluse non partecipano al confronto e non vengono importate nella raccolta. I filtri restano durante riletture, ringraziamenti e cambi vista; si azzerano cambiando articolo o avviando una nuova ricerca. Nuove stagioni caricate progressivamente partono attive. I dati senza stagione hanno il flag **Non identificata** quando sono presenti anche stagioni identificate. Il campo **Stagione** delle query Prowlarr/aMule rimane indipendente.
+
+### Confrontare prima di creare il workflow
+Nella fase 2, **Confronta con altri siti** conserva le versioni spuntate come riferimento e cerca alternative per le stesse stagioni e risoluzioni. Autorizza solo i ringraziamenti necessari ai MediaInfo degli articoli corrispondenti, con eventuali crediti del sito. Valuta il riepilogo aggiornato, usa **Usa miglioramenti** oppure modifica i flag e premi **Importa nella raccolta**. Completa il workflow nella pagina JSpider della medesima scheda. Il confronto non avvia download o workflow. [Regole, limiti e interruzione](global-search.it.md#confrontare-le-versioni-della-sidebar).

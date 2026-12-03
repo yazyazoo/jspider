@@ -18,8 +18,9 @@ export function matchesSearchLabel(query: GlobalQuery, label: string): boolean {
     || subtitleBaseAliases(reference.title, query.mediaKind).some(alias => candidate.aliases.includes(alias));
   if (!exact && !subtitle) return false;
   if (candidate.year && query.year && candidate.year !== query.year
-    && !(query.mediaKind === 'tv' && query.season !== undefined
-      && (!candidate.seasons.length || candidate.seasons.includes(query.season)))) return false;
+    && !(query.mediaKind === 'tv' && ((query.season !== undefined
+      && (!candidate.seasons.length || candidate.seasons.includes(query.season)))
+      || candidate.seasons.length > 0))) return false;
   if (candidate.seasons.length && query.mediaKind !== 'tv') return false;
   return query.mediaKind !== 'tv' || query.season === undefined
     || !candidate.seasons.length || candidate.seasons.includes(query.season);
@@ -31,9 +32,12 @@ export function matchesGlobalIdentity(query: GlobalQuery,
   const reject = { matches: false, provisional: false };
   const seasons = variant.season !== undefined ? [variant.season]
     : identityFromLabel(variant.packageName, query.mediaKind).seasons;
+  const sameImdb = Boolean(query.imdbId && query.imdbId === snapshot.imdbId);
   const yearConflict = Boolean(query.year && snapshot.year && query.year !== snapshot.year);
+  // A known-season release may use its release year instead of the series debut: retain it as provisional.
+  const provisionalSeasonYear=query.mediaKind==='tv'&&seasons.length>0;
   // Series metadata often uses its debut year, whereas season releases use the season year.
-  if (yearConflict && !(query.mediaKind === 'tv' && query.season !== undefined
+  if (yearConflict && !sameImdb && !provisionalSeasonYear && !(query.mediaKind === 'tv' && query.season !== undefined
     && seasons.includes(query.season))) return reject;
   if (snapshot.mediaKind && query.mediaKind !== snapshot.mediaKind) return reject;
   if (query.imdbId && snapshot.imdbId && query.imdbId !== snapshot.imdbId) return reject;
@@ -44,6 +48,6 @@ export function matchesGlobalIdentity(query: GlobalQuery,
   if (query.mediaKind === 'movie' && seasons.length) return reject;
   if (query.mediaKind === 'tv' && query.season !== undefined
     && seasons.length && !seasons.includes(query.season)) return reject;
-  return { matches: true, provisional: yearConflict || !snapshot.year || !snapshot.mediaKind
-    || (query.mediaKind === 'tv' && (query.season === undefined || !seasons.length)) };
+  return { matches: true, provisional: ((!sameImdb && (yearConflict || !snapshot.year)) || !snapshot.mediaKind)
+    || (query.mediaKind === 'tv' && !seasons.length) };
 }

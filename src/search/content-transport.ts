@@ -1,3 +1,4 @@
+import {exactArticleIdentity} from './comparison/targets';
 import type { PageSnapshot } from '../domain/models';
 import { identityFromLabel } from '../domain/release-identity';
 import { domText } from '../domain/text-report';
@@ -7,7 +8,7 @@ import { matchesGlobalIdentity } from './identity';
 import { searchSite } from './providers';
 import config from './config.json';
 
-type Request = { action?: string; siteId?: string; url?: string; query?: GlobalQuery; expectedQuery?: GlobalQuery; requestId?: string; thank?: boolean; expandContainer?: boolean; variantKeys?: string[] };
+type Request = { action?: string; siteId?: string; url?: string; query?: GlobalQuery; expectedQuery?: GlobalQuery; requestId?: string; requireExactIdentity?: boolean; thank?: boolean; expandContainer?: boolean; variantKeys?: string[] };
 const active = new Map<string, AbortController>();
 function withTitleAliases(snapshot: PageSnapshot, document: Document): PageSnapshot {
   return { ...snapshot, titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || 'movie', domText(document.body), snapshot.imdbId).aliases };
@@ -56,11 +57,12 @@ export async function handleSearchContent(message: Request, currentOrigin: strin
     const snapshot = withTitleAliases(site.article.readPage(page.document, url), page.document);
     if (!message.thank) return snapshot;
     const keys = message.variantKeys ?? [];
+    if(message.requireExactIdentity && (!message.expectedQuery || !snapshot.variants.some(variant=>(keys.includes(variant.key)||message.expandContainer)&&exactArticleIdentity(message.expectedQuery!,snapshot,variant))))throw new Error('Identità non certa alla rilettura: nessun ringraziamento automatico.');
     if (!keys.length) throw new Error('Seleziona la versione da ringraziare.');
     if (keys.some(key => !snapshot.variants.some(variant => variant.key === key))) {
       if (message.expandContainer && snapshot.thanksMode === 'validate-selection' && snapshot.variants.length
         && snapshot.variants.every(variant => !variant.locked)) {
-        if (!message.expectedQuery || snapshot.variants.some(variant => !matchesGlobalIdentity(message.expectedQuery!, snapshot, variant).matches)) {
+        if (!message.expectedQuery || !snapshot.variants.some(variant => matchesGlobalIdentity(message.expectedQuery!, snapshot, variant).matches)) {
           throw new Error('Identità dell’articolo cambiata: ripeti la ricerca.');
         }
         return { context: snapshot, thanks: { thanked: [], already: keys, failed: [],

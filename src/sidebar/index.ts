@@ -1,3 +1,6 @@
+import type {GlobalQuery} from '../search/contracts';
+import {SeasonFilter} from '../ui/season-filter';
+import {selectArchiveLinks} from '../domain/archive-links';
 import { initializeSettingsPanel, renderConfigFileLink } from './settings-panel';
 import { createMediaIdField } from '../ui/media-id-field';
 import { runWorkflowOperation } from '../workflow-runner/client';
@@ -51,6 +54,7 @@ import { renderCandidateCards } from './candidates';
 import { applyPhaseValidity, resolvePhaseValidity } from './phase-validation';
 import {
   fillSettingsFields,
+  assertCompatibleSettingsFields,
   readSettingsFields,
   type SettingsFields,
 } from './settings-form';
@@ -133,6 +137,7 @@ const bitrateLimitState = createBitrateLimitState({
 const collectorUnlock = new CollectorUnlockController({
   request: (action, data) => background(action, data),
   redraw: () => renderVersions(),
+  hasUsableDirectLinks: variant => {const hosts=selectedHosts();return hosts.length>0&&hosts.every(host=>selectArchiveLinks(variant.links,[host]).length>0);},
   isActive: (identity, key) => snapshot?.sourceUrl === identity && selectedKeys.includes(key) && !createMode.locked,
   resolved(identity, key, url, links) {
     if (snapshot?.sourceUrl !== identity || !selectedKeys.includes(key)) return;
@@ -274,14 +279,22 @@ function settingsFields(): SettingsFields {
     tmdbCredential: input('tmdb-token'),
     omdbApiKey: input('omdb-api-key'),
     mdblistApiKey: input('mdblist-api-key'),
+    amuleBaseUrl: input('amule-url'),
+    amulePassword: input('amule-password'),
     prowlarrBaseUrl: input('prowlarr-url'),
     prowlarrApiKey: input('prowlarr-api-key'),
   };
 }
 
+const seasonFilter=new SeasonFilter(element('season-filter'),()=>renderVersions());
+function scopedVariants(): ReleaseVariant[] {
+  const variants=snapshot?.variants??[];
+  seasonFilter.update(snapshot?collectionId??snapshot.siteId+':'+snapshot.sourceUrl:'',variants,createMode.locked);
+  return seasonFilter.filter(variants);
+}
 function selectedVariants(): ReleaseVariant[] {
   const selected = new Set(selectedKeys);
-  return snapshot?.variants.filter((variant) => selected.has(variant.key)) ?? [];
+  return scopedVariants().filter((variant) => selected.has(variant.key));
 }
 
 function selectedHosts(): Array<'filestore.me' | 'terabytez.org'> {
@@ -386,7 +399,7 @@ async function refreshFollowPreparation(): Promise<FollowPreparationResponse | n
     if (historicalHosts) {
       input('filestore').checked = historicalHosts.includes('filestore.me');
       input('terabytez').checked = historicalHosts.includes('terabytez.org');
-      renderCreateState();
+      renderVersions();
       return null;
     }
     return result;
@@ -397,13 +410,14 @@ async function refreshFollowPreparation(): Promise<FollowPreparationResponse | n
 
 function recommendation() {
   return recommendVersions(
-    snapshot?.variants ?? [],
+    scopedVariants(),
     select('profile').value as RecommendationProfile,
     input('limit').value === '' ? null : Number(input('limit').value),
   );
 }
 
 function renderVersions(): void {
+  const variants=scopedVariants();
   const container = element<HTMLDivElement>('versions');
   container.replaceChildren();
   const thanksPresentation = resolveThanksPresentation(snapshot?.thanksMode);
@@ -432,11 +446,11 @@ function renderVersions(): void {
   }
   const proposal = recommendation();
   selectedKeys = reconcileSelection(
-    selectedKeys, explicitlyAdjusted, snapshot?.variants.map((variant) => variant.key) ?? [], proposal.keys,
+    selectedKeys, explicitlyAdjusted, variants.map((variant) => variant.key), proposal.keys,
   );
   const selected = new Set(selectedKeys);
   collectorUnlock.synchronize(snapshot?.sourceUrl ?? '', selected);
-  for (const variant of snapshot?.variants ?? []) {
+  for (const variant of variants) {
     const card = document.createElement('article');
     card.className = 'version-card';
     const label = document.createElement('label');
@@ -475,7 +489,7 @@ function renderVersions(): void {
     collectorUnlock.render(card, snapshot?.sourceUrl ?? '', variant, selected.has(variant.key));
     container.append(card);
   }
-  element('recommendation-notes').textContent = proposal.notes.join(' ');
+  element('recommendation-notes').textContent = !variants.length && snapshot?.variants.length ? 'Nessuna versione nelle stagioni selezionate.' : proposal.notes.join(' ');
   selectionThanksButton.disabled = (!snapshot?.supportsThanks && snapshot?.thanksMode !== 'validate-selection') || !selectedKeys.length;
   const links = selectedVariants().flatMap((variant) => variant.links);
   element('filestore-count').textContent = `· ${links.filter((link) => new URL(link).hostname === 'filestore.me').length}`;
@@ -636,6 +650,9 @@ function workflowPassword(): string {
 }
 
 function renderCreateState(): void {
+  element('compare-sites-control').hidden=Boolean(collectionId);
+  input('compare-sites').disabled=createMode.locked||!snapshot||!selectedVariants().length;
+  if(snapshot)seasonFilter.update(collectionId??snapshot.siteId+':'+snapshot.sourceUrl,snapshot.variants,createMode.locked);
   applyCreateModeView(createMode, {
     quickPanel: element('quick-panel'),
     taskflowPanel: element('taskflow-panel'),
@@ -723,8 +740,8 @@ function settingsFeedback(message: string, error = false): void {
 }
 
 function applySettingsSummary(summary: SettingsSummary): void {
+  fillSettingsFields(summary, settingsFields());
   settings = summary;
-  fillSettingsFields(settings, settingsFields());
   input('protected-execution').checked = settings.protectedExecution;
   input('emby-url').value = settings.embyBaseUrl;
   input('emby-token').value = settings.embyToken;
@@ -767,7 +784,19 @@ element('global-search').addEventListener('click', () => {
   const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
     && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
   const params = new URLSearchParams({ title: input('title').value, year: input('year').value, mediaKind: select('kind').value, profile: select('profile').value, limitMbps: input('limit').value || '0', identifier: input('media-id').value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? '' : '' });
+  const exclusions=seasonFilter.getExclusions();if(exclusions.length)params.set('seasonExclusions',JSON.stringify(exclusions));
   void chrome.tabs.create({ url: chrome.runtime.getURL('search.html?' + params.toString()) });
+});
+element('compare-sites').addEventListener('click',()=>{
+  if(!snapshot||createMode.locked||collectionId)return;
+  const button=input('compare-sites');button.disabled=true;
+  const sameTitle=input('title').value.trim()===snapshot.title.trim()&&input('year').value.trim()===snapshot.year&&select('kind').value===snapshot.mediaKind;
+  const validated=metadata?.mode==='validated'?metadata:null;
+  const candidate=validated?candidates.find(candidate=>candidate.id===validated.id&&candidate.mediaKind===validated.mediaKind):undefined;
+  const imdbId=candidate?.imdbUrl.match(/\/title\/(tt\d+)/)?.[1]||(sameTitle?snapshot.imdbId:'');
+  const query:GlobalQuery={title:input('title').value.trim(),year:input('year').value.trim(),mediaKind:select('kind').value as GlobalQuery['mediaKind'],profile:select('profile').value as GlobalQuery['profile'],limitMbps:Number(input('limit').value)||0,...(imdbId?{imdbId}:{})};
+  void background('comparison.open',{query,snapshot,keys:selectedVariants().map(variant=>variant.key),seasonExclusions:seasonFilter.getExclusions()})
+    .catch(reason=>status(reason.message,true)).finally(renderCreateState);
 });
 element('refresh').addEventListener('click', () => void readSnapshot('refresh').catch((reason) => status(reason.message, true)));
 select('profile').addEventListener('change', () => { explicitlyAdjusted = false; renderVersions(); });
@@ -780,7 +809,7 @@ input('limit').addEventListener('input', () => {
 });
 for (const id of ['filestore', 'terabytez']) input(id).addEventListener('input', () => {
   adoptHistoricalHostsOnNextPreparation = false;
-  renderCreateState();
+  renderVersions();
 });
 input('workflow-name').addEventListener('input', renderCreateState);
 input('autodownload').addEventListener('change', renderCreateState);
@@ -877,6 +906,7 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
   save.textContent = 'Salvataggio…';
   settingsFeedback('Salvataggio in config.local.json…');
   void (async () => {
+    assertCompatibleSettingsFields(settings, settingsFields());
     const visibleSettings = readSettingsFields(settingsFields());
     const baseUrl = normalizeTaskFlowBaseUrl(visibleSettings.taskflowBaseUrl.trim());
     const url = new URL(baseUrl);

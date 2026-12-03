@@ -1,3 +1,126 @@
+// src/domain/season-filter.ts
+function seasonOf(value) {
+  const season = value && typeof value === "object" ? value.season : void 0;
+  return typeof season === "number" && Number.isInteger(season) && season >= 0 ? season : null;
+}
+function availableSeasons(items) {
+  const seasons = [...new Set(items.map(seasonOf))];
+  return seasons.some((season) => season !== null) ? seasons.sort((a, b) => a === null ? 1 : b === null ? -1 : a - b) : [];
+}
+function seasonLabel(season) {
+  return season === null ? "Non identificata" : "S" + String(season).padStart(2, "0");
+}
+function readSeasonExclusions(value) {
+  if (value === void 0) return [];
+  if (!Array.isArray(value) || value.some((season) => season !== null && (typeof season !== "number" || !Number.isSafeInteger(season) || season < 0))) throw new Error("Filtro stagioni non valido.");
+  return [...new Set(value)];
+}
+
+// src/ui/season-filter.ts
+var SeasonFilter = class {
+  constructor(root, changed) {
+    this.root = root;
+    this.changed = changed;
+    root.hidden = true;
+  }
+  root;
+  changed;
+  identity = "";
+  excluded = /* @__PURE__ */ new Set();
+  signature = "";
+  disabled = false;
+  getExclusions() {
+    return [...this.excluded];
+  }
+  restore(identity, excluded) {
+    this.identity = identity;
+    this.excluded = new Set(readSeasonExclusions(excluded));
+    this.signature = "";
+  }
+  allows(item) {
+    return !this.excluded.has(seasonOf(item));
+  }
+  filter(items) {
+    return items.filter((item) => this.allows(item));
+  }
+  update(identity, items, disabled = false) {
+    if (this.identity !== identity) {
+      this.identity = identity;
+      this.excluded.clear();
+    }
+    this.disabled = disabled;
+    const seasons = availableSeasons(items);
+    if (!seasons.length && items.length && this.excluded.size) seasons.push(null);
+    const signature = JSON.stringify([identity, seasons, seasons.map((s) => !this.excluded.has(s)), disabled]);
+    if (this.signature === signature) return;
+    this.signature = signature;
+    const focused = this.root.ownerDocument.activeElement instanceof HTMLElement ? this.root.ownerDocument.activeElement.dataset.season : void 0;
+    this.root.hidden = !seasons.length;
+    this.root.replaceChildren();
+    if (!seasons.length) return;
+    const doc = this.root.ownerDocument, fieldset = doc.createElement("fieldset"), legend = doc.createElement("legend");
+    fieldset.className = "season-filter";
+    fieldset.disabled = disabled;
+    legend.textContent = "Stagioni";
+    fieldset.append(legend);
+    for (const season of seasons) {
+      const label = doc.createElement("label"), box = doc.createElement("input");
+      box.type = "checkbox";
+      box.dataset.season = season === null ? "unknown" : String(season);
+      box.checked = !this.excluded.has(season);
+      label.className = "season-choice";
+      label.append(box, doc.createTextNode(seasonLabel(season)));
+      box.addEventListener("change", () => {
+        if (this.disabled) return;
+        if (box.checked) this.excluded.delete(season);
+        else this.excluded.add(season);
+        this.signature = "";
+        this.update(this.identity, items, this.disabled);
+        this.changed();
+      });
+      fieldset.append(label);
+    }
+    const all = doc.createElement("button");
+    all.type = "button";
+    all.className = "secondary season-all";
+    all.textContent = "Tutte";
+    all.title = "Mostra e confronta tutte le stagioni";
+    all.disabled = !this.excluded.size;
+    all.addEventListener("click", () => {
+      if (this.disabled) return;
+      this.excluded.clear();
+      this.signature = "";
+      this.update(this.identity, items, this.disabled);
+      this.changed();
+    });
+    fieldset.append(all);
+    this.root.append(fieldset);
+    if (focused !== void 0) [...this.root.querySelectorAll("[data-season]")].find((box) => box.dataset.season === focused)?.focus({ preventScroll: true });
+  }
+};
+
+// src/domain/archive-links.ts
+var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
+function normalizeArchiveUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
+    const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
+    const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
+    if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
+      return null;
+    }
+    return directArchive || bareFileId ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+function selectArchiveLinks(values, hosts) {
+  const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
+  return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
+}
+
 // src/sidebar/settings-panel.ts
 function initializeSettingsPanel({ panel, opener, close, background: background2 }) {
   const root = panel.ownerDocument;
@@ -186,28 +309,6 @@ async function runInWorkflowTab(action, data) {
   }
 }
 
-// src/domain/archive-links.ts
-var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
-function normalizeArchiveUrl(value) {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
-    const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
-    const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
-    if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
-      return null;
-    }
-    return directArchive || bareFileId ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-function selectArchiveLinks(values, hosts) {
-  const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
-  return [...new Set(values.map(normalizeArchiveUrl).filter((value) => value !== null))].filter((value) => selected.has(new URL(value).hostname));
-}
-
 // src/collectors/filecrypt/config.json
 var config_default = {
   origins: [
@@ -385,6 +486,16 @@ var CollectorUnlockController = class {
       notice.textContent = labels[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
       card.append(notice);
     }
+    const recoveredAny = [...this.completed.values()].some((result) => result.identity === identity && result.variantKey === variant.key);
+    if (this.dependencies.hasUsableDirectLinks?.(variant) && !recoveredAny) {
+      for (const [key, entry] of this.entries) {
+        if (entry.identity !== identity || entry.variantKey !== variant.key) continue;
+        this.stopPolling(key);
+        this.entries.delete(key);
+        void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+      }
+      return;
+    }
     const collectors = [...new Map((variant.collectors ?? []).flatMap((value) => {
       const collector = resolveCollector(value);
       return collector ? [[collector.url, collector]] : [];
@@ -550,123 +661,69 @@ function resolveArchivePassword(variants, manualValue) {
   return { value: "", source: "empty", conflict: false };
 }
 
-// src/domain/recommendations.ts
-var priority = { untouched: 3, source: 2, encode: 1, unknown: 0 };
-function emptyRecommendation() {
-  return { keys: [], reasons: {}, notes: [], comparisons: [] };
+// src/domain/video-comparison.ts
+function videoBitrate(info) {
+  return info.videoBitrate && info.videoBitrate > 0 ? info.videoBitrate : info.videoBytes && info.duration && info.duration > 0 ? info.videoBytes * 8 / info.duration : 0;
 }
+function totalBitrate(info) {
+  return info.overallBitrate && info.overallBitrate > 0 ? info.overallBitrate : info.totalBytes && info.duration && info.duration > 0 ? info.totalBytes * 8 / info.duration : 0;
+}
+function equivalentVideoBitrate(info) {
+  return videoBitrate(info) * (/^(?:HEVC|H\.?265)$/i.test(info.codec.trim()) ? 2 : 1);
+}
+
+// src/domain/recommendations.ts
+var empty = () => ({ keys: [], reasons: {}, notes: [], comparisons: [] });
+var textRate = (rate) => (rate / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " Mb/s";
 function recommendVersions(variants, profile = "4k1080", limitMbps = 0) {
-  const result = emptyRecommendation();
-  if (profile === "manual") return result;
+  const result = empty();
+  if (profile === "manual")
+    return result;
   if (variants.some((variant) => Number.isInteger(variant.season))) {
-    const seasons = [...new Set(variants.map((variant) => variant.season ?? null))];
-    for (const season of seasons) {
-      const group = variants.filter((variant) => (variant.season ?? null) === season).map((variant) => {
-        const { season: _season, ...withoutSeason } = variant;
-        return withoutSeason;
-      });
+    for (const season of new Set(variants.map((variant) => variant.season ?? null))) {
+      const group = variants.filter((variant) => (variant.season ?? null) === season).map(({ season: _season, ...variant }) => variant);
       const proposal = recommendVersions(group, profile, limitMbps);
       result.keys.push(...proposal.keys);
       Object.assign(result.reasons, proposal.reasons);
-      result.comparisons.push(...proposal.comparisons.map((comparison) => ({ ...comparison, season })));
-      result.notes.push(...proposal.notes.map((note) => `${season === null ? "" : `Stagione ${season} \xB7 `}${note}`));
+      result.comparisons.push(...proposal.comparisons.map((item) => ({ ...item, season })));
+      result.notes.push(...proposal.notes.map((note) => (season === null ? "" : "Stagione " + season + " \xB7 ") + note));
     }
     return result;
   }
   const unlimited = limitMbps === null || String(limitMbps).trim() === "" || Number(limitMbps) === 0;
-  const tier = (variant) => priority[variant.technical.category];
-  const videoRate = (variant) => variant.technical.videoBitrate ?? (variant.technical.videoBytes !== null && variant.technical.duration !== null ? variant.technical.videoBytes * 8 / variant.technical.duration : 0);
-  const codecFamily = (codec) => {
-    if (/^(?:HEVC|H\.?265)$/i.test(codec.trim())) return "hevc";
-    if (/^(?:AVC|H\.?264)$/i.test(codec.trim())) return "avc";
-    return "other";
-  };
-  const equivalentVideoRate = (variant) => videoRate(variant) * (codecFamily(variant.technical.codec) === "hevc" ? 2 : 1);
-  const totalRate = (variant) => variant.technical.overallBitrate ?? (variant.technical.totalBytes !== null && variant.technical.duration !== null ? variant.technical.totalBytes * 8 / variant.technical.duration : 0);
-  const withinLimit = (variant) => unlimited || totalRate(variant) > 0 && totalRate(variant) <= Number(limitMbps) * 1e6;
-  const rateText = (rate) => `${(rate / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 })} Mb/s`;
-  const comparisonText = (variant) => {
-    const rate = videoRate(variant);
-    const family = codecFamily(variant.technical.codec);
-    if (family === "hevc") return `HEVC ${rateText(rate)} \xB7 equiv. AVC ${rateText(equivalentVideoRate(variant))}`;
-    if (family === "avc") return `AVC ${rateText(rate)}`;
-    return `${variant.technical.codec || "Codec \u2014"} ${rateText(rate)}`;
-  };
-  const choose = (list, group, resolution, selected) => {
-    if (!list.length) {
-      if (selected) result.notes.push(`${group}: nessuna versione disponibile.`);
-      return;
-    }
-    const eligible = list.filter(withinLimit);
-    for (const variant of list) {
-      if (!withinLimit(variant)) {
-        result.reasons[variant.key] = totalRate(variant) > 0 ? "Esclusa: bitrate totale oltre il limite." : "Esclusa: bitrate totale non disponibile.";
-      }
-    }
-    if (!eligible.length) {
-      result.notes.push(`${group}: nessuna candidata con bitrate totale verificabile entro soglia.`);
-      return;
-    }
-    const highestTier = Math.max(...eligible.map(tier));
-    const pool = eligible.filter((variant) => tier(variant) === highestTier);
-    const ranked = pool.slice().sort((left, right) => equivalentVideoRate(right) - equivalentVideoRate(left) || (right.technical.bitDepth ?? 0) - (left.technical.bitDepth ?? 0) || videoRate(left) - videoRate(right) || left.key.localeCompare(right.key));
-    const best = ranked[0];
-    if (!best) return;
-    const technical = pool.map((variant) => variant.technical);
-    const issues = [];
-    if (technical.some((item) => !item.codec || !item.bitDepth || !item.videoBitrate || !item.duration)) {
-      issues.push("dati incompleti");
-    }
-    if (technical.some((item) => item.bitrateEstimated)) issues.push("bitrate stimato");
-    if (highestTier === 0) issues.push("sorgente non riconosciuta");
-    const differs = (field) => new Set(
-      technical.map((item) => item[field] ?? "")
-    ).size > 1;
-    if (differs("codec") && technical.some((item) => codecFamily(item.codec) === "other")) {
-      issues.push("codec non confrontabili");
-    }
-    if (differs("bitDepth")) issues.push("bit depth diversa");
-    if (differs("hdr")) issues.push("HDR/SDR");
-    if (differs("sourceFamily") || differs("provider")) issues.push("sorgenti diverse");
-    const spread = (field) => {
-      const values = technical.map((item) => item[field]).filter((value) => value !== null && value > 0);
-      return values.length > 1 && Math.max(...values) / Math.min(...values) > 1.02;
-    };
-    if (spread("duration")) issues.push("durata diversa");
-    if (spread("width") || spread("height") || spread("fps")) issues.push("dimensioni/FPS diversi");
-    const uncertain = issues.length > 0;
-    const singleText = {
-      untouched: "priorit\xE0 REMUX",
-      source: "unica versione WEB-DL",
-      encode: "unica versione codificata",
-      unknown: "unica candidata"
-    }[best.technical.category];
-    const prefix = selected ? "Proposta" : `Candidata ${group}`;
-    const decision = pool.length > 1 ? videoRate(best) > 0 ? comparisonText(best) : "bitrate video non disponibile" : singleText;
-    let reason = `${prefix}: ${decision}.`;
-    if (uncertain) reason += ` Indicativa: ${issues.join(" \xB7 ")}.`;
-    result.reasons[best.key] = reason;
-    for (const variant of eligible) {
-      if (variant === best) continue;
-      result.reasons[variant.key] = tier(variant) < highestTier ? highestTier >= priority.source ? "Alternativa: priorit\xE0 inferiore alla sorgente/REMUX." : "Alternativa: priorit\xE0 inferiore." : videoRate(variant) > 0 ? `Alternativa: ${comparisonText(variant)}.` : "Alternativa: bitrate video non disponibile.";
-    }
-    result.comparisons.push({ resolution, key: best.key, uncertain, selected, group });
-    if (selected) result.keys.push(best.key);
-  };
-  const profileResolutions = profile === "4k1080" ? [2160, 1080] : [1080];
-  const resolutions = [.../* @__PURE__ */ new Set([
-    ...variants.map((variant) => variant.technical.resolution).filter((value) => value !== null && value > 0),
-    ...profileResolutions
-  ])].sort((left, right) => right - left);
+  const resolutions = [.../* @__PURE__ */ new Set([2160, 1080, ...variants.map((v) => v.technical.resolution).filter((value) => value !== null && value > 0)])].sort((a, b) => b - a);
   for (const resolution of resolutions) {
-    const list = variants.filter((variant) => variant.technical.resolution === resolution);
-    const group = resolution === 2160 ? "4K" : `${resolution}p`;
-    if (profile === "1080dual" && resolution === 1080) {
-      choose(list.filter((variant) => ["source", "untouched"].includes(variant.technical.category)), "1080 sorgente/untouched", resolution, true);
-      choose(list.filter((variant) => variant.technical.category === "encode"), "1080 codifica", resolution, true);
-    } else {
-      choose(list, group, resolution, profile === "4k1080" && [2160, 1080].includes(resolution));
+    const group = resolution === 2160 ? "4K" : resolution + "p", selected = [2160, 1080].includes(resolution);
+    const list = variants.filter((v) => v.technical.resolution === resolution);
+    if (!list.length) {
+      if (selected)
+        result.notes.push(group + ": nessuna versione disponibile.");
+      continue;
     }
+    const eligible = list.filter((v) => {
+      const total = totalBitrate(v.technical);
+      if (!unlimited && (!total || total > Number(limitMbps) * 1e6)) {
+        result.reasons[v.key] = total ? "Esclusa: bitrate totale oltre il limite." : "Esclusa: bitrate totale non disponibile.";
+        return false;
+      }
+      if (!videoBitrate(v.technical)) {
+        result.reasons[v.key] = "Bitrate video non disponibile: scelta manuale.";
+        return false;
+      }
+      return true;
+    }).sort((a, b) => equivalentVideoBitrate(b.technical) - equivalentVideoBitrate(a.technical) || a.key.localeCompare(b.key));
+    const best = eligible[0];
+    if (!best) {
+      result.notes.push(group + ": nessuna candidata confrontabile entro soglia.");
+      continue;
+    }
+    for (const variant of eligible) {
+      const actual = videoBitrate(variant.technical), equivalent = equivalentVideoBitrate(variant.technical);
+      result.reasons[variant.key] = (variant === best ? selected ? "Proposta: " : "Candidata " + group + ": " : "Alternativa: ") + (variant.technical.codec || "Video") + " " + textRate(actual) + (equivalent !== actual ? " \xB7 equiv. AVC " + textRate(equivalent) : "") + (variant.technical.bitrateEstimated ? " \xB7 bitrate stimato." : ".");
+    }
+    result.comparisons.push({ resolution, key: best.key, uncertain: best.technical.bitrateEstimated, selected, group });
+    if (selected)
+      result.keys.push(best.key);
   }
   return result;
 }
@@ -1374,12 +1431,21 @@ function applyPhaseValidity(validity, sections) {
 }
 
 // src/sidebar/settings-form.ts
+function assertCompatibleSettingsFields(settings2, fields) {
+  const values = settings2;
+  if (!values || typeof values !== "object" || Object.keys(fields).some((key) => typeof values[key] !== "string")) {
+    throw new Error("La pagina JSpider e il background non sono allineati. Ricarica JSpider nella pagina Estensioni del browser, poi aggiorna la pagina del sito e riapri JSpider. I valori digitati non sono stati sostituiti.");
+  }
+}
 function fillSettingsFields(settings2, fields) {
+  assertCompatibleSettingsFields(settings2, fields);
   fields.taskflowBaseUrl.value = settings2.taskflowBaseUrl;
   fields.taskflowToken.value = settings2.taskflowToken;
   fields.tmdbCredential.value = settings2.tmdbCredential;
   fields.omdbApiKey.value = settings2.omdbApiKey;
   fields.mdblistApiKey.value = settings2.mdblistApiKey;
+  fields.amuleBaseUrl.value = settings2.amuleBaseUrl;
+  fields.amulePassword.value = settings2.amulePassword;
   fields.prowlarrBaseUrl.value = settings2.prowlarrBaseUrl;
   fields.prowlarrApiKey.value = settings2.prowlarrApiKey;
 }
@@ -1390,9 +1456,17 @@ function readSettingsFields(fields) {
     tmdbCredential: fields.tmdbCredential.value,
     omdbApiKey: fields.omdbApiKey.value,
     mdblistApiKey: fields.mdblistApiKey.value,
+    amuleBaseUrl: fields.amuleBaseUrl.value,
+    amulePassword: fields.amulePassword.value,
     prowlarrBaseUrl: fields.prowlarrBaseUrl.value,
     prowlarrApiKey: fields.prowlarrApiKey.value
   };
+}
+
+// src/ui/audio-summary.ts
+function formatAudioTrack(track) {
+  const language = /^(?:italian|italiano|ita|it)$/i.test(track.language) ? "ITA" : /^(?:english|inglese|eng|en)$/i.test(track.language) ? "ENG" : track.language;
+  return [language || "Lingua \u2014", track.codec || "Formato \u2014", track.channels ? track.channels + " ch" : "", track.bitrate ? (track.bitrate / 1e3).toLocaleString("it-IT", { maximumFractionDigits: 0 }) + " kb/s" : ""].filter(Boolean).join(" \xB7 ");
 }
 
 // src/sidebar/technical-summary.ts
@@ -1443,6 +1517,12 @@ function renderTechnicalSummary(document2, technical) {
     strong.textContent = line;
     paragraph.append(strong);
   });
+  for (const track of technical.audio ?? []) {
+    const line = document2.createElement("span");
+    line.className = "audio-line";
+    line.textContent = "Audio: " + formatAudioTrack(track);
+    paragraph.append(line);
+  }
   return paragraph;
 }
 function declaredResolution(label) {
@@ -1968,6 +2048,10 @@ var bitrateLimitState = createBitrateLimitState({
 var collectorUnlock = new CollectorUnlockController({
   request: (action, data) => background(action, data),
   redraw: () => renderVersions(),
+  hasUsableDirectLinks: (variant) => {
+    const hosts = selectedHosts();
+    return hosts.length > 0 && hosts.every((host) => selectArchiveLinks(variant.links, [host]).length > 0);
+  },
   isActive: (identity, key) => snapshot?.sourceUrl === identity && selectedKeys.includes(key) && !createMode.locked,
   resolved(identity, key, url, links) {
     if (snapshot?.sourceUrl !== identity || !selectedKeys.includes(key)) return;
@@ -2101,13 +2185,21 @@ function settingsFields() {
     tmdbCredential: input("tmdb-token"),
     omdbApiKey: input("omdb-api-key"),
     mdblistApiKey: input("mdblist-api-key"),
+    amuleBaseUrl: input("amule-url"),
+    amulePassword: input("amule-password"),
     prowlarrBaseUrl: input("prowlarr-url"),
     prowlarrApiKey: input("prowlarr-api-key")
   };
 }
+var seasonFilter = new SeasonFilter(element("season-filter"), () => renderVersions());
+function scopedVariants() {
+  const variants = snapshot?.variants ?? [];
+  seasonFilter.update(snapshot ? collectionId ?? snapshot.siteId + ":" + snapshot.sourceUrl : "", variants, createMode.locked);
+  return seasonFilter.filter(variants);
+}
 function selectedVariants() {
   const selected = new Set(selectedKeys);
-  return snapshot?.variants.filter((variant) => selected.has(variant.key)) ?? [];
+  return scopedVariants().filter((variant) => selected.has(variant.key));
 }
 function selectedHosts() {
   return [
@@ -2210,7 +2302,7 @@ async function refreshFollowPreparation() {
     if (historicalHosts) {
       input("filestore").checked = historicalHosts.includes("filestore.me");
       input("terabytez").checked = historicalHosts.includes("terabytez.org");
-      renderCreateState();
+      renderVersions();
       return null;
     }
     return result;
@@ -2220,12 +2312,13 @@ async function refreshFollowPreparation() {
 }
 function recommendation() {
   return recommendVersions(
-    snapshot?.variants ?? [],
+    scopedVariants(),
     select("profile").value,
     input("limit").value === "" ? null : Number(input("limit").value)
   );
 }
 function renderVersions() {
+  const variants = scopedVariants();
   const container = element("versions");
   container.replaceChildren();
   const thanksPresentation = resolveThanksPresentation(snapshot?.thanksMode);
@@ -2256,12 +2349,12 @@ function renderVersions() {
   selectedKeys = reconcileSelection(
     selectedKeys,
     explicitlyAdjusted,
-    snapshot?.variants.map((variant) => variant.key) ?? [],
+    variants.map((variant) => variant.key),
     proposal.keys
   );
   const selected = new Set(selectedKeys);
   collectorUnlock.synchronize(snapshot?.sourceUrl ?? "", selected);
-  for (const variant of snapshot?.variants ?? []) {
+  for (const variant of variants) {
     const card = document.createElement("article");
     card.className = "version-card";
     const label = document.createElement("label");
@@ -2300,7 +2393,7 @@ function renderVersions() {
     collectorUnlock.render(card, snapshot?.sourceUrl ?? "", variant, selected.has(variant.key));
     container.append(card);
   }
-  element("recommendation-notes").textContent = proposal.notes.join(" ");
+  element("recommendation-notes").textContent = !variants.length && snapshot?.variants.length ? "Nessuna versione nelle stagioni selezionate." : proposal.notes.join(" ");
   selectionThanksButton.disabled = !snapshot?.supportsThanks && snapshot?.thanksMode !== "validate-selection" || !selectedKeys.length;
   const links = selectedVariants().flatMap((variant) => variant.links);
   element("filestore-count").textContent = `\xB7 ${links.filter((link) => new URL(link).hostname === "filestore.me").length}`;
@@ -2442,6 +2535,9 @@ function workflowPassword() {
   return resolution.value;
 }
 function renderCreateState() {
+  element("compare-sites-control").hidden = Boolean(collectionId);
+  input("compare-sites").disabled = createMode.locked || !snapshot || !selectedVariants().length;
+  if (snapshot) seasonFilter.update(collectionId ?? snapshot.siteId + ":" + snapshot.sourceUrl, snapshot.variants, createMode.locked);
   applyCreateModeView(createMode, {
     quickPanel: element("quick-panel"),
     taskflowPanel: element("taskflow-panel"),
@@ -2531,8 +2627,8 @@ function settingsFeedback(message, error = false) {
   element("settings-state").classList.toggle("error", error);
 }
 function applySettingsSummary(summary) {
+  fillSettingsFields(summary, settingsFields());
   settings = summary;
-  fillSettingsFields(settings, settingsFields());
   input("protected-execution").checked = settings.protectedExecution;
   input("emby-url").value = settings.embyBaseUrl;
   input("emby-token").value = settings.embyToken;
@@ -2571,7 +2667,20 @@ async function initializeOverlayWidth() {
 element("global-search").addEventListener("click", () => {
   const sameTitle = snapshot && input("title").value.trim() === snapshot.title.trim() && input("year").value.trim() === snapshot.year && select("kind").value === snapshot.mediaKind;
   const params = new URLSearchParams({ title: input("title").value, year: input("year").value, mediaKind: select("kind").value, profile: select("profile").value, limitMbps: input("limit").value || "0", identifier: input("media-id").value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? "" : "" });
+  const exclusions = seasonFilter.getExclusions();
+  if (exclusions.length) params.set("seasonExclusions", JSON.stringify(exclusions));
   void chrome.tabs.create({ url: chrome.runtime.getURL("search.html?" + params.toString()) });
+});
+element("compare-sites").addEventListener("click", () => {
+  if (!snapshot || createMode.locked || collectionId) return;
+  const button = input("compare-sites");
+  button.disabled = true;
+  const sameTitle = input("title").value.trim() === snapshot.title.trim() && input("year").value.trim() === snapshot.year && select("kind").value === snapshot.mediaKind;
+  const validated = metadata?.mode === "validated" ? metadata : null;
+  const candidate = validated ? candidates.find((candidate2) => candidate2.id === validated.id && candidate2.mediaKind === validated.mediaKind) : void 0;
+  const imdbId = candidate?.imdbUrl.match(/\/title\/(tt\d+)/)?.[1] || (sameTitle ? snapshot.imdbId : "");
+  const query = { title: input("title").value.trim(), year: input("year").value.trim(), mediaKind: select("kind").value, profile: select("profile").value, limitMbps: Number(input("limit").value) || 0, ...imdbId ? { imdbId } : {} };
+  void background("comparison.open", { query, snapshot, keys: selectedVariants().map((variant) => variant.key), seasonExclusions: seasonFilter.getExclusions() }).catch((reason) => status(reason.message, true)).finally(renderCreateState);
 });
 element("refresh").addEventListener("click", () => void readSnapshot("refresh").catch((reason) => status(reason.message, true)));
 select("profile").addEventListener("change", () => {
@@ -2587,7 +2696,7 @@ input("limit").addEventListener("input", () => {
 });
 for (const id of ["filestore", "terabytez"]) input(id).addEventListener("input", () => {
   adoptHistoricalHostsOnNextPreparation = false;
-  renderCreateState();
+  renderVersions();
 });
 input("workflow-name").addEventListener("input", renderCreateState);
 input("autodownload").addEventListener("change", renderCreateState);
@@ -2677,6 +2786,7 @@ element("settings-form").addEventListener("submit", (event) => {
   save.textContent = "Salvataggio\u2026";
   settingsFeedback("Salvataggio in config.local.json\u2026");
   void (async () => {
+    assertCompatibleSettingsFields(settings, settingsFields());
     const visibleSettings = readSettingsFields(settingsFields());
     const baseUrl = normalizeTaskFlowBaseUrl(visibleSettings.taskflowBaseUrl.trim());
     const url = new URL(baseUrl);

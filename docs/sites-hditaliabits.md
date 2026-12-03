@@ -18,4 +18,4 @@ Read-only checks on 29 November 2026 covered five Coyote vs. Acme qualities, thr
 
 Also checked Blade Runner 2099 with three qualities in its season picker. The season package name is kept separate from the sample episode filename; identifiers include the season to distinguish equal quality names across seasons.
 
-Identical nested pre/code MediaInfo is counted once. Complete-series panels retain their season scope without a false missing-season warning; genuinely different reports or incomplete scopes still produce warnings. On Pennyworth, nine versions across seasons 1–3 remain separate, with one REMUX proposal per season.
+Identical nested pre/code MediaInfo is counted once. Complete-series panels retain their season scope without a false missing-season warning; genuinely different reports or incomplete scopes still produce warnings. On Pennyworth, nine versions across seasons 1–3 remain separate, with independent per-season proposals based on equivalent video bitrate.

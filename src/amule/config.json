@@ -1,0 +1,21 @@
+{
+  "timeoutMs": 20000,
+  "searchType": "all",
+  "loginPath": "/api/v1/auth/login",
+  "webUiHash": "/search",
+  "channel": "jspider.amule.webui",
+  "scriptId": "jspider-amule-webui",
+  "scriptFile": "amule-webui.js",
+  "bridgeTimeoutMs": 30000,
+  "pollMs": 25,
+  "refreshParameter": "_jspider",
+  "maxQueryLength": 256,
+  "selectors": {
+    "form": "form.search-form",
+    "query": "input[name=\"query\"]",
+    "type": "select[name=\"search_type\"]",
+    "tab": "[role=\"tab\"]",
+    "selectedTab": "[role=\"tab\"][aria-selected=\"true\"]",
+    "login": "#login-password"
+  }
+}

@@ -10,5 +10,7 @@
   "embyBaseUrl": "https://emby.example",
   "embyToken": "INSERISCI_TOKEN_EMBY",
   "_logDirectory": "INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG",
-  "diagnosticBridgeExtensionId": ""
+  "diagnosticBridgeExtensionId": "",
+  "amuleBaseUrl": "https://amule.example",
+  "amulePassword": "INSERISCI_PASSWORD_AMULE"
 }

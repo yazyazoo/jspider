@@ -28,7 +28,7 @@ function article(site: string, label = 'A Film (2026) WEB-DL 2160p HEVC', links 
     case 'ddlitalia': return `<h1 id="news-title">${label}</h1><div id="full-story">${body}</div>`;
     case 'oltreilparadiso': return `<article class="page"><header class="page__header"><h1>${label}</h1></header><div class="page__text">${body}</div></article>`;
     case 'clubnews': return `<div id="dle-content"><div class="Dwrapper"><h1 id="news-title">${label}</h1><div class="entry-content">${body}</div></div></div>`;
-    case 'ctrlhits': return `<h1 id="news-title">${label}</h1><div id="thx">${body}</div>`;
+    case 'ctrlhits': return `<div id="maincontent"><h1 id="news-title">${label}</h1><div class="postpadding"><div id="thx">${body}</div></div></div>`;
     case 'mondowarezz': return `<div id="dle-content"><article class="full"><h1 class="fone">${label}</h1><div class="locandina-short"><div id="thx">${body}</div></div></article></div>`;
     case 'lostplanet': return `<div id="dle-content"><article class="story full"><h1 id="news-title">${label}</h1><div class="story_c">${body}</div></article></div>`;
     case 'hditaliabits': return `<article class="short-item"><header class="short-head"><h1>${label}</h1></header><div class="full-text">${body}</div></article>`;
@@ -289,4 +289,15 @@ it('reads Foresta subtitle candidates and confirms their original title before o
  });
  expect(calls).toContain(wanted);expect(found.status).toBe('complete');
  expect(found.offers).toHaveLength(1);expect(found.offers[0]!.articleUrl).toBe(wanted);
+});
+
+it('retains the live HDItaliaBits bilingual multi-season article and the evidence required by automatic reads',async()=>{
+ const series={...query,title:"L'Istituto",year:'2025',mediaKind:'tv' as const,imdbId:'tt10946316'};
+ const url='https://hditaliabits.online/593010-listituto.html';
+ const search='<div id="dle-content"><a class="sres-wrap" href="'+url+'"><div class="sres-date">24-11-2026</div><h2>L&#39;Istituto - The Institute - Stagione 1-2 (2025-2026)</h2><p>Trama</p></a></div>';
+ const page='<article class="short-item"><header class="short-head"><h1>L&#39;Istituto - The Institute - Stagione 2 (2025).mkv WEB-DL 1080p</h1></header><div class="full-text"><p>Titolo Originale: The Institute</p>'+report+'<a href="'+link+'">Link</a></div></article>';
+ const found=await searchSite('hditaliabits',series,reader(search,{[url]:page}));
+ expect(found.status).toBe('complete');expect(found.offers).toHaveLength(1);expect(found.offers[0]!.snapshot.titleAliases).toContain('l istituto');
+ const {exactArticleIdentity}=await import('../src/search/comparison/targets');
+ expect(exactArticleIdentity(series,found.offers[0]!.snapshot,found.offers[0]!.variant)).toBe(true);
 });

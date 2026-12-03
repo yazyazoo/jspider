@@ -1,0 +1,7 @@
+.season-filter { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; margin:12px 0; padding:9px 10px 10px; border:1px solid var(--border); border-radius:9px; }
+.season-filter legend { padding:0 6px; font-size:12px; font-weight:700; }
+.season-filter .season-choice { display:inline-flex; align-items:center; gap:6px; margin:0; padding:5px 8px; border:1px solid var(--border); border-radius:7px; cursor:pointer; font-size:12px; line-height:1.2; }
+.season-filter .season-choice:has(input:checked) { background:var(--surface); border-color:var(--accent); }
+.season-filter .season-choice input { width:15px; height:15px; margin:0; padding:0; accent-color:var(--accent); }
+.season-filter .season-all { width:auto; padding:5px 9px; font-size:12px; }
+.season-filter:disabled { opacity:.65; }

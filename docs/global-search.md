@@ -6,7 +6,7 @@ Title, year, type, season and ID fields are shared. **Cerca nei siti** updates o
 
 Configure the Prowlarr URL and API key in settings. On first use, choose **Autorizza e cerca** to grant Chromium access to the configured server. HTTPS servers and HTTP on localhost/127.0.0.1 are supported; use HTTPS for remote servers. The extension page calls Prowlarr APIs directly, without an iframe or the optional Local Bridge. Opening the page or searching the sites does not query Prowlarr.
 
-IMDb/TMDB IDs and full links are resolved using TMDB first. Prowlarr receives plain **title year**, without parentheses, for movies and series. **Stagione** starts empty even when opening from an article: leave it empty for all seasons, or enter **S01** or **1** to append S01. **Cerca ITA**, beside the normal Prowlarr button, appends **ita** for that search only: title year ita, or title year S01 ita. Shared title fields are unchanged and the next normal search does not retain ITA. The section header displays the exact query sent. Requests use the Movies or TV video category.
+IMDb/TMDB IDs and full links are resolved using TMDB first. Prowlarr receives plain **title year**, without parentheses, for movies and series. **Stagione** starts empty even when opening from an article: leave it empty for all seasons, or enter **S01** or **1** to append S01. **Cerca su Prowlarr ITA**, beside the normal Prowlarr button, appends **ita** for that search only: title year ita, or title year S01 ita. Shared title fields are unchanged and the next normal search does not retain ITA. The section header displays the exact query sent. Requests use the Movies or TV video category.
 
 The Prowlarr table shows complete names, indexers, sizes, seeders and publication dates when available. Linked titles open tracker pages in new tabs. **Filtra risultati…** filters already received titles instantly and case-insensitively, e.g. S01 or HEVC. The counter shows visible/total results. **Svuota filtro** restores all rows. Filtering makes no API requests, is not saved and resets on the next search. The table scrolls internally with a sticky header. Network/authentication failures are distinct from empty results. **Interrompi ricerca Prowlarr** cancels only that branch.
 
@@ -38,8 +38,19 @@ In Global Search, ID resolution happens before site searches: JSpider searches f
 
 When a search result has a separated subtitle (e.g. Melania Rea – Oltre il caso), the discovery filter can read its article for a base-title search. Final verification still requires matching original-title/alias or IMDb identity while respecting year, type and season. A subtitle prefix alone does not admit a different title.
 
+
+### Cards / Table format
+
+**Formato** switches independent renderers: Cards keeps existing grouping; Table adds 8 compact columns (selection, release/site, video, video bitrate, total, file/duration, audio, links/actions). Both share one selection: changing format, sorting or filters never changes flags. Yellow borders follow selection; badges/stars separately identify automatic proposals.
+
+Combine **4K, 1080, 720, SD** visibility filters; 4K and 1080 are on initially. Unknown resolutions or values outside those groups remain visible so unread articles are not hidden. The selection count reports hidden selections; import retains them too. Filters affect presentation only, not the recommendation profile.
+
+In Table click headers to sort ascending/descending; **Ordina per** also exposes grouped fields individually (codec, HDR, bit depth, duration, video size and audio). Audio sorting uses the first track while all available tracks remain visible in the cell. **Dettagli** expands technical data and reasons inline. Missing values stay last in either direction.
+
+Audio is parsed from English/Italian MediaInfo, AVInaptic and BDInfo summaries: language, format, channels and bitrate for each available track. Missing data is not invented. Available direct Terabytez links take precedence over alternative containers, avoiding unnecessary Filecrypt unlocking.
+
 ## Views and columns
-Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Each offer appears once and checkbox choices remain the same across views.
+Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. **4K e 1080p affiancati** uses two fixed columns: 4K on the left and 1080p on the right, with global recommendations, site recommendations and alternatives in that order. Other resolutions follow below, then unread articles and site statuses. Narrow screens stack the columns. The column selector is disabled for this view; returning to another view restores the previous count. Each offer appears once and checkbox choices remain the same across views.
 
 Choose 1, 2, 3 or 4 columns. The page uses the available width and adapts to fewer columns on narrow windows to keep filenames readable. View and column preferences are remembered locally. Groups with fewer offers expand to fill the available width.
 
@@ -56,14 +67,14 @@ A missing source IMDb ID does not make an exact title, year and media-type match
 
 The search year is optional: automatic recommendations work without it when source articles identify one known release year. If matching titles have conflicting years or IMDb IDs, specify a year or IMDb before automatic selection. Numbered titles such as Alien and Alien³ remain distinct.
 
-Ranking reuses the sidebar rules, including video bitrate, the empirical HEVC/AVC factor and the total bitrate limit. Manual checkbox choices remain stable as late results arrive. The reset button restores automatic recommendations.
+Ranking uses only video-track bitrate within the same resolution/season, with HEVC ×2 relative to AVC. Total bitrate is only a ceiling. There are no source/REMUX/encode categories or priorities. Manual checkbox choices remain stable as late results arrive. The reset button restores automatic recommendations.
 
 Only **Terabytez** is supported by this prototype. Confirmed Filestore-only offers are excluded. Protected containers remain provisional.
 
 ## Articles hiding technical data
 The initial search never thanks automatically. A card hiding releases or MediaInfo shows **Ringrazia e carica le versioni**, instead of a selectable placeholder. It is excluded from comparison until unlocked and appears under **Articoli da leggere** in the quality view.
 
-This explicit action uses the current site account (the hint explains any credits), reloads the same article and replaces the placeholder with real releases. After each successful thanks, all available releases are compared again and checkboxes follow the new recommendations, replacing any previous manual selection. A failed thanks keeps the previous selection. Errors appear in the originating card and allow retry. For readable MediaInfo with hidden links, use **Ringrazia e rileggi articolo**. Only the clicked source version is requested; sites unlocking a whole article can reveal several releases.
+This explicit action uses the current site account (the hint explains any credits), reloads the same article and replaces the placeholder with real releases. After each successful thanks, all available releases are compared again and recommendation colors update. Checkboxes follow new recommendations until you make a manual choice; manual flags then remain unchanged and new releases do not replace them. Use **Usa proposte globali** to apply current recommendations again. If a selected release disappears, it is removed without choosing a substitute automatically. A failed thanks keeps the previous selection. Errors appear in the originating card and allow retry. For readable MediaInfo with hidden links, use **Ringrazia e rileggi articolo**. Only the clicked source version is requested; sites unlocking a whole article can reveal several releases.
 
 No links are sent to JD or TaskFlow. Interactive Filecrypt/Keeplinks CAPTCHA controls remain in the collection. The Terabytez filter still applies after unlocking; releases containing only other hosts are excluded.
 
@@ -91,3 +102,35 @@ To let the Local Bridge read this page, set `diagnosticBridgeExtensionId` in JSp
 
 ## Boundaries
 Search never submits to JD or TaskFlow. No production dependency on the Local Bridge. Responsive authenticated site tabs are borrowed without navigation. A stale or unresponsive content context uses a fresh temporary tab; readiness depends on the document response, not on ads finishing their loads. Otherwise at most one inactive temporary tab per active site is created and removed afterwards. Bounds live in `src/search/config.json`, and truncated searches are marked. Results are temporary, scoped to the browser session. Interrupted searches are reported as interrupted, never as missing content.
+
+## aMule: original interface
+
+Global Search opens prefilled from the sidebar or empty from the JSpider icon’s context menu. **Cerca su aMule** and **Cerca su aMule ITA** use the shared title, year and optional explicit season. IMDb/TMDB IDs resolve to a title first; ITA appends ita for that request only. Both launch **All networks**. The sites’ bitrate ceiling does not apply to aMule.
+
+The **aMule** collapsible embeds the original live WebUI at the configured server. Open it or use **Apri / ricarica WebUI aMule** to browse without entering a title. Previous searches remain in aMule’s native tabs; results, filters, sorting and downloads stay in that interface. Collapsing the section preserves the iframe.
+
+On first use, **Autorizza aMule** requests access to the configured server and the optional scripting permission needed to connect JSpider’s button to the original form. The connector fills the query and all-network mode, submits once and leaves the new native tab selected. It changes no WebUI server files and does not use the local diagnostic bridge. Credentials come from settings and never appear in URLs.
+
+On an uncertain start, inspect the aMule frame before retrying: JSpider never resubmits automatically. A future incompatible form produces an error instead of additional operations. Downloads require explicit action in the original UI and are not submitted to JD or TaskFlow.
+
+## Seasons in site results
+
+**Stagioni** checkboxes scope eligible versions for ranking and import in every view. Every discovered season starts enabled; **Tutte** enables all again. Disabled seasons are removed from selection even if selected manually, while other eligible manual choices are retained. New seasons revealed by thanks start enabled and existing exclusions remain. A new search resets the filter. Resolution checkboxes retain their display-only behavior. No new configuration fields are required.
+
+## Comparing the sidebar selection
+
+Use **Confronta con altri siti** in phase 2 to open Global Search with the actually checked versions, enabled seasons and current bitrate ceiling as its reference. The original selection stays checked as results arrive, and remains available if searching the original site fails. Global collections do not offer a nested comparison button.
+
+This dedicated command authorizes the site thanks necessary to reveal hidden MediaInfo on matching articles. Before acting, JSpider rechecks title, media type and matching year or IMDb. Exact-identity containers with hidden seasons can be read; unrelated seasons are excluded from comparison. Uncertain identities require manual intervention. Thanks run sequentially and may consume site credits. Ordinary **Cerca nei siti** searches remain read-only.
+
+Each season/resolution slot is compared with the reference. Both views show current, improved, equivalent, identical archives, unavailable comparison data and out-of-scope labels. Ranking uses video-track bitrate with an empirical HEVC ×2 factor against AVC; total bitrate only enforces the ceiling. Ties and identical mirror archives keep the current choice. Failed sites, truncated searches or unread technical data explicitly leave the comparison partial.
+
+The summary refreshes after each reread. **Usa miglioramenti** changes only slots with improvements; **Ripristina attuali** restores the original checks. Manual card/table selection remains available. **Importa nella raccolta** imports the final selection in the same browser tab, where the normal manual workflow continues. As with ordinary Global Search, import requires Terabytez: references available only on other hosts remain comparable but cannot be imported.
+
+**Ferma letture automatiche** prevents subsequent thanks; an already started request may finish. Closing the page also stops subsequent queued actions. Reloading the same temporary session does not repeat completed or uncertain attempts. Errors stay with the article and can be retried manually. Starting an ordinary search does not inherit automatic-thanks authorization. No JD/TaskFlow submission or workflow starts during comparison; CAPTCHA and workflow actions remain manual.
+
+Reference versions must already have readable resolution and video bitrate: load a hidden source container before choosing the versions to compare.
+
+Opening Global Search from the sidebar, through either the normal search or comparison button, carries the season checkboxes too. Excluded seasons stay excluded as results arrive or after thanks. An explicitly started new search resets the season filter.
+
+Bilingual headings are recognized only when one component is independently confirmed by the article’s **original title** metadata. This evidence is retained during rereads. For TV, a season release year different from the series debut year no longer hides the result: without matching IMDb it remains provisional, excluded from automatic recommendations and automatic thanks. Conflicting IMDb IDs and wrong movie years are still rejected.

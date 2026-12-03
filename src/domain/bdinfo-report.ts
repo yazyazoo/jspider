@@ -39,7 +39,6 @@ export function parseBdInfoReport(report: string, base: TechnicalInfo): Technica
     videoBitrate: parseQuantity(videoRate, 'bitrate'),
     videoBytes: null,
     fps: fps ? Number(fps.replace(',', '.')) : null,
-    sourceFamily: 'bluray',
     bitrateEstimated: false,
   };
 }

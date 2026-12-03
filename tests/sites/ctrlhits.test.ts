@@ -85,3 +85,14 @@ describe('CtrlHits article adapter', () => {
     expect(snapshot.variants.every((variant) => variant.season === 1)).toBe(true);
   });
 });
+
+it('reads already-thanked article content outside the narrow thanks box and excludes comments',()=>{
+ document.body.innerHTML='<div id="maincontent"><h2 class="postheader"><span id="news-title">L&#39;Istituto - Stagione 2 (2026) WEB-DL 2160p</span></h2>'
+  +'<div class="postpadding"><p>Titolo originale: The Institute</p><pre>General\nDuration : 1 h\nVideo\nFormat : HEVC\nWidth : 3840 pixels\nHeight : 1920 pixels\nBit rate : 14.7 Mb/s</pre>'
+  +'https://www.filecrypt.cc/Container/A1B2C3D4E5.html<div id="thx"><div id="thanks" class="text_spoiler">Thanks from users</div></div></div>'
+  +'<form id="dle-comments-form"><div class="postpadding"><a href="https://terabytez.org/abcdefghijkl/Unrelated.rar">Comment link</a><pre>Video\nBit rate : 80 Mb/s</pre></div></form></div>';
+ const result=adapter.readPage(document,'https://ctrlhits.online/serie-tv/serie-tv-4k-uhd/424957-listituto.html'),version=result.variants[0]!;
+ expect(version.technical.videoBitrate).toBe(14.7e6);expect(version.technical.resolution).toBe(2160);
+ expect(version.collectors).toHaveLength(1);expect(version.collectors![0]).toContain('/Container/A1B2C3D4E5.html');expect(version.links).toEqual([]);expect(version.locked).toBe(false);
+ expect(result.warnings?.some(w=>w.includes('Più report'))).toBe(false);
+});

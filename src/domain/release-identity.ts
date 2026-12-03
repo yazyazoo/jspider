@@ -25,11 +25,17 @@ export function identityFromLabel(raw: string, mediaKind: MediaKind, body = '', 
   }
   seasons = [...new Set(seasons)].sort((a, b) => a - b);
   const aliases = [title];
+  const originals:string[]=[];
   const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? '';
   for (const line of intro.split('\n')) {
     const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
     if (alias) aliases.push(alias);
+    const original=line.match(/^\s*Titolo\s+originale\s*:\s*(.+)$/i)?.[1];
+    if(original)originals.push(normalize(original));
   }
+  // A bilingual heading is evidence only when one component is independently documented as the original title.
+  const bilingual=title.split(/\s+[-–—]\s+/).map(clean);
+  if(bilingual.length===2&&bilingual.some(part=>originals.includes(normalize(part))))aliases.push(...bilingual);
   return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
 }
 

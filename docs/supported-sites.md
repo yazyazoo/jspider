@@ -37,3 +37,5 @@ Log in to the sites in the browser profile running JSpider. The Local Bridge is 
 - [Global Search](global-search.md): all nine providers, candidate ranking, explicit thanks and same-tab collection import.
 
 When a domain changes, update the catalog and any site URL policy/profile that explicitly uses that origin, then rebuild the extension as described in [Development](development.md).
+
+CtrlHits reads the complete main article body, including MediaInfo and containers outside the thanks box. Comments and related articles remain outside the selected release’s links.

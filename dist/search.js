@@ -1,3 +1,1141 @@
+// src/domain/season-filter.ts
+function seasonOf(value2) {
+  const season2 = value2 && typeof value2 === "object" ? value2.season : void 0;
+  return typeof season2 === "number" && Number.isInteger(season2) && season2 >= 0 ? season2 : null;
+}
+function availableSeasons(items) {
+  const seasons = [...new Set(items.map(seasonOf))];
+  return seasons.some((season2) => season2 !== null) ? seasons.sort((a, b) => a === null ? 1 : b === null ? -1 : a - b) : [];
+}
+function seasonLabel(season2) {
+  return season2 === null ? "Non identificata" : "S" + String(season2).padStart(2, "0");
+}
+function readSeasonExclusions(value2) {
+  if (value2 === void 0) return [];
+  if (!Array.isArray(value2) || value2.some((season2) => season2 !== null && (typeof season2 !== "number" || !Number.isSafeInteger(season2) || season2 < 0))) throw new Error("Filtro stagioni non valido.");
+  return [...new Set(value2)];
+}
+
+// src/domain/video-comparison.ts
+function videoBitrate(info) {
+  return info.videoBitrate && info.videoBitrate > 0 ? info.videoBitrate : info.videoBytes && info.duration && info.duration > 0 ? info.videoBytes * 8 / info.duration : 0;
+}
+function totalBitrate(info) {
+  return info.overallBitrate && info.overallBitrate > 0 ? info.overallBitrate : info.totalBytes && info.duration && info.duration > 0 ? info.totalBytes * 8 / info.duration : 0;
+}
+function equivalentVideoBitrate(info) {
+  return videoBitrate(info) * (/^(?:HEVC|H\.?265)$/i.test(info.codec.trim()) ? 2 : 1);
+}
+
+// src/domain/release-identity.ts
+var clean = (value2) => String(value2 ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+var normalize = (value2) => clean(value2).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function identityFromLabel(raw, mediaKind2, body = "", imdbId = "") {
+  const title2 = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+  const year2 = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
+  const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+  let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+  if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
+    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
+  }
+  seasons = [...new Set(seasons)].sort((a, b) => a - b);
+  const aliases = [title2];
+  const originals = [];
+  const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
+  for (const line of intro.split("\n")) {
+    const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
+    if (alias) aliases.push(alias);
+    const original = line.match(/^\s*Titolo\s+originale\s*:\s*(.+)$/i)?.[1];
+    if (original) originals.push(normalize(original));
+  }
+  const bilingual = title2.split(/\s+[-–—]\s+/).map(clean);
+  if (bilingual.length === 2 && bilingual.some((part) => originals.includes(normalize(part)))) aliases.push(...bilingual);
+  return { title: title2, year: year2, mediaKind: mediaKind2, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
+}
+
+// src/search/identity.ts
+function matchesGlobalIdentity(query, snapshot, variant, body = "") {
+  const reject = { matches: false, provisional: false };
+  const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query.mediaKind).seasons;
+  const sameImdb = Boolean(query.imdbId && query.imdbId === snapshot.imdbId);
+  const yearConflict = Boolean(query.year && snapshot.year && query.year !== snapshot.year);
+  const provisionalSeasonYear = query.mediaKind === "tv" && seasons.length > 0;
+  if (yearConflict && !sameImdb && !provisionalSeasonYear && !(query.mediaKind === "tv" && query.season !== void 0 && seasons.includes(query.season))) return reject;
+  if (snapshot.mediaKind && query.mediaKind !== snapshot.mediaKind) return reject;
+  if (query.imdbId && snapshot.imdbId && query.imdbId !== snapshot.imdbId) return reject;
+  const candidate = identityFromLabel(snapshot.title, query.mediaKind, body, snapshot.imdbId);
+  const reference = identityFromLabel(query.title, query.mediaKind);
+  if (![...candidate.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query.imdbId && query.imdbId === snapshot.imdbId)) return reject;
+  if (query.mediaKind === "movie" && seasons.length) return reject;
+  if (query.mediaKind === "tv" && query.season !== void 0 && seasons.length && !seasons.includes(query.season)) return reject;
+  return { matches: true, provisional: !sameImdb && (yearConflict || !snapshot.year) || !snapshot.mediaKind || query.mediaKind === "tv" && !seasons.length };
+}
+
+// src/search/comparison/targets.ts
+var unlockKey = (offer) => JSON.stringify([offer.siteId, offer.articleUrl, offer.sourceKey]);
+function exactArticleIdentity(query, snapshot, variant) {
+  return snapshot.mediaKind === query.mediaKind && matchesGlobalIdentity(query, snapshot, variant).matches && Boolean(query.imdbId && query.imdbId === snapshot.imdbId || query.year && query.year === snapshot.year);
+}
+function withinReferenceScope(reference, offer) {
+  return reference.some((ref) => (ref.variant.season ?? null) === (offer.variant.season ?? null) && ref.variant.technical.resolution === offer.variant.technical.resolution);
+}
+function needsComparisonRead(state2, offer) {
+  const reference = state2.comparison?.reference;
+  if (!reference?.length) return false;
+  const unknownSeason = state2.query.mediaKind === "tv" && offer.variant.season === void 0;
+  const sameSeason = unknownSeason || reference.some((ref) => (ref.variant.season ?? null) === (offer.variant.season ?? null));
+  const sameResolution = offer.metadataLocked || !offer.variant.technical.resolution || reference.some((ref) => ref.variant.technical.resolution === offer.variant.technical.resolution);
+  return sameSeason && sameResolution && Boolean(offer.metadataLocked || !offer.variant.technical.resolution || !videoBitrate(offer.variant.technical) || state2.query.limitMbps > 0 && !totalBitrate(offer.variant.technical));
+}
+function canAutoUnlock(state2, offer) {
+  if (state2.comparison?.stopped || !needsComparisonRead(state2, offer) || !offer.canThank || !offer.variant.locked || !exactArticleIdentity(state2.query, offer.snapshot, offer.variant)) return false;
+  if (state2.comparison.attempts[unlockKey(offer)]) return false;
+  const site = state2.sites.find((site2) => site2.siteId === offer.siteId);
+  return !site || ["complete", "empty"].includes(site.status);
+}
+
+// src/domain/archive-links.ts
+var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
+function normalizeArchiveUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
+    const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
+    const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
+    if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
+      return null;
+    }
+    return directArchive || bareFileId ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+function selectArchiveLinks(values, hosts) {
+  const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
+  return [...new Set(values.map(normalizeArchiveUrl).filter((value2) => value2 !== null))].filter((value2) => selected.has(new URL(value2).hostname));
+}
+
+// src/domain/recommendations.ts
+var empty = () => ({ keys: [], reasons: {}, notes: [], comparisons: [] });
+var textRate = (rate3) => (rate3 / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " Mb/s";
+function recommendVersions(variants, profile2 = "4k1080", limitMbps = 0) {
+  const result = empty();
+  if (profile2 === "manual")
+    return result;
+  if (variants.some((variant) => Number.isInteger(variant.season))) {
+    for (const season2 of new Set(variants.map((variant) => variant.season ?? null))) {
+      const group = variants.filter((variant) => (variant.season ?? null) === season2).map(({ season: _season, ...variant }) => variant);
+      const proposal = recommendVersions(group, profile2, limitMbps);
+      result.keys.push(...proposal.keys);
+      Object.assign(result.reasons, proposal.reasons);
+      result.comparisons.push(...proposal.comparisons.map((item) => ({ ...item, season: season2 })));
+      result.notes.push(...proposal.notes.map((note) => (season2 === null ? "" : "Stagione " + season2 + " \xB7 ") + note));
+    }
+    return result;
+  }
+  const unlimited = limitMbps === null || String(limitMbps).trim() === "" || Number(limitMbps) === 0;
+  const resolutions = [.../* @__PURE__ */ new Set([2160, 1080, ...variants.map((v) => v.technical.resolution).filter((value2) => value2 !== null && value2 > 0)])].sort((a, b) => b - a);
+  for (const resolution of resolutions) {
+    const group = resolution === 2160 ? "4K" : resolution + "p", selected = [2160, 1080].includes(resolution);
+    const list = variants.filter((v) => v.technical.resolution === resolution);
+    if (!list.length) {
+      if (selected)
+        result.notes.push(group + ": nessuna versione disponibile.");
+      continue;
+    }
+    const eligible = list.filter((v) => {
+      const total = totalBitrate(v.technical);
+      if (!unlimited && (!total || total > Number(limitMbps) * 1e6)) {
+        result.reasons[v.key] = total ? "Esclusa: bitrate totale oltre il limite." : "Esclusa: bitrate totale non disponibile.";
+        return false;
+      }
+      if (!videoBitrate(v.technical)) {
+        result.reasons[v.key] = "Bitrate video non disponibile: scelta manuale.";
+        return false;
+      }
+      return true;
+    }).sort((a, b) => equivalentVideoBitrate(b.technical) - equivalentVideoBitrate(a.technical) || a.key.localeCompare(b.key));
+    const best = eligible[0];
+    if (!best) {
+      result.notes.push(group + ": nessuna candidata confrontabile entro soglia.");
+      continue;
+    }
+    for (const variant of eligible) {
+      const actual = videoBitrate(variant.technical), equivalent = equivalentVideoBitrate(variant.technical);
+      result.reasons[variant.key] = (variant === best ? selected ? "Proposta: " : "Candidata " + group + ": " : "Alternativa: ") + (variant.technical.codec || "Video") + " " + textRate(actual) + (equivalent !== actual ? " \xB7 equiv. AVC " + textRate(equivalent) : "") + (variant.technical.bitrateEstimated ? " \xB7 bitrate stimato." : ".");
+    }
+    result.comparisons.push({ resolution, key: best.key, uncertain: best.technical.bitrateEstimated, selected, group });
+    if (selected)
+      result.keys.push(best.key);
+  }
+  return result;
+}
+
+// src/search/selection.ts
+function isOfferSelectable(offer) {
+  return offer.host !== "absent" && !offer.metadataLocked;
+}
+function archiveSignature(offer) {
+  const links = selectArchiveLinks(offer.variant.links, ["terabytez.org"]).sort();
+  return links.length ? JSON.stringify(links) : null;
+}
+function rankGlobalOffers(offers, query) {
+  const eligible = offers.filter((offer) => isOfferSelectable(offer) && !offer.identityUncertain);
+  const bySite = {};
+  const years = [...new Set(eligible.map((offer) => offer.snapshot.year).filter(Boolean))].sort();
+  const imdbIds = new Set(eligible.map((offer) => offer.snapshot.imdbId).filter(Boolean));
+  if (!query.year && !query.imdbId && (years.length > 1 || imdbIds.size > 1)) {
+    const empty2 = () => recommendVersions([], "manual");
+    for (const siteId of new Set(offers.map((offer) => offer.siteId))) bySite[siteId] = empty2();
+    return { global: { ...empty2(), notes: ["Sono presenti titoli omonimi" + (years.length > 1 ? " (" + years.join(", ") + ")" : "") + ": indica l\u2019anno o l\u2019ID IMDb per le proposte automatiche."] }, bySite, duplicateOf: {} };
+  }
+  const variants = (items) => items.map((offer) => ({ ...offer.variant, key: offer.id }));
+  for (const siteId of new Set(offers.map((offer) => offer.siteId))) {
+    bySite[siteId] = recommendVersions(variants(eligible.filter((offer) => offer.siteId === siteId)), query.profile, query.limitMbps);
+  }
+  const archives = /* @__PURE__ */ new Map();
+  const duplicateOf = {};
+  for (const offer of [...eligible].sort((left, right) => left.id.localeCompare(right.id))) {
+    const signature = archiveSignature(offer);
+    if (signature === null) continue;
+    const previous = archives.get(signature);
+    if (previous !== void 0) duplicateOf[offer.id] = previous;
+    else archives.set(signature, offer.id);
+  }
+  const unique = eligible.filter((offer) => duplicateOf[offer.id] === void 0);
+  return { global: recommendVersions(variants(unique), query.profile, query.limitMbps), bySite, duplicateOf };
+}
+function reconcileGlobalSelection(previous, offers, ranking) {
+  const selectable = new Set(offers.filter(isOfferSelectable).map((offer) => offer.id));
+  return {
+    selectedIds: [...new Set(previous?.manuallyAdjusted ? previous.selectedIds : ranking.global.keys)].filter((id) => selectable.has(id)),
+    manuallyAdjusted: previous?.manuallyAdjusted ?? false
+  };
+}
+function setOfferSelected(previous, offers, id, selected) {
+  const available = new Set(offers.filter(isOfferSelectable).map((offer) => offer.id));
+  const next = new Set(previous.selectedIds.filter((key) => available.has(key)));
+  if (selected && available.has(id)) next.add(id);
+  else next.delete(id);
+  return { selectedIds: [...next], manuallyAdjusted: true };
+}
+
+// src/search/comparison/model.ts
+var comparisonSlot = (offer) => JSON.stringify([offer.variant.season ?? null, offer.variant.technical.resolution]);
+var known = (offer) => !offer.identityUncertain && !offer.metadataLocked && Boolean(offer.variant.technical.resolution && videoBitrate(offer.variant.technical));
+function analyzeComparison(state2) {
+  const reference = state2.comparison?.reference ?? [], offers = state2.sites.flatMap((site) => site.offers);
+  const result = { marks: {}, improvedIds: [], suggestedIds: [], slots: [], complete: state2.done && state2.sites.every((site) => ["complete", "empty"].includes(site.status) && !site.truncated) };
+  const cap = state2.query.limitMbps;
+  const withinCap = (offer) => !cap || Boolean(totalBitrate(offer.variant.technical) && totalBitrate(offer.variant.technical) <= cap * 1e6);
+  const signatures = new Set(reference.map(archiveSignature).filter(Boolean));
+  for (const offer of offers) {
+    if (reference.some((ref) => ref.id === offer.id)) {
+      result.marks[offer.id] = "Attuale";
+      continue;
+    }
+    if (!withinReferenceScope(reference, offer)) {
+      result.marks[offer.id] = "Fuori confronto";
+      if (needsComparisonRead(state2, offer)) result.complete = false;
+      continue;
+    }
+    if (!known(offer)) {
+      result.marks[offer.id] = "Non confrontabile";
+      result.complete = false;
+      continue;
+    }
+    if (cap && !totalBitrate(offer.variant.technical)) {
+      result.marks[offer.id] = "Totale non disponibile";
+      result.complete = false;
+      continue;
+    }
+    if (!withinCap(offer)) {
+      result.marks[offer.id] = "Oltre soglia";
+      continue;
+    }
+    const signature = archiveSignature(offer);
+    if (signature && signatures.has(signature)) {
+      result.marks[offer.id] = "Stessi archivi";
+      continue;
+    }
+    const current = reference.filter((ref) => comparisonSlot(ref) === comparisonSlot(offer));
+    if (!current.every(known)) {
+      result.marks[offer.id] = "Non confrontabile";
+      result.complete = false;
+      continue;
+    }
+    const score = Math.max(...current.map((ref) => equivalentVideoBitrate(ref.variant.technical)));
+    const candidate = equivalentVideoBitrate(offer.variant.technical);
+    result.marks[offer.id] = candidate > score ? "Migliore dell\u2019attuale" : candidate === score ? "Equivalente" : "Inferiore";
+  }
+  for (const key of new Set(reference.map(comparisonSlot))) {
+    const current = reference.filter((ref) => comparisonSlot(ref) === key), first = current[0];
+    if (!current.every(known)) result.complete = false;
+    const best = offers.filter((offer) => comparisonSlot(offer) === key && result.marks[offer.id] === "Migliore dell\u2019attuale" && isOfferSelectable(offer)).sort((a, b) => equivalentVideoBitrate(b.variant.technical) - equivalentVideoBitrate(a.variant.technical) || a.id.localeCompare(b.id))[0] ?? null;
+    if (best) {
+      result.improvedIds.push(best.id);
+      result.suggestedIds.push(best.id);
+    } else result.suggestedIds.push(...current.filter(isOfferSelectable).map((ref) => ref.id));
+    const season2 = first.variant.season;
+    result.slots.push({ label: (season2 !== void 0 ? "S" + String(season2).padStart(2, "0") + " \xB7 " : "") + (first.variant.technical.resolution ? first.variant.technical.resolution + "p" : "Risoluzione non nota"), current, best });
+  }
+  return result;
+}
+
+// src/search/comparison/queue.ts
+var ComparisonQueue = class {
+  constructor(ports) {
+    this.ports = ports;
+  }
+  ports;
+  state = null;
+  running = false;
+  generation = 0;
+  failures = /* @__PURE__ */ new Set();
+  stopped = /* @__PURE__ */ new Set();
+  update(state2) {
+    this.state = state2;
+    if (this.running || !state2?.comparison || this.stopped.has(state2.id) || state2.comparison.stopped || Object.values(state2.comparison.attempts).some((attempt) => attempt.status === "running")) return;
+    const next = state2.sites.flatMap((site) => site.offers).find((offer) => !this.failures.has(state2.id + "|" + unlockKey(offer)) && canAutoUnlock(state2, offer));
+    if (!next) return;
+    this.running = true;
+    const token = this.generation, id = state2.id;
+    this.ports.onBusy(next.id);
+    void (async () => {
+      try {
+        const result = await this.ports.run(id, next.id);
+        if (token !== this.generation) return;
+        if (!result) throw new Error("Confronto non pi\xF9 disponibile.");
+        this.failures.add(id + "|" + unlockKey(next));
+        if (this.stopped.has(id) && result.comparison) result.comparison.stopped = true;
+        this.state = result;
+        this.ports.onState(result);
+      } catch (error2) {
+        if (token !== this.generation) return;
+        this.failures.add(id + "|" + unlockKey(next));
+        this.ports.onError(next.id, error2 instanceof Error ? error2.message : String(error2));
+      } finally {
+        this.running = false;
+        if (token === this.generation) {
+          this.ports.onBusy(null);
+          this.update(this.state);
+        }
+      }
+    })();
+  }
+  stop() {
+    if (this.state) this.stopped.add(this.state.id);
+  }
+  dispose() {
+    this.generation++;
+    this.state = null;
+  }
+};
+
+// src/search/comparison/presentation.ts
+var rate = (value2) => (value2 / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " Mb/s";
+function renderComparisonPanel(root, state2, analysis, busy) {
+  root.hidden = !state2?.comparison;
+  if (!state2?.comparison || !analysis) return;
+  const doc = root.ownerDocument;
+  root.querySelector("[data-comparison-status]").textContent = (analysis.complete ? "Confronto completato" : "Confronto parziale") + " \xB7 " + analysis.improvedIds.length + (analysis.improvedIds.length === 1 ? " miglioramento disponibile" : " miglioramenti disponibili");
+  root.querySelector("[data-comparison-progress]").textContent = state2.comparison.stopped ? "Letture automatiche interrotte. Puoi scegliere e importare i risultati disponibili." : busy ? "Ringraziamento e rilettura MediaInfo in corso\u2026" : analysis.complete ? "Lettura conclusa. Conferma la selezione prima di importare." : "Gli articoli corrispondenti con MediaInfo nascosti vengono letti uno alla volta. Il sito pu\xF2 consumare crediti.";
+  const list = root.querySelector("[data-comparison-slots]");
+  list.replaceChildren();
+  for (const slot of analysis.slots) {
+    const item = doc.createElement("li");
+    item.className = slot.best ? "comparison-improved" : "";
+    const current = slot.current.map((ref) => ref.siteName + " \xB7 " + (ref.variant.technical.codec || "Video") + " " + (videoBitrate(ref.variant.technical) ? rate(videoBitrate(ref.variant.technical)) : "bitrate non disponibile")).join(" / ");
+    item.textContent = slot.label + " \xB7 Attuale: " + current + (slot.best ? " \u2192 Proposta: " + slot.best.siteName + " \xB7 " + slot.best.variant.technical.codec + " " + rate(videoBitrate(slot.best.variant.technical)) : " \xB7 Mantieni attuale");
+    list.append(item);
+  }
+  const failures = state2.sites.flatMap((site) => site.offers).filter((offer) => state2.comparison.attempts[unlockKey(offer)]?.status === "failed" && needsComparisonRead(state2, offer));
+  root.querySelector("[data-comparison-errors]").textContent = failures.length ? failures.length + " letture non riuscite. Nessun retry automatico: verifica i messaggi negli articoli." : "";
+  const use = root.querySelector("[data-comparison-use]");
+  use.disabled = busy || !analysis.improvedIds.length;
+  root.querySelector("[data-comparison-originals]").disabled = busy;
+  root.querySelector("[data-comparison-stop]").disabled = Boolean(state2.comparison.stopped);
+}
+function comparisonBadge(document2, text) {
+  if (!text) return null;
+  const span = document2.createElement("span");
+  span.className = "badge comparison-mark";
+  span.dataset.comparison = text;
+  span.textContent = text;
+  return span;
+}
+
+// src/ui/season-filter.ts
+var SeasonFilter = class {
+  constructor(root, changed) {
+    this.root = root;
+    this.changed = changed;
+    root.hidden = true;
+  }
+  root;
+  changed;
+  identity = "";
+  excluded = /* @__PURE__ */ new Set();
+  signature = "";
+  disabled = false;
+  getExclusions() {
+    return [...this.excluded];
+  }
+  restore(identity, excluded) {
+    this.identity = identity;
+    this.excluded = new Set(readSeasonExclusions(excluded));
+    this.signature = "";
+  }
+  allows(item) {
+    return !this.excluded.has(seasonOf(item));
+  }
+  filter(items) {
+    return items.filter((item) => this.allows(item));
+  }
+  update(identity, items, disabled = false) {
+    if (this.identity !== identity) {
+      this.identity = identity;
+      this.excluded.clear();
+    }
+    this.disabled = disabled;
+    const seasons = availableSeasons(items);
+    if (!seasons.length && items.length && this.excluded.size) seasons.push(null);
+    const signature = JSON.stringify([identity, seasons, seasons.map((s) => !this.excluded.has(s)), disabled]);
+    if (this.signature === signature) return;
+    this.signature = signature;
+    const focused = this.root.ownerDocument.activeElement instanceof HTMLElement ? this.root.ownerDocument.activeElement.dataset.season : void 0;
+    this.root.hidden = !seasons.length;
+    this.root.replaceChildren();
+    if (!seasons.length) return;
+    const doc = this.root.ownerDocument, fieldset = doc.createElement("fieldset"), legend = doc.createElement("legend");
+    fieldset.className = "season-filter";
+    fieldset.disabled = disabled;
+    legend.textContent = "Stagioni";
+    fieldset.append(legend);
+    for (const season2 of seasons) {
+      const label = doc.createElement("label"), box = doc.createElement("input");
+      box.type = "checkbox";
+      box.dataset.season = season2 === null ? "unknown" : String(season2);
+      box.checked = !this.excluded.has(season2);
+      label.className = "season-choice";
+      label.append(box, doc.createTextNode(seasonLabel(season2)));
+      box.addEventListener("change", () => {
+        if (this.disabled) return;
+        if (box.checked) this.excluded.delete(season2);
+        else this.excluded.add(season2);
+        this.signature = "";
+        this.update(this.identity, items, this.disabled);
+        this.changed();
+      });
+      fieldset.append(label);
+    }
+    const all = doc.createElement("button");
+    all.type = "button";
+    all.className = "secondary season-all";
+    all.textContent = "Tutte";
+    all.title = "Mostra e confronta tutte le stagioni";
+    all.disabled = !this.excluded.size;
+    all.addEventListener("click", () => {
+      if (this.disabled) return;
+      this.excluded.clear();
+      this.signature = "";
+      this.update(this.identity, items, this.disabled);
+      this.changed();
+    });
+    fieldset.append(all);
+    this.root.append(fieldset);
+    if (focused !== void 0) [...this.root.querySelectorAll("[data-season]")].find((box) => box.dataset.season === focused)?.focus({ preventScroll: true });
+  }
+};
+
+// src/ui/audio-summary.ts
+function formatAudioTrack(track) {
+  const language = /^(?:italian|italiano|ita|it)$/i.test(track.language) ? "ITA" : /^(?:english|inglese|eng|en)$/i.test(track.language) ? "ENG" : track.language;
+  return [language || "Lingua \u2014", track.codec || "Formato \u2014", track.channels ? track.channels + " ch" : "", track.bitrate ? (track.bitrate / 1e3).toLocaleString("it-IT", { maximumFractionDigits: 0 }) + " kb/s" : ""].filter(Boolean).join(" \xB7 ");
+}
+
+// src/sidebar/technical-summary.ts
+function formatMetric(value2, divisor, suffix) {
+  return value2 === null ? "\u2014" : `${(value2 / divisor).toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${suffix}`;
+}
+function formatBytes(value2) {
+  if (value2 === null || !Number.isFinite(value2) || value2 <= 0) return "\u2014";
+  const gibibyte = 1024 ** 3;
+  const mebibyte = 1024 ** 2;
+  const [divisor, unit] = value2 >= gibibyte ? [gibibyte, "GiB"] : [mebibyte, "MiB"];
+  return `${(value2 / divisor).toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${unit}`;
+}
+function formatDuration(value2) {
+  if (value2 === null || !Number.isFinite(value2) || value2 <= 0) return "\u2014";
+  const minutes = Math.floor(value2 / 60);
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return hours > 0 ? `${hours} h ${remainingMinutes} min` : `${minutes} min`;
+}
+function formatTechnicalSummary(technical) {
+  const metadata = [
+    technical.resolution ? `${technical.resolution}p` : "Risoluzione \u2014",
+    technical.codec || "Codec \u2014",
+    technical.hdr || "",
+    `Durata ${formatDuration(technical.duration)}`
+  ].filter(Boolean).join(" \xB7 ");
+  const fileDetails = [
+    `Totale File: ${formatMetric(technical.overallBitrate, 1e6, "Mb/s")}`,
+    `File ${formatBytes(technical.totalBytes)}`
+  ].filter(Boolean).join(" \xB7 ");
+  const videoDetails = [
+    `Traccia Video: ${formatMetric(technical.videoBitrate, 1e6, "Mb/s")}`,
+    `Traccia video ${formatBytes(technical.videoBytes)}`
+  ].filter(Boolean).join(" \xB7 ");
+  return `${metadata} \xB7
+${fileDetails}
+${videoDetails}`;
+}
+function renderTechnicalSummary(document2, technical) {
+  const paragraph = document2.createElement("p");
+  paragraph.className = "version-technical muted small";
+  const lines = formatTechnicalSummary(technical).split("\n");
+  lines.forEach((line, index) => {
+    if (index > 0) paragraph.append(document2.createTextNode("\n"));
+    const strong = document2.createElement("strong");
+    strong.className = "version-technical-line";
+    strong.textContent = line;
+    paragraph.append(strong);
+  });
+  for (const track of technical.audio ?? []) {
+    const line = document2.createElement("span");
+    line.className = "audio-line";
+    line.textContent = "Audio: " + formatAudioTrack(track);
+    paragraph.append(line);
+  }
+  return paragraph;
+}
+function declaredResolution(label) {
+  const named = label.match(/\b(2160|1440|1080|720|576|540|480|360)p\b/i)?.[1];
+  if (named) return { value: Number(named), text: `${named}p` };
+  return /\b4K\b/i.test(label) ? { value: 2160, text: "4K" } : null;
+}
+function renderResolutionAmbiguity(document2, label, technical) {
+  const declared = declaredResolution(label);
+  if (!declared || technical.resolution === null || declared.value === technical.resolution) return null;
+  const warning = document2.createElement("p");
+  warning.className = "version-ambiguity small";
+  warning.textContent = `${technical.resolution}p da MediaInfo \xB7 articolo etichettato ${declared.text}.`;
+  return warning;
+}
+
+// src/collectors/filecrypt/config.json
+var config_default = {
+  origins: [
+    "https://filecrypt.cc",
+    "https://www.filecrypt.cc",
+    "https://filecrypt.co",
+    "https://www.filecrypt.co",
+    "https://filecrypt.to",
+    "https://www.filecrypt.to"
+  ],
+  matches: [
+    "https://filecrypt.cc/Container/*",
+    "https://www.filecrypt.cc/Container/*",
+    "https://filecrypt.co/Container/*",
+    "https://www.filecrypt.co/Container/*",
+    "https://filecrypt.to/Container/*",
+    "https://www.filecrypt.to/Container/*"
+  ],
+  containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
+  maxPayloadBytes: 2097152,
+  maxLinks: 1e4,
+  pollMs: 1500,
+  sessionTimeoutMs: 3e5,
+  readyTimeoutMs: 15e3
+};
+
+// src/collectors/keeplinks/config.json
+var config_default2 = {
+  origins: [
+    "https://www.keeplinks.org",
+    "https://keeplinks.org"
+  ],
+  matches: [
+    "https://www.keeplinks.org/p*/*",
+    "https://keeplinks.org/p*/*"
+  ],
+  containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
+  captchaPath: "/coolcaptcha/captcha.php",
+  timeoutMs: 12e3,
+  maxHtmlBytes: 2097152,
+  maxImageBytes: 262144
+};
+
+// src/collectors/keeplinks/protocol.ts
+function normalizeKeeplinksUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
+    return config_default2.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+// src/collectors/filecrypt/protocol.ts
+function normalizeFilecryptUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
+// src/collectors/registry.ts
+function resolveCollector(value2) {
+  const keeplinks = normalizeKeeplinksUrl(value2);
+  if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
+  const filecrypt = normalizeFilecryptUrl(value2);
+  return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+}
+
+// src/sites/laforestaincantata/lficrypt.ts
+function normalizeLfiCryptUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
+    return `https://lficrypt.org${url.pathname}`;
+  } catch {
+    return null;
+  }
+}
+
+// src/search/presentation.config.json
+var presentation_config_default = {
+  views: [
+    "site",
+    "quality",
+    "resolution"
+  ],
+  columns: [
+    1,
+    2,
+    3,
+    4
+  ],
+  defaultView: "site",
+  defaultColumns: 1,
+  storageKey: "jspider.globalSearch.presentation"
+};
+
+// src/search/presentation.ts
+function normalizePresentation(value2) {
+  const stored = value2 && typeof value2 === "object" ? value2 : {};
+  return {
+    view: presentation_config_default.views.includes(String(stored.view)) ? stored.view : presentation_config_default.defaultView,
+    columns: presentation_config_default.columns.includes(Number(stored.columns)) ? Number(stored.columns) : presentation_config_default.defaultColumns
+  };
+}
+function offerTier(offer, ranking) {
+  if (ranking.global.keys.includes(offer.id)) return "global";
+  return ranking.bySite[offer.siteId]?.keys.includes(offer.id) ? "site" : "alternative";
+}
+function resultGroups(sites2, ranking, view) {
+  if (view === "site") return sites2.map((site) => ({
+    id: site.siteId,
+    name: site.siteName,
+    offers: site.offers,
+    status: site.status,
+    ...site.message ? { message: site.message } : {},
+    ...site.truncated ? { truncated: true } : {}
+  }));
+  const offers = sites2.flatMap((site) => site.offers);
+  const groups = view === "resolution" ? resolutionGroups(offers, ranking) : [["global", "Migliori globali"], ["site", "Migliori dei singoli siti"], ["alternative", "Altre versioni"]].map(([id, name]) => ({ id, name, offers: offers.filter((offer) => !offer.metadataLocked && offerTier(offer, ranking) === id) })).filter((group) => group.offers.length > 0);
+  const locked = offers.filter((offer) => offer.metadataLocked);
+  if (locked.length) groups.push({ id: "locked", name: "Articoli da leggere", offers: locked });
+  return groups;
+}
+function resolutionGroups(offers, ranking) {
+  const tier = (offer) => ({ global: 0, site: 1, alternative: 2 })[offerTier(offer, ranking)];
+  const visible = offers.filter((offer) => !offer.metadataLocked);
+  const group = (id, name, items) => ({
+    id,
+    name,
+    offers: items.sort((a, b) => tier(a) - tier(b)),
+    ...!items.length ? { message: "Nessuna versione disponibile." } : {}
+  });
+  const other = visible.filter((offer) => ![2160, 1080].includes(offer.variant.technical.resolution ?? 0)).sort((a, b) => (b.variant.technical.resolution ?? 0) - (a.variant.technical.resolution ?? 0));
+  return [
+    group("resolution-2160", "4K \xB7 2160p", visible.filter((offer) => offer.variant.technical.resolution === 2160)),
+    group("resolution-1080", "1080p", visible.filter((offer) => offer.variant.technical.resolution === 1080)),
+    ...other.length ? [{ id: "resolution-other", name: "Altre risoluzioni", offers: other }] : []
+  ];
+}
+function linkDeliveryLabels(variant) {
+  const labels2 = /* @__PURE__ */ new Set();
+  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels2.add("Link diretti");
+  if (variant.links.some((link) => {
+    const normalized = normalizeArchiveUrl(link);
+    return normalized && new URL(normalized).hostname === "terabytez.org";
+  })) return [...labels2];
+  for (const url of [...variant.collectors ?? [], ...variant.unsupportedCollectors ?? []]) {
+    const interactive = resolveCollector(url);
+    if (interactive) labels2.add(interactive.label);
+    else if (normalizeLfiCryptUrl(url)) labels2.add("LFiCrypt");
+    else {
+      let service = "";
+      try {
+        const origin3 = new URL(url).origin;
+        service = config_default.origins.includes(origin3) ? "Filecrypt" : config_default2.origins.includes(origin3) ? "Keeplinks" : "";
+      } catch {
+      }
+      labels2.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
+    }
+  }
+  if (!labels2.size) labels2.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
+  return [...labels2];
+}
+
+// src/search/views/cards.ts
+var labels = {
+  queued: "In coda",
+  searching: "Ricerca in corso",
+  analyzing: "Analisi versioni",
+  complete: "Completato",
+  empty: "Nessun risultato",
+  error: "Ricerca non riuscita",
+  "authentication-required": "Accesso richiesto"
+};
+function badge(document2, text, className = "") {
+  const node = document2.createElement("span");
+  node.className = "badge " + className;
+  node.textContent = text;
+  return node;
+}
+function articleLink(document2, offer) {
+  const link = document2.createElement("a");
+  try {
+    const url = new URL(offer.articleUrl);
+    if (!["https:", "http:"].includes(url.protocol)) throw new Error();
+    link.href = url.href;
+  } catch {
+    link.removeAttribute("href");
+  }
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = offer.siteName + " \xB7 Apri articolo \u2197";
+  link.dataset.focusKey = "source:" + offer.id;
+  return link;
+}
+function renderOffer(document2, offer, input) {
+  const tier = offerTier(offer, input.ranking);
+  const row = document2.createElement("li");
+  row.className = "offer-row" + (tier === "global" ? " recommended-global" : tier === "site" ? " recommended-site" : "") + (offer.metadataLocked ? " metadata-locked" : !isOfferSelectable(offer) ? " unavailable" : "");
+  row.classList.toggle("selected", input.selected.has(offer.id));
+  row.dataset.offerId = offer.id;
+  const checkbox = document2.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "offer-checkbox";
+  checkbox.checked = input.selected.has(offer.id);
+  checkbox.disabled = !isOfferSelectable(offer) || input.importing;
+  checkbox.id = "offer-" + encodeURIComponent(offer.id);
+  checkbox.dataset.focusKey = "check:" + offer.id;
+  checkbox.addEventListener("change", () => input.onToggle(offer.id, checkbox.checked));
+  const body = document2.createElement("div");
+  body.className = "offer-body";
+  const name = document2.createElement("label");
+  name.className = "offer-name";
+  name.htmlFor = checkbox.id;
+  name.textContent = offer.variant.packageName || offer.snapshot.title || "Versione senza titolo";
+  const meta = document2.createElement("div");
+  meta.className = "offer-meta";
+  const identity = document2.createElement("span");
+  identity.className = "muted";
+  identity.textContent = [offer.snapshot.title, offer.snapshot.year, offer.variant.season !== void 0 ? "Stagione " + offer.variant.season : ""].filter(Boolean).join(" \xB7 ");
+  meta.append(articleLink(document2, offer), identity);
+  const badges = document2.createElement("div");
+  badges.className = "badges";
+  const comparison = comparisonBadge(document2, input.comparisonMarks?.[offer.id]);
+  if (comparison) badges.append(comparison);
+  if (tier === "global") badges.append(badge(document2, "\u2605 Consigliata globale", "global"));
+  if (input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)) badges.append(badge(document2, "Consigliata del sito", "site"));
+  for (const label of linkDeliveryLabels(offer.variant)) badges.append(badge(document2, label, "delivery"));
+  badges.append(badge(document2, offer.host === "locked" ? "Terabytez da verificare \xB7 provvisoria" : offer.host === "available" ? "Terabytez disponibile" : "Terabytez assente", offer.host === "locked" ? "provisional" : ""));
+  if (offer.identityUncertain) badges.append(badge(document2, "Identit\xE0 da verificare", "provisional"));
+  if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document2, "Stessi archivi di un\u2019altra fonte"));
+  body.append(name, meta, badges);
+  if (!offer.metadataLocked) body.append(renderTechnicalSummary(document2, offer.variant.technical));
+  const ambiguity = renderResolutionAmbiguity(document2, offer.variant.packageName, offer.variant.technical);
+  if (ambiguity && !offer.metadataLocked) body.append(ambiguity);
+  const reason = input.ranking.global.reasons[offer.id] || input.ranking.bySite[offer.siteId]?.reasons[offer.id];
+  if (!offer.metadataLocked && (reason || offer.host === "locked" || offer.identityUncertain || offer.variant.linkError)) {
+    const note = document2.createElement("p");
+    note.className = "offer-reason";
+    note.textContent = [
+      reason,
+      offer.identityUncertain ? "Titolo, anno o stagione da verificare." : "",
+      offer.host === "locked" ? "Disponibilit\xE0 e versioni effettive da verificare nella raccolta." : "",
+      offer.variant.linkError
+    ].filter(Boolean).join(" ");
+    body.append(note);
+  }
+  if (offer.metadataLocked) {
+    name.removeAttribute("for");
+    const note = document2.createElement("p");
+    note.className = "offer-reason";
+    note.textContent = "Versioni e MediaInfo nascosti dal sito. Ringrazia questo articolo per leggerli e aggiornare le proposte.";
+    body.append(note);
+  }
+  if (offer.canThank && input.onUnlock) {
+    const button = document2.createElement("button");
+    button.type = "button";
+    button.className = "unlock-article";
+    button.textContent = input.unlocking === offer.id ? "Ringraziamento e lettura in corso\u2026" : offer.metadataLocked ? "Ringrazia e carica le versioni" : "Ringrazia e rileggi articolo";
+    button.title = offer.thanksHint || "Il ringraziamento usa il tuo account sul sito e pu\xF2 consumare crediti. Viene sbloccata solo la versione richiesta; alcuni siti sbloccano l\u2019intero articolo.";
+    button.disabled = input.importing || Boolean(input.unlocking);
+    button.dataset.focusKey = "unlock:" + offer.id;
+    button.addEventListener("click", () => input.onUnlock?.(offer.id));
+    body.append(button);
+  }
+  const unlockError = input.unlockErrors?.[offer.id];
+  if (unlockError) {
+    const note = document2.createElement("p");
+    note.className = "unlock-error";
+    note.setAttribute("role", "alert");
+    note.textContent = unlockError;
+    body.append(note);
+  }
+  if (!offer.metadataLocked) row.append(checkbox);
+  row.append(body);
+  return row;
+}
+function renderCards(document2, target, input) {
+  const focus = document2.activeElement instanceof HTMLElement ? document2.activeElement.dataset.focusKey : void 0;
+  target.dataset.view = input.presentation.view;
+  target.dataset.columns = String(input.presentation.view === "resolution" ? 2 : input.presentation.columns);
+  const fragment = document2.createDocumentFragment();
+  const visible = input.sites.filter((site) => !(site.offers.length === 0 && ["empty", "complete"].includes(site.status) && !site.truncated && !site.message));
+  for (const group of resultGroups(visible, input.ranking, input.presentation.view)) {
+    const card = document2.createElement("section");
+    card.className = input.presentation.view === "site" ? "site-card" : "quality-group";
+    card.dataset.group = group.id;
+    if (group.status) card.dataset.status = group.status;
+    const heading = document2.createElement("div");
+    heading.className = "site-header";
+    const name = document2.createElement("h3");
+    name.textContent = group.name;
+    const status2 = document2.createElement("span");
+    status2.className = "site-status";
+    const count = group.offers.filter((offer) => !offer.metadataLocked).length;
+    const waiting = group.offers.length - count;
+    status2.textContent = [
+      group.status ? labels[group.status] : "",
+      count ? count + (count === 1 ? " versione" : " versioni") : "",
+      waiting ? waiting + (waiting === 1 ? " articolo da leggere" : " articoli da leggere") : ""
+    ].filter(Boolean).join(" \xB7 ");
+    heading.append(name, status2);
+    card.append(heading);
+    if (group.message || group.truncated) {
+      const note = document2.createElement("p");
+      note.className = "site-message small";
+      note.textContent = [group.message, group.truncated ? "Risultati parziali: raggiunto il limite di ricerca." : ""].filter(Boolean).join(" ");
+      card.append(note);
+    }
+    const offers = document2.createElement("ul");
+    offers.className = "offer-list";
+    for (const offer of group.offers) offers.append(renderOffer(document2, offer, input));
+    card.append(offers);
+    fragment.append(card);
+  }
+  if (input.presentation.view !== "site") {
+    const emptySites = (input.statusSites ?? input.sites).filter((site) => site.status === "empty" || site.status === "complete" && !site.offers.length);
+    const otherStatuses = (input.statusSites ?? input.sites).filter((site) => !emptySites.includes(site) && (site.status !== "complete" || site.message || site.truncated));
+    for (const [id, title2, sites2] of [
+      ["status", "Stato delle ricerche", otherStatuses],
+      ["empty", "Nessun risultato", emptySites]
+    ]) {
+      if (!sites2.length) continue;
+      const group = document2.createElement("section");
+      group.className = "search-status-group";
+      group.dataset.group = id;
+      const heading = document2.createElement("h3");
+      heading.textContent = title2;
+      const statuses = document2.createElement("ul");
+      statuses.className = "source-statuses";
+      statuses.setAttribute("aria-label", title2);
+      for (const site of sites2) {
+        const node = document2.createElement("li");
+        node.dataset.status = site.status;
+        node.textContent = site.siteName + " \xB7 " + labels[site.status] + (site.message ? " \xB7 " + site.message : "") + (site.truncated ? " \xB7 Risultati parziali: raggiunto il limite di ricerca." : "");
+        statuses.append(node);
+      }
+      group.append(heading, statuses);
+      fragment.append(group);
+    }
+  }
+  target.replaceChildren(fragment);
+  if (focus) [...target.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focus)?.focus({ preventScroll: true });
+}
+
+// src/search/views/link-count.ts
+function terabytezLinkCount(offer) {
+  return selectArchiveLinks(offer.variant.links, ["terabytez.org"]).length;
+}
+
+// src/search/views/table-sort.ts
+var tableSortFields = { recommendation: "Proposte automatiche", selected: "Selezionate", title: "Nome versione", site: "Sito", resolution: "Risoluzione", codec: "Codec video", hdr: "HDR", bitDepth: "Bit depth", videoBitrate: "Bitrate video", equivalentVideoBitrate: "Video equivalente AVC", overallBitrate: "Bitrate totale", totalBytes: "Dimensione file", videoBytes: "Dimensione video", duration: "Durata", audioLanguage: "Lingua audio", audioCodec: "Formato audio", audioChannels: "Canali audio", audioBitrate: "Bitrate audio", linkCount: "Numero link" };
+function sortTableOffers(rows, sort, ranking, selected) {
+  const value2 = (row) => {
+    const t = row.variant.technical, a = t.audio?.[0];
+    switch (sort.field) {
+      case "recommendation":
+        return ranking.global.keys.includes(row.id) ? 0 : ranking.bySite[row.siteId]?.keys.includes(row.id) ? 1 : 2;
+      case "selected":
+        return selected.has(row.id) ? 0 : 1;
+      case "title":
+        return row.variant.packageName;
+      case "site":
+        return row.siteName;
+      case "videoBitrate":
+        return videoBitrate(t) || null;
+      case "equivalentVideoBitrate":
+        return equivalentVideoBitrate(t) || null;
+      case "overallBitrate":
+        return totalBitrate(t) || null;
+      case "audioLanguage":
+        return a?.language || null;
+      case "audioCodec":
+        return a?.codec || null;
+      case "audioChannels":
+        return a?.channels ? Number(a.channels) : null;
+      case "audioBitrate":
+        return a?.bitrate ?? null;
+      case "linkCount":
+        return terabytezLinkCount(row);
+      default:
+        return t[sort.field] ?? null;
+    }
+  };
+  return [...rows].sort((a, b) => {
+    const x = value2(a), y = value2(b);
+    if (x === null || x === "")
+      return y === null || y === "" ? a.id.localeCompare(b.id) : 1;
+    if (y === null || y === "")
+      return -1;
+    const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "it", { numeric: true });
+    return (sort.direction === "ascending" ? order : -order) || a.id.localeCompare(b.id);
+  });
+}
+
+// src/search/views/table.ts
+var rate2 = (value2) => value2 ? (value2 / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " Mb/s" : "\u2014";
+var bytes = (value2) => value2 === null ? "\u2014" : (value2 / 1024 ** 3).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " GiB";
+function renderTable(doc, target, input) {
+  const display2 = input.display, wrap = doc.createElement("div"), table = doc.createElement("table"), head = doc.createElement("thead"), header = doc.createElement("tr"), body = doc.createElement("tbody");
+  wrap.className = "comparison-table-wrap";
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", "Confronto versioni");
+  table.className = "comparison-table";
+  const columns = [["\u2713", "selected"], ["Versione / sito", "title"], ["Video", "resolution"], ["Bitrate video", "equivalentVideoBitrate"], ["Totale", "overallBitrate"], ["File / durata", "totalBytes"], ["Audio", "audioLanguage"], ["Link / azioni", "linkCount"]];
+  for (const [label, field] of columns) {
+    const th = doc.createElement("th"), button = doc.createElement("button");
+    th.scope = "col";
+    th.setAttribute("aria-sort", display2.sort.field === field ? display2.sort.direction : "none");
+    button.type = "button";
+    button.textContent = label + (display2.sort.field === field ? display2.sort.direction === "ascending" ? " \u2191" : " \u2193" : " \u2195");
+    button.className = "table-sort";
+    button.addEventListener("click", () => input.onSort?.(field));
+    th.append(button);
+    header.append(th);
+  }
+  head.append(header);
+  table.append(head, body);
+  for (const offer of sortTableOffers(input.sites.flatMap((site) => site.offers), display2.sort, input.ranking, input.selected)) {
+    const tr = doc.createElement("tr"), v = offer.variant, t = v.technical;
+    tr.dataset.offerId = offer.id;
+    tr.classList.toggle("selected", input.selected.has(offer.id));
+    tr.classList.toggle("recommended-site", !input.ranking.global.keys.includes(offer.id) && Boolean(input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)));
+    const cell = (text = "") => {
+      const td = doc.createElement("td");
+      td.textContent = text;
+      tr.append(td);
+      return td;
+    };
+    const checkbox = doc.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "offer-checkbox";
+    checkbox.checked = input.selected.has(offer.id);
+    checkbox.disabled = input.importing || !isOfferSelectable(offer);
+    checkbox.setAttribute("aria-label", "Seleziona " + v.packageName);
+    checkbox.dataset.focusKey = "check:" + offer.id;
+    checkbox.addEventListener("change", () => input.onToggle(offer.id, checkbox.checked));
+    cell().append(checkbox);
+    const identity = cell(), name = doc.createElement("strong");
+    name.textContent = v.packageName;
+    identity.className = "table-version";
+    identity.append(name);
+    const comparison = comparisonBadge(doc, input.comparisonMarks?.[offer.id]);
+    if (comparison) identity.append(comparison);
+    const link = doc.createElement("a");
+    try {
+      const url = new URL(offer.articleUrl);
+      if (["https:", "http:"].includes(url.protocol))
+        link.href = url.href;
+    } catch {
+    }
+    link.textContent = offer.siteName + " \u2197";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    identity.append(link);
+    if (input.ranking.global.keys.includes(offer.id)) {
+      const star = doc.createElement("span");
+      star.textContent = " \u2605";
+      star.title = "Proposta automatica globale";
+      identity.append(star);
+    }
+    const warnings = [offer.identityUncertain ? "Identit\xE0 da verificare" : "", input.ranking.duplicateOf[offer.id] ? "Stessi archivi di un\u2019altra fonte" : "", v.linkError ?? ""].filter(Boolean);
+    for (const text of warnings) {
+      const note = doc.createElement("span");
+      note.className = "table-row-warning";
+      note.textContent = text;
+      identity.append(note);
+    }
+    const details = doc.createElement("details"), summary = doc.createElement("summary");
+    summary.textContent = "Dettagli";
+    details.append(summary, renderTechnicalSummary(doc, t));
+    const reason = doc.createElement("p");
+    reason.textContent = input.ranking.global.reasons[offer.id] ?? input.ranking.bySite[offer.siteId]?.reasons[offer.id] ?? "Scelta manuale.";
+    details.append(reason);
+    identity.append(details);
+    cell([t.resolution ? t.resolution + "p" : "\u2014", t.codec, t.hdr, t.bitDepth ? t.bitDepth + " bit" : ""].filter(Boolean).join(" \xB7 "));
+    const video = cell(rate2(videoBitrate(t)));
+    if (equivalentVideoBitrate(t) !== videoBitrate(t)) {
+      const eq = doc.createElement("small");
+      eq.textContent = "eq. AVC " + rate2(equivalentVideoBitrate(t));
+      video.append(eq);
+    }
+    cell(rate2(totalBitrate(t)));
+    const file = cell(bytes(t.totalBytes));
+    const duration = doc.createElement("small");
+    duration.textContent = t.duration ? Math.floor(t.duration / 3600) + " h " + Math.floor(t.duration % 3600 / 60) + " min" : "Durata \u2014";
+    file.append(duration);
+    const audio = cell();
+    if (!t.audio?.length)
+      audio.textContent = "\u2014";
+    for (const track of t.audio ?? []) {
+      const line = doc.createElement("div");
+      line.textContent = formatAudioTrack(track);
+      audio.append(line);
+    }
+    const delivery = cell();
+    delivery.textContent = offer.host === "available" ? "Terabytez \xB7 " + terabytezLinkCount(offer) : linkDeliveryLabels(v).join(" \xB7 ");
+    if (offer.canThank && input.onUnlock) {
+      const unlock = doc.createElement("button");
+      unlock.type = "button";
+      unlock.className = "secondary unlock-article";
+      unlock.textContent = input.unlocking === offer.id ? "Lettura\u2026" : "Ringrazia e rileggi";
+      unlock.disabled = input.importing || Boolean(input.unlocking);
+      unlock.title = offer.thanksHint ?? "Leggi le versioni nascoste dal sito";
+      unlock.addEventListener("click", () => input.onUnlock?.(offer.id));
+      delivery.append(unlock);
+    }
+    if (offer.host === "locked" && !offer.canThank) {
+      const note = doc.createElement("small");
+      note.textContent = "Sblocco nella raccolta";
+      delivery.append(note);
+    }
+    const error2 = input.unlockErrors?.[offer.id];
+    if (error2) {
+      const note = doc.createElement("span");
+      note.className = "unlock-error";
+      note.setAttribute("role", "alert");
+      note.textContent = error2;
+      delivery.append(note);
+    }
+    body.append(tr);
+  }
+  wrap.append(table);
+  target.replaceChildren(wrap);
+  const statuses = (input.statusSites ?? input.sites).filter((site) => site.status !== "complete" || site.message || site.truncated);
+  if (statuses.length) {
+    const p = doc.createElement("p");
+    p.className = "muted small";
+    p.textContent = statuses.map((site) => site.siteName + " \xB7 " + site.status + (site.message ? " \xB7 " + site.message : "") + (site.truncated ? " \xB7 Risultati parziali: raggiunto il limite di ricerca." : "")).join(" | ");
+    target.append(p);
+  }
+}
+
+// src/search/views/table-state.ts
+function captureTableState(target, previous) {
+  const old = previous, wrap = target.querySelector(".comparison-table-wrap");
+  const opened = new Set(old?.opened ?? []);
+  for (const row of target.querySelectorAll("[data-offer-id]")) {
+    const id = row.dataset.offerId;
+    if (row.querySelector("details")?.open)
+      opened.add(id);
+    else
+      opened.delete(id);
+  }
+  return { top: wrap?.scrollTop ?? old?.top ?? 0, left: wrap?.scrollLeft ?? old?.left ?? 0, opened: [...opened] };
+}
+function restoreTableState(target, value2) {
+  const state2 = value2;
+  if (!state2)
+    return;
+  for (const row of target.querySelectorAll("[data-offer-id]")) {
+    const details = row.querySelector("details");
+    if (details)
+      details.open = state2.opened.includes(row.dataset.offerId);
+  }
+  const wrap = target.querySelector(".comparison-table-wrap");
+  if (wrap) {
+    wrap.scrollTop = state2.top;
+    wrap.scrollLeft = state2.left;
+  }
+}
+
+// src/search/views/registry.ts
+var resultRenderers = {
+  cards: { label: "Card", render: renderCards, grouping: true, sorting: false },
+  table: { label: "Tabella", render: renderTable, grouping: false, sorting: true, capture: captureTableState, restore: restoreTableState }
+};
+
+// src/search/display.config.json
+var display_config_default = {
+  storageKey: "jspider.globalSearch.display",
+  defaultRenderer: "cards",
+  defaultResolutions: [
+    "4k",
+    "1080"
+  ],
+  resolutions: [
+    "4k",
+    "1080",
+    "720",
+    "sd"
+  ]
+};
+
+// src/search/display.ts
+function normalizeDisplay(value2) {
+  const data = value2 && typeof value2 === "object" ? value2 : {};
+  return {
+    renderer: typeof data.renderer === "string" && Object.hasOwn(resultRenderers, data.renderer) ? data.renderer : display_config_default.defaultRenderer,
+    resolutions: Array.isArray(data.resolutions) ? [...new Set(data.resolutions.filter((item) => display_config_default.resolutions.includes(item)))] : display_config_default.defaultResolutions,
+    sort: data.sort && Object.hasOwn(tableSortFields, data.sort.field) && ["ascending", "descending"].includes(data.sort.direction) ? data.sort : { field: "recommendation", direction: "ascending" }
+  };
+}
+function filterDisplayOffers(offers, display2) {
+  return offers.filter((offer) => {
+    const resolution = offer.variant.technical.resolution;
+    const group = !resolution ? null : resolution >= 2160 ? "4k" : resolution === 1080 ? "1080" : resolution === 720 ? "720" : resolution <= 576 ? "sd" : null;
+    return group === null || display2.resolutions.includes(group);
+  });
+}
+
 // src/search/season-input.ts
 function parseSearchSeason(value2) {
   const text = value2.trim();
@@ -153,6 +1291,338 @@ function readSearchQuery(root, lookup, sourceImdbId2 = "") {
   return promise;
 }
 
+// src/amule/config.json
+var config_default3 = {
+  timeoutMs: 2e4,
+  searchType: "all",
+  loginPath: "/api/v1/auth/login",
+  webUiHash: "/search",
+  channel: "jspider.amule.webui",
+  scriptId: "jspider-amule-webui",
+  scriptFile: "amule-webui.js",
+  bridgeTimeoutMs: 3e4,
+  pollMs: 25,
+  refreshParameter: "_jspider",
+  maxQueryLength: 256,
+  selectors: {
+    form: "form.search-form",
+    query: 'input[name="query"]',
+    type: 'select[name="search_type"]',
+    tab: '[role="tab"]',
+    selectedTab: '[role="tab"][aria-selected="true"]',
+    login: "#login-password"
+  }
+};
+
+// src/amule/client.ts
+var AmuleError = class extends Error {
+};
+function normalizeAmuleBaseUrl(value2) {
+  let url;
+  try {
+    url = new URL(value2.trim());
+  } catch {
+    throw new Error("URL base aMule non valido.");
+  }
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("URL base aMule non valido: usa HTTPS oppure HTTP su localhost.");
+  return url.href.replace(/\/+$/, "");
+}
+var AmuleClient = class {
+  constructor(base, password, fetcher = (request) => fetch(request), timeoutMs = config_default3.timeoutMs) {
+    this.password = password;
+    this.fetcher = fetcher;
+    this.timeoutMs = timeoutMs;
+    this.base = normalizeAmuleBaseUrl(base);
+    if (!password || /^(?:INSERISCI_|YOUR_|REPLACE_)/i.test(password)) throw new Error("Password aMule non configurata nelle impostazioni.");
+    const ui = new URL(this.base + "/");
+    ui.hash = config_default3.webUiHash;
+    this.webUiUrl = ui.href;
+  }
+  password;
+  fetcher;
+  timeoutMs;
+  webUiUrl;
+  base;
+  login;
+  async connect(signal) {
+    if (!this.login) this.login = (async () => {
+      const data = await this.request(config_default3.loginPath, { password: this.password }, signal);
+      if (data.role === "guest") throw new AmuleError("La password aMule consente sola lettura: per cercare serve l\u2019accesso admin.");
+      if (data.role !== "admin") throw new AmuleError("aMule: risposta di accesso non valida.");
+    })().finally(() => {
+      this.login = void 0;
+    });
+    await this.login;
+  }
+  async request(path, body, signal) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) controller.abort();
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+    try {
+      const response = await this.fetcher(new Request(this.base + path, { method: "POST", credentials: "include", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: controller.signal }));
+      if (response.status === 401 || response.status === 403) {
+        throw new AmuleError("Password aMule non valida o non autorizzata.");
+      }
+      if (response.status === 429) throw new AmuleError("aMule ha limitato le richieste: attendi prima di riprovare.");
+      if (!response.ok) throw new AmuleError("aMule: HTTP " + response.status + ".");
+      let value2;
+      try {
+        value2 = await response.json();
+      } catch {
+        throw new AmuleError("aMule: risposta JSON non valida.");
+      }
+      if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) throw new AmuleError("aMule: risposta non valida.");
+      return value2;
+    } catch (reason) {
+      if (reason instanceof AmuleError) throw reason;
+      if (signal?.aborted) throw new DOMException("Operazione aMule interrotta.", "AbortError");
+      throw new AmuleError(timedOut ? "Accesso aMule scaduto: verifica il server." : "aMule non raggiungibile. Verifica URL e collegamento.");
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+};
+
+// src/amule/frame-bridge.ts
+function createAmuleFrameBridge(frame, base, nonce) {
+  const owner = frame.ownerDocument.defaultView, origin3 = new URL(base).origin;
+  let isReady = false, closed = false;
+  const waiting = /* @__PURE__ */ new Set();
+  const requests = /* @__PURE__ */ new Map();
+  const message = (event) => {
+    if (event.origin !== origin3 || event.source !== frame.contentWindow || event.data?.channel !== config_default3.channel || event.data.nonce !== nonce) return;
+    if (event.data.type === "ready") {
+      isReady = true;
+      for (const waiter of waiting) waiter.resolve();
+      waiting.clear();
+    }
+    if (event.data.type === "result" && typeof event.data.id === "string") {
+      const task = requests.get(event.data.id);
+      if (!task) return;
+      requests.delete(event.data.id);
+      if (event.data.ok === true) task.resolve();
+      else task.reject(new Error(typeof event.data.error === "string" ? event.data.error : "Ricerca aMule non verificata. Controlla la WebUI prima di ripetere."));
+    }
+  };
+  owner.addEventListener("message", message);
+  const ready = async () => {
+    if (closed) throw new Error("WebUI aMule chiusa.");
+    if (!isReady) await new Promise((resolve, reject) => waiting.add({ resolve, reject }));
+  };
+  const search = async (query) => {
+    await ready();
+    if (closed) throw new Error("WebUI aMule chiusa.");
+    const id = crypto.randomUUID();
+    await new Promise((resolve, reject) => {
+      requests.set(id, { resolve, reject });
+      frame.contentWindow.postMessage({ channel: config_default3.channel, nonce, type: "search", id, query }, origin3);
+    });
+  };
+  return { ready, search, dispose() {
+    closed = true;
+    owner.removeEventListener("message", message);
+    const error2 = new Error("Collegamento WebUI aMule terminato.");
+    for (const task of [...waiting, ...requests.values()]) task.reject(error2);
+    waiting.clear();
+    requests.clear();
+  } };
+}
+
+// src/amule/embed.ts
+async function prepareAmuleWebUi(base, scripting = chrome.scripting) {
+  const url = new URL(normalizeAmuleBaseUrl(base)), match = url.protocol + "//" + url.hostname + "/*";
+  const [existing] = await scripting.getRegisteredContentScripts({ ids: [config_default3.scriptId] });
+  if (existing?.matches?.length === 1 && existing.matches[0] === match && existing.js?.[0] === config_default3.scriptFile) return;
+  if (existing) await scripting.unregisterContentScripts({ ids: [config_default3.scriptId] });
+  await scripting.registerContentScripts([{ id: config_default3.scriptId, matches: [match], js: [config_default3.scriptFile], allFrames: true, runAt: "document_idle", persistAcrossSessions: false }]);
+}
+async function openAmuleFrame(frame, base, query, signal) {
+  const initial = new URL(base);
+  await prepareAmuleWebUi(initial.origin + initial.pathname);
+  if (signal.aborted) throw new DOMException("Interrotto", "AbortError");
+  const nonce = crypto.randomUUID();
+  const bridge = createAmuleFrameBridge(frame, base, nonce);
+  let timer2;
+  let abort;
+  try {
+    const url = new URL(base);
+    url.searchParams.set(config_default3.refreshParameter, nonce);
+    frame.hidden = false;
+    frame.src = url.href;
+    await Promise.race([
+      query === null ? bridge.ready() : bridge.search(query),
+      new Promise((_, reject) => {
+        timer2 = setTimeout(() => reject(new Error("WebUI aMule non pronta o ricerca non verificata. Controlla il riquadro prima di ripetere la ricerca.")), config_default3.bridgeTimeoutMs);
+        abort = () => reject(new DOMException("Interrotto", "AbortError"));
+        signal.addEventListener("abort", abort, { once: true });
+        if (signal.aborted) abort();
+      })
+    ]);
+  } finally {
+    if (timer2) clearTimeout(timer2);
+    if (abort) signal.removeEventListener("abort", abort);
+    bridge.dispose();
+  }
+}
+
+// src/amule/query.ts
+function buildAmuleQuery(input) {
+  const title2 = input.title.trim();
+  if (!title2 || title2.length > 200 || /[\r\n]/.test(title2)) throw new Error("Inserisci un titolo valido o risolvi prima l\u2019ID IMDb/TMDB.");
+  if (input.year && !/^\d{4}$/.test(input.year)) throw new Error("Anno non valido.");
+  if (input.mediaKind !== "movie" && input.mediaKind !== "tv") throw new Error("Tipo di contenuto aMule non valido.");
+  if (input.season !== void 0 && (!Number.isSafeInteger(input.season) || input.season < 1)) throw new Error("Stagione non valida.");
+  const parts = [title2];
+  if (input.year) parts.push(input.year);
+  if (input.mediaKind === "tv" && input.season !== void 0) parts.push("S" + String(input.season).padStart(2, "0"));
+  if (input.italianOnly) parts.push("ita");
+  return { query: parts.join(" "), type: config_default3.searchType };
+}
+
+// src/amule/panel.ts
+function initializeAmulePanel(root, ports) {
+  const el = (id) => root.getElementById(id);
+  const normal = el("search-amule"), italian = el("search-amule-ita"), open = el("amule-open"), grant = el("amule-authorize");
+  const details = el("amule-results"), frame = el("amule-frame"), caption = el("amule-query"), status2 = el("amule-status"), error2 = el("amule-error");
+  let busy = false, generation2 = 0, attemptedOpen = false, controller, pending;
+  let current;
+  function render2() {
+    normal.disabled = busy;
+    italian.disabled = busy;
+    open.disabled = busy;
+    grant.hidden = !pending;
+  }
+  function fail(reason, token) {
+    if (token !== generation2) return;
+    error2.textContent = reason instanceof Error ? reason.message : "Accesso aMule non riuscito.";
+    error2.hidden = false;
+    status2.textContent = "Operazione non riuscita";
+  }
+  function finish(token) {
+    if (token === generation2 && !pending) {
+      busy = false;
+      render2();
+    }
+  }
+  async function execute(operation) {
+    if (operation.generation !== generation2) return;
+    const { client, query, signal } = operation;
+    status2.textContent = "Accesso aMule\u2026";
+    await client.connect(signal);
+    if (operation.generation !== generation2) return;
+    status2.textContent = query ? "Avvio su Tutte le reti\u2026" : "Caricamento WebUI originale\u2026";
+    await (ports.showWebUi ?? openAmuleFrame)(frame, client.webUiUrl, query ? buildAmuleQuery(query).query : null, signal);
+    if (operation.generation !== generation2) return;
+    status2.textContent = query ? "Avviata \xB7 Tutte le reti" : "WebUI originale";
+  }
+  async function run(italianOnly) {
+    if (busy) return;
+    busy = true;
+    attemptedOpen = true;
+    const token = ++generation2;
+    controller = new AbortController();
+    pending = void 0;
+    error2.hidden = true;
+    details.open = true;
+    status2.textContent = "Preparazione aMule\u2026";
+    render2();
+    try {
+      const [metadata, connection] = await Promise.all([italianOnly === void 0 ? Promise.resolve(null) : ports.readQuery(), ports.loadConnection()]);
+      if (token !== generation2) return;
+      const query = metadata ? { ...metadata, italianOnly: italianOnly === true } : null;
+      if (query) caption.textContent = buildAmuleQuery(query).query;
+      if (!current || current.base !== connection.amuleBaseUrl || current.password !== connection.amulePassword) {
+        current = { base: connection.amuleBaseUrl, password: connection.amulePassword, client: ports.createClient ? ports.createClient(connection) : new AmuleClient(connection.amuleBaseUrl, connection.amulePassword) };
+      }
+      const operation = { generation: token, client: current.client, base: connection.amuleBaseUrl, query, signal: controller.signal };
+      const allowed = await ports.hasAccess(connection.amuleBaseUrl);
+      if (token !== generation2) return;
+      if (!allowed) {
+        pending = operation;
+        status2.textContent = "Autorizzazione richiesta \xB7 premi Autorizza aMule";
+        render2();
+        return;
+      }
+      await execute(operation);
+    } catch (reason) {
+      fail(reason, token);
+    } finally {
+      finish(token);
+    }
+  }
+  const authorize = () => {
+    const operation = pending;
+    if (!operation) return;
+    let permission;
+    try {
+      permission = ports.requestAccess(operation.base);
+    } catch (reason) {
+      pending = void 0;
+      fail(reason, operation.generation);
+      finish(operation.generation);
+      return;
+    }
+    pending = void 0;
+    render2();
+    void (async () => {
+      try {
+        if (!await permission) throw new Error("Permesso di collegamento ad aMule non concesso.");
+        await execute(operation);
+      } catch (reason) {
+        fail(reason, operation.generation);
+      } finally {
+        finish(operation.generation);
+      }
+    })();
+  };
+  const search = () => {
+    void run(false);
+  }, searchItalian = () => {
+    void run(true);
+  }, openUi = () => {
+    void run();
+  };
+  const toggle = () => {
+    if (details.open && !attemptedOpen && !busy) openUi();
+  };
+  normal.addEventListener("click", search);
+  italian.addEventListener("click", searchItalian);
+  open.addEventListener("click", openUi);
+  grant.addEventListener("click", authorize);
+  details.addEventListener("toggle", toggle);
+  render2();
+  return { dispose() {
+    generation2++;
+    controller?.abort();
+    pending = void 0;
+    current = void 0;
+    normal.removeEventListener("click", search);
+    italian.removeEventListener("click", searchItalian);
+    open.removeEventListener("click", openUi);
+    grant.removeEventListener("click", authorize);
+    details.removeEventListener("toggle", toggle);
+  } };
+}
+
+// src/amule/permissions.ts
+function origin(base) {
+  const url = new URL(normalizeAmuleBaseUrl(base));
+  return url.protocol + "//" + url.hostname + "/*";
+}
+function hasAmuleAccess(base, permissions = chrome.permissions) {
+  return permissions.contains({ permissions: ["scripting"], origins: [origin(base)] });
+}
+function requestAmuleAccess(base, permissions = chrome.permissions) {
+  return permissions.request({ permissions: ["scripting"], origins: [origin(base)] });
+}
+
 // src/prowlarr/icons.ts
 function prowlarrActionIcon(doc, kind, phase) {
   const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -164,7 +1634,7 @@ function prowlarrActionIcon(doc, kind, phase) {
 }
 
 // src/prowlarr/config.json
-var config_default = {
+var config_default4 = {
   searchPath: "/api/v1/search",
   timeoutMs: 18e4,
   categories: {
@@ -201,9 +1671,9 @@ async function downloadProwlarrFile(base, key, path, fetcher, timeoutMs) {
     }));
     if (response.status === 401 || response.status === 403) throw new Error("API key Prowlarr non valida o non autorizzata.");
     if (!response.ok) throw new Error("Download Prowlarr non riuscito (HTTP " + response.status + ").");
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length < 2 || bytes[0] !== 100 || bytes[bytes.length - 1] !== 101) throw new Error("Prowlarr non ha restituito un file torrent valido.");
-    return new Blob([bytes], { type: "application/x-bittorrent" });
+    const bytes2 = new Uint8Array(await response.arrayBuffer());
+    if (bytes2.length < 2 || bytes2[0] !== 100 || bytes2[bytes2.length - 1] !== 101) throw new Error("Prowlarr non ha restituito un file torrent valido.");
+    return new Blob([bytes2], { type: "application/x-bittorrent" });
   } catch (cause) {
     if (cause instanceof Error && /^(?:API key Prowlarr|Download Prowlarr|Prowlarr non ha restituito)/.test(cause.message)) throw cause;
     throw new Error(controller.signal.aborted ? "Download Prowlarr scaduto. Puoi riprovare." : "File torrent non recuperabile. Verifica Prowlarr o ripeti la ricerca.");
@@ -221,7 +1691,7 @@ function saveProwlarrFile(blob, title2, doc) {
     anchor.click();
   } finally {
     anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), config_default.objectUrlLifetimeMs);
+    setTimeout(() => URL.revokeObjectURL(url), config_default4.objectUrlLifetimeMs);
   }
 }
 
@@ -309,7 +1779,7 @@ function buildProwlarrQuery(input) {
   if (input.mediaKind === "tv" && input.season !== void 0)
     parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
-  return { query: parts.join(" "), type: config_default.searchType, category: config_default.categories[input.mediaKind] };
+  return { query: parts.join(" "), type: config_default4.searchType, category: config_default4.categories[input.mediaKind] };
 }
 
 // src/prowlarr/sorting.ts
@@ -377,7 +1847,7 @@ async function grabProwlarrRelease(base, key, reference, fetcher, timeoutMs) {
   try {
     let response;
     try {
-      response = await fetcher(new Request(base + config_default.searchPath, {
+      response = await fetcher(new Request(base + config_default4.searchPath, {
         method: "POST",
         headers: { "X-Api-Key": key.trim(), "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ guid: reference.guid, indexerId: reference.indexerId }),
@@ -440,7 +1910,7 @@ function releases(value2, key, base) {
   });
 }
 var ProwlarrClient = class {
-  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default.timeoutMs) {
+  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default4.timeoutMs) {
     this.key = key;
     this.fetcher = fetcher;
     this.timeoutMs = timeoutMs;
@@ -459,7 +1929,7 @@ var ProwlarrClient = class {
     return grabProwlarrRelease(this.base, this.key, reference, this.fetcher, this.timeoutMs);
   }
   async search(input, signal) {
-    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default.searchPath);
+    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default4.searchPath);
     url.searchParams.set("query", query.query);
     url.searchParams.set("type", query.type);
     url.searchParams.set("categories", String(query.category));
@@ -542,7 +2012,7 @@ function initializeProwlarrPanel(root, ports) {
   const italianButton = element2("search-prowlarr-ita");
   const grant = element2("prowlarr-authorize");
   const details = element2("prowlarr-results"), filter = element2("prowlarr-filter"), clear = element2("prowlarr-clear-filter");
-  const status2 = element2("prowlarr-status"), caption = element2("prowlarr-query"), error2 = element2("prowlarr-error"), empty = element2("prowlarr-empty");
+  const status2 = element2("prowlarr-status"), caption = element2("prowlarr-query"), error2 = element2("prowlarr-error"), empty2 = element2("prowlarr-empty");
   const body = element2("prowlarr-rows"), table = element2("prowlarr-table"), count = element2("prowlarr-count");
   let rows = [], loading = false, completed = false, generation2 = 0, controller;
   let pendingAccess;
@@ -559,8 +2029,8 @@ function initializeProwlarrPanel(root, ports) {
     cancel2.disabled = !loading;
     grant.hidden = !pendingAccess;
     table.hidden = !rows.length;
-    empty.hidden = !completed || Boolean(visible.length);
-    empty.textContent = rows.length ? "Nessun risultato corrisponde al filtro." : "Nessun risultato Prowlarr.";
+    empty2.hidden = !completed || Boolean(visible.length);
+    empty2.textContent = rows.length ? "Nessun risultato corrisponde al filtro." : "Nessun risultato Prowlarr.";
     if (completed) status2.textContent = "Completata \xB7 " + rows.length + " risultati" + (filter.value ? " \xB7 " + visible.length + " visibili" : "");
   }
   function fail(cause, token) {
@@ -690,16 +2160,16 @@ function initializeProwlarrPanel(root, ports) {
 }
 
 // src/prowlarr/permissions.ts
-function origin(baseUrl) {
+function origin2(baseUrl) {
   const url = new URL(normalizeProwlarrBaseUrl(baseUrl));
   if (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Per questo server Prowlarr usa HTTPS. HTTP \xE8 disponibile solo su localhost o 127.0.0.1.");
   return url.protocol + "//" + url.hostname + "/*";
 }
 function hasProwlarrAccess(baseUrl, permissions = chrome.permissions) {
-  return permissions.contains({ origins: [origin(baseUrl)] });
+  return permissions.contains({ origins: [origin2(baseUrl)] });
 }
 function requestProwlarrAccess(baseUrl, permissions = chrome.permissions) {
-  return permissions.request({ origins: [origin(baseUrl)] });
+  return permissions.request({ origins: [origin2(baseUrl)] });
 }
 
 // src/search/diagnostics.ts
@@ -752,594 +2222,37 @@ function installSearchDiagnostics(getState, api = chrome, root = document) {
   });
 }
 
-// src/sidebar/technical-summary.ts
-function formatMetric(value2, divisor, suffix) {
-  return value2 === null ? "\u2014" : `${(value2 / divisor).toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${suffix}`;
-}
-function formatBytes(value2) {
-  if (value2 === null || !Number.isFinite(value2) || value2 <= 0) return "\u2014";
-  const gibibyte = 1024 ** 3;
-  const mebibyte = 1024 ** 2;
-  const [divisor, unit] = value2 >= gibibyte ? [gibibyte, "GiB"] : [mebibyte, "MiB"];
-  return `${(value2 / divisor).toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${unit}`;
-}
-function formatDuration(value2) {
-  if (value2 === null || !Number.isFinite(value2) || value2 <= 0) return "\u2014";
-  const minutes = Math.floor(value2 / 60);
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return hours > 0 ? `${hours} h ${remainingMinutes} min` : `${minutes} min`;
-}
-function formatTechnicalSummary(technical) {
-  const metadata = [
-    technical.resolution ? `${technical.resolution}p` : "Risoluzione \u2014",
-    technical.codec || "Codec \u2014",
-    technical.hdr || "",
-    `Durata ${formatDuration(technical.duration)}`
-  ].filter(Boolean).join(" \xB7 ");
-  const fileDetails = [
-    `Totale File: ${formatMetric(technical.overallBitrate, 1e6, "Mb/s")}`,
-    `File ${formatBytes(technical.totalBytes)}`
-  ].filter(Boolean).join(" \xB7 ");
-  const videoDetails = [
-    `Traccia Video: ${formatMetric(technical.videoBitrate, 1e6, "Mb/s")}`,
-    `Traccia video ${formatBytes(technical.videoBytes)}`
-  ].filter(Boolean).join(" \xB7 ");
-  return `${metadata} \xB7
-${fileDetails}
-${videoDetails}`;
-}
-function renderTechnicalSummary(document2, technical) {
-  const paragraph = document2.createElement("p");
-  paragraph.className = "version-technical muted small";
-  const lines = formatTechnicalSummary(technical).split("\n");
-  lines.forEach((line, index) => {
-    if (index > 0) paragraph.append(document2.createTextNode("\n"));
-    const strong = document2.createElement("strong");
-    strong.className = "version-technical-line";
-    strong.textContent = line;
-    paragraph.append(strong);
-  });
-  return paragraph;
-}
-function declaredResolution(label) {
-  const named = label.match(/\b(2160|1440|1080|720|576|540|480|360)p\b/i)?.[1];
-  if (named) return { value: Number(named), text: `${named}p` };
-  return /\b4K\b/i.test(label) ? { value: 2160, text: "4K" } : null;
-}
-function renderResolutionAmbiguity(document2, label, technical) {
-  const declared = declaredResolution(label);
-  if (!declared || technical.resolution === null || declared.value === technical.resolution) return null;
-  const warning = document2.createElement("p");
-  warning.className = "version-ambiguity small";
-  warning.textContent = `${technical.resolution}p da MediaInfo \xB7 articolo etichettato ${declared.text}.`;
-  return warning;
-}
-
-// src/domain/archive-links.ts
-var ARCHIVE_HOSTS = ["filestore.me", "terabytez.org"];
-function normalizeArchiveUrl(value2) {
-  if (typeof value2 !== "string") return null;
-  try {
-    const url = new URL(value2);
-    const knownHost = ARCHIVE_HOSTS.includes(url.hostname);
-    const directArchive = /\.(?:rar|rev)$/i.test(url.pathname);
-    const bareFileId = /^\/[a-z0-9]{12}\/?$/i.test(url.pathname) && !url.search && !url.hash;
-    if (url.protocol !== "https:" || !knownHost || url.port || url.username || url.password) {
-      return null;
-    }
-    return directArchive || bareFileId ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-function selectArchiveLinks(values, hosts) {
-  const selected = new Set(hosts.filter((host) => ARCHIVE_HOSTS.includes(host)));
-  return [...new Set(values.map(normalizeArchiveUrl).filter((value2) => value2 !== null))].filter((value2) => selected.has(new URL(value2).hostname));
-}
-
-// src/domain/recommendations.ts
-var priority = { untouched: 3, source: 2, encode: 1, unknown: 0 };
-function emptyRecommendation() {
-  return { keys: [], reasons: {}, notes: [], comparisons: [] };
-}
-function recommendVersions(variants, profile2 = "4k1080", limitMbps = 0) {
-  const result = emptyRecommendation();
-  if (profile2 === "manual") return result;
-  if (variants.some((variant) => Number.isInteger(variant.season))) {
-    const seasons = [...new Set(variants.map((variant) => variant.season ?? null))];
-    for (const season2 of seasons) {
-      const group = variants.filter((variant) => (variant.season ?? null) === season2).map((variant) => {
-        const { season: _season, ...withoutSeason } = variant;
-        return withoutSeason;
-      });
-      const proposal = recommendVersions(group, profile2, limitMbps);
-      result.keys.push(...proposal.keys);
-      Object.assign(result.reasons, proposal.reasons);
-      result.comparisons.push(...proposal.comparisons.map((comparison) => ({ ...comparison, season: season2 })));
-      result.notes.push(...proposal.notes.map((note) => `${season2 === null ? "" : `Stagione ${season2} \xB7 `}${note}`));
-    }
-    return result;
-  }
-  const unlimited = limitMbps === null || String(limitMbps).trim() === "" || Number(limitMbps) === 0;
-  const tier = (variant) => priority[variant.technical.category];
-  const videoRate = (variant) => variant.technical.videoBitrate ?? (variant.technical.videoBytes !== null && variant.technical.duration !== null ? variant.technical.videoBytes * 8 / variant.technical.duration : 0);
-  const codecFamily = (codec) => {
-    if (/^(?:HEVC|H\.?265)$/i.test(codec.trim())) return "hevc";
-    if (/^(?:AVC|H\.?264)$/i.test(codec.trim())) return "avc";
-    return "other";
-  };
-  const equivalentVideoRate = (variant) => videoRate(variant) * (codecFamily(variant.technical.codec) === "hevc" ? 2 : 1);
-  const totalRate = (variant) => variant.technical.overallBitrate ?? (variant.technical.totalBytes !== null && variant.technical.duration !== null ? variant.technical.totalBytes * 8 / variant.technical.duration : 0);
-  const withinLimit = (variant) => unlimited || totalRate(variant) > 0 && totalRate(variant) <= Number(limitMbps) * 1e6;
-  const rateText = (rate) => `${(rate / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 2 })} Mb/s`;
-  const comparisonText = (variant) => {
-    const rate = videoRate(variant);
-    const family = codecFamily(variant.technical.codec);
-    if (family === "hevc") return `HEVC ${rateText(rate)} \xB7 equiv. AVC ${rateText(equivalentVideoRate(variant))}`;
-    if (family === "avc") return `AVC ${rateText(rate)}`;
-    return `${variant.technical.codec || "Codec \u2014"} ${rateText(rate)}`;
-  };
-  const choose = (list, group, resolution, selected) => {
-    if (!list.length) {
-      if (selected) result.notes.push(`${group}: nessuna versione disponibile.`);
-      return;
-    }
-    const eligible = list.filter(withinLimit);
-    for (const variant of list) {
-      if (!withinLimit(variant)) {
-        result.reasons[variant.key] = totalRate(variant) > 0 ? "Esclusa: bitrate totale oltre il limite." : "Esclusa: bitrate totale non disponibile.";
-      }
-    }
-    if (!eligible.length) {
-      result.notes.push(`${group}: nessuna candidata con bitrate totale verificabile entro soglia.`);
-      return;
-    }
-    const highestTier = Math.max(...eligible.map(tier));
-    const pool = eligible.filter((variant) => tier(variant) === highestTier);
-    const ranked = pool.slice().sort((left, right) => equivalentVideoRate(right) - equivalentVideoRate(left) || (right.technical.bitDepth ?? 0) - (left.technical.bitDepth ?? 0) || videoRate(left) - videoRate(right) || left.key.localeCompare(right.key));
-    const best = ranked[0];
-    if (!best) return;
-    const technical = pool.map((variant) => variant.technical);
-    const issues = [];
-    if (technical.some((item) => !item.codec || !item.bitDepth || !item.videoBitrate || !item.duration)) {
-      issues.push("dati incompleti");
-    }
-    if (technical.some((item) => item.bitrateEstimated)) issues.push("bitrate stimato");
-    if (highestTier === 0) issues.push("sorgente non riconosciuta");
-    const differs = (field) => new Set(
-      technical.map((item) => item[field] ?? "")
-    ).size > 1;
-    if (differs("codec") && technical.some((item) => codecFamily(item.codec) === "other")) {
-      issues.push("codec non confrontabili");
-    }
-    if (differs("bitDepth")) issues.push("bit depth diversa");
-    if (differs("hdr")) issues.push("HDR/SDR");
-    if (differs("sourceFamily") || differs("provider")) issues.push("sorgenti diverse");
-    const spread = (field) => {
-      const values = technical.map((item) => item[field]).filter((value2) => value2 !== null && value2 > 0);
-      return values.length > 1 && Math.max(...values) / Math.min(...values) > 1.02;
-    };
-    if (spread("duration")) issues.push("durata diversa");
-    if (spread("width") || spread("height") || spread("fps")) issues.push("dimensioni/FPS diversi");
-    const uncertain2 = issues.length > 0;
-    const singleText = {
-      untouched: "priorit\xE0 REMUX",
-      source: "unica versione WEB-DL",
-      encode: "unica versione codificata",
-      unknown: "unica candidata"
-    }[best.technical.category];
-    const prefix = selected ? "Proposta" : `Candidata ${group}`;
-    const decision = pool.length > 1 ? videoRate(best) > 0 ? comparisonText(best) : "bitrate video non disponibile" : singleText;
-    let reason = `${prefix}: ${decision}.`;
-    if (uncertain2) reason += ` Indicativa: ${issues.join(" \xB7 ")}.`;
-    result.reasons[best.key] = reason;
-    for (const variant of eligible) {
-      if (variant === best) continue;
-      result.reasons[variant.key] = tier(variant) < highestTier ? highestTier >= priority.source ? "Alternativa: priorit\xE0 inferiore alla sorgente/REMUX." : "Alternativa: priorit\xE0 inferiore." : videoRate(variant) > 0 ? `Alternativa: ${comparisonText(variant)}.` : "Alternativa: bitrate video non disponibile.";
-    }
-    result.comparisons.push({ resolution, key: best.key, uncertain: uncertain2, selected, group });
-    if (selected) result.keys.push(best.key);
-  };
-  const profileResolutions = profile2 === "4k1080" ? [2160, 1080] : [1080];
-  const resolutions = [.../* @__PURE__ */ new Set([
-    ...variants.map((variant) => variant.technical.resolution).filter((value2) => value2 !== null && value2 > 0),
-    ...profileResolutions
-  ])].sort((left, right) => right - left);
-  for (const resolution of resolutions) {
-    const list = variants.filter((variant) => variant.technical.resolution === resolution);
-    const group = resolution === 2160 ? "4K" : `${resolution}p`;
-    if (profile2 === "1080dual" && resolution === 1080) {
-      choose(list.filter((variant) => ["source", "untouched"].includes(variant.technical.category)), "1080 sorgente/untouched", resolution, true);
-      choose(list.filter((variant) => variant.technical.category === "encode"), "1080 codifica", resolution, true);
-    } else {
-      choose(list, group, resolution, profile2 === "4k1080" && [2160, 1080].includes(resolution));
-    }
-  }
-  return result;
-}
-
-// src/search/selection.ts
-function isOfferSelectable(offer) {
-  return offer.host !== "absent" && !offer.metadataLocked;
-}
-function archiveSignature(offer) {
-  const links = selectArchiveLinks(offer.variant.links, ["terabytez.org"]).sort();
-  return links.length ? JSON.stringify(links) : null;
-}
-function rankGlobalOffers(offers, query) {
-  const eligible = offers.filter((offer) => isOfferSelectable(offer) && !offer.identityUncertain);
-  const bySite = {};
-  const years = [...new Set(eligible.map((offer) => offer.snapshot.year).filter(Boolean))].sort();
-  const imdbIds = new Set(eligible.map((offer) => offer.snapshot.imdbId).filter(Boolean));
-  if (!query.year && !query.imdbId && (years.length > 1 || imdbIds.size > 1)) {
-    const empty = () => recommendVersions([], "manual");
-    for (const siteId of new Set(offers.map((offer) => offer.siteId))) bySite[siteId] = empty();
-    return { global: { ...empty(), notes: ["Sono presenti titoli omonimi" + (years.length > 1 ? " (" + years.join(", ") + ")" : "") + ": indica l\u2019anno o l\u2019ID IMDb per le proposte automatiche."] }, bySite, duplicateOf: {} };
-  }
-  const variants = (items) => items.map((offer) => ({ ...offer.variant, key: offer.id }));
-  for (const siteId of new Set(offers.map((offer) => offer.siteId))) {
-    bySite[siteId] = recommendVersions(variants(eligible.filter((offer) => offer.siteId === siteId)), query.profile, query.limitMbps);
-  }
-  const archives = /* @__PURE__ */ new Map();
-  const duplicateOf = {};
-  for (const offer of [...eligible].sort((left, right) => left.id.localeCompare(right.id))) {
-    const signature = archiveSignature(offer);
-    if (signature === null) continue;
-    const previous = archives.get(signature);
-    if (previous !== void 0) duplicateOf[offer.id] = previous;
-    else archives.set(signature, offer.id);
-  }
-  const unique = eligible.filter((offer) => duplicateOf[offer.id] === void 0);
-  return { global: recommendVersions(variants(unique), query.profile, query.limitMbps), bySite, duplicateOf };
-}
-function reconcileGlobalSelection(previous, offers, ranking) {
-  const selectable = new Set(offers.filter(isOfferSelectable).map((offer) => offer.id));
-  return {
-    selectedIds: [...new Set(previous?.manuallyAdjusted ? previous.selectedIds : ranking.global.keys)].filter((id) => selectable.has(id)),
-    manuallyAdjusted: previous?.manuallyAdjusted ?? false
-  };
-}
-function setOfferSelected(previous, offers, id, selected) {
-  const available = new Set(offers.filter(isOfferSelectable).map((offer) => offer.id));
-  const next = new Set(previous.selectedIds.filter((key) => available.has(key)));
-  if (selected && available.has(id)) next.add(id);
-  else next.delete(id);
-  return { selectedIds: [...next], manuallyAdjusted: true };
-}
-
-// src/collectors/filecrypt/config.json
-var config_default2 = {
-  origins: [
-    "https://filecrypt.cc",
-    "https://www.filecrypt.cc",
-    "https://filecrypt.co",
-    "https://www.filecrypt.co",
-    "https://filecrypt.to",
-    "https://www.filecrypt.to"
-  ],
-  matches: [
-    "https://filecrypt.cc/Container/*",
-    "https://www.filecrypt.cc/Container/*",
-    "https://filecrypt.co/Container/*",
-    "https://www.filecrypt.co/Container/*",
-    "https://filecrypt.to/Container/*",
-    "https://www.filecrypt.to/Container/*"
-  ],
-  containerPath: "^/Container/[a-f0-9]{6,64}\\.html$",
-  maxPayloadBytes: 2097152,
-  maxLinks: 1e4,
-  pollMs: 1500,
-  sessionTimeoutMs: 3e5,
-  readyTimeoutMs: 15e3
-};
-
-// src/collectors/keeplinks/config.json
-var config_default3 = {
-  origins: [
-    "https://www.keeplinks.org",
-    "https://keeplinks.org"
-  ],
-  matches: [
-    "https://www.keeplinks.org/p*/*",
-    "https://keeplinks.org/p*/*"
-  ],
-  containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-  captchaPath: "/coolcaptcha/captcha.php",
-  timeoutMs: 12e3,
-  maxHtmlBytes: 2097152,
-  maxImageBytes: 262144
-};
-
-// src/collectors/keeplinks/protocol.ts
-function normalizeKeeplinksUrl(value2) {
-  if (typeof value2 !== "string") return null;
-  try {
-    const url = new URL(value2);
-    if (!config_default3.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default3.containerPath, "i").test(url.pathname)) return null;
-    return config_default3.origins[0] + url.pathname;
-  } catch {
-    return null;
-  }
-}
-
-// src/collectors/filecrypt/protocol.ts
-function normalizeFilecryptUrl(value2) {
-  if (typeof value2 !== "string") return null;
-  try {
-    const url = new URL(value2);
-    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
-    return url.origin + url.pathname;
-  } catch {
-    return null;
-  }
-}
-
-// src/collectors/registry.ts
-function resolveCollector(value2) {
-  const keeplinks = normalizeKeeplinksUrl(value2);
-  if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
-  const filecrypt = normalizeFilecryptUrl(value2);
-  return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
-}
-
-// src/sites/laforestaincantata/lficrypt.ts
-function normalizeLfiCryptUrl(value2) {
-  if (typeof value2 !== "string") return null;
-  try {
-    const url = new URL(value2);
-    if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
-    return `https://lficrypt.org${url.pathname}`;
-  } catch {
-    return null;
-  }
-}
-
-// src/search/presentation.config.json
-var presentation_config_default = {
-  views: [
-    "site",
-    "quality"
-  ],
-  columns: [
-    1,
-    2,
-    3,
-    4
-  ],
-  defaultView: "site",
-  defaultColumns: 1,
-  storageKey: "jspider.globalSearch.presentation"
-};
-
-// src/search/presentation.ts
-function normalizePresentation(value2) {
-  const stored = value2 && typeof value2 === "object" ? value2 : {};
-  return {
-    view: presentation_config_default.views.includes(String(stored.view)) ? stored.view : presentation_config_default.defaultView,
-    columns: presentation_config_default.columns.includes(Number(stored.columns)) ? Number(stored.columns) : presentation_config_default.defaultColumns
-  };
-}
-function offerTier(offer, ranking) {
-  if (ranking.global.keys.includes(offer.id)) return "global";
-  return ranking.bySite[offer.siteId]?.keys.includes(offer.id) ? "site" : "alternative";
-}
-function resultGroups(sites2, ranking, view) {
-  if (view === "site") return sites2.map((site) => ({
-    id: site.siteId,
-    name: site.siteName,
-    offers: site.offers,
-    status: site.status,
-    ...site.message ? { message: site.message } : {},
-    ...site.truncated ? { truncated: true } : {}
-  }));
-  const offers = sites2.flatMap((site) => site.offers);
-  const groups = [["global", "Migliori globali"], ["site", "Migliori dei singoli siti"], ["alternative", "Altre versioni"]].map(([id, name]) => ({ id, name, offers: offers.filter((offer) => !offer.metadataLocked && offerTier(offer, ranking) === id) })).filter((group) => group.offers.length > 0);
-  const locked = offers.filter((offer) => offer.metadataLocked);
-  if (locked.length) groups.push({ id: "locked", name: "Articoli da leggere", offers: locked });
-  return groups;
-}
-function linkDeliveryLabels(variant) {
-  const labels2 = /* @__PURE__ */ new Set();
-  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels2.add("Link diretti");
-  for (const url of [...variant.collectors ?? [], ...variant.unsupportedCollectors ?? []]) {
-    const interactive = resolveCollector(url);
-    if (interactive) labels2.add(interactive.label);
-    else if (normalizeLfiCryptUrl(url)) labels2.add("LFiCrypt");
-    else {
-      let service = "";
-      try {
-        const origin2 = new URL(url).origin;
-        service = config_default2.origins.includes(origin2) ? "Filecrypt" : config_default3.origins.includes(origin2) ? "Keeplinks" : "";
-      } catch {
-      }
-      labels2.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
-    }
-  }
-  if (!labels2.size) labels2.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
-  return [...labels2];
-}
-
 // src/search/results.ts
-var labels = {
-  queued: "In coda",
-  searching: "Ricerca in corso",
-  analyzing: "Analisi versioni",
-  complete: "Completato",
-  empty: "Nessun risultato",
-  error: "Ricerca non riuscita",
-  "authentication-required": "Accesso richiesto"
-};
-function badge(document2, text, className = "") {
-  const node = document2.createElement("span");
-  node.className = "badge " + className;
-  node.textContent = text;
-  return node;
-}
-function articleLink(document2, offer) {
-  const link = document2.createElement("a");
-  try {
-    const url = new URL(offer.articleUrl);
-    if (!["https:", "http:"].includes(url.protocol)) throw new Error();
-    link.href = url.href;
-  } catch {
-    link.removeAttribute("href");
-  }
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = offer.siteName + " \xB7 Apri articolo \u2197";
-  link.dataset.focusKey = "source:" + offer.id;
-  return link;
-}
-function renderOffer(document2, offer, input) {
-  const tier = offerTier(offer, input.ranking);
-  const row = document2.createElement("li");
-  row.className = "offer-row" + (tier === "global" ? " recommended-global" : tier === "site" ? " recommended-site" : "") + (offer.metadataLocked ? " metadata-locked" : !isOfferSelectable(offer) ? " unavailable" : "");
-  row.dataset.offerId = offer.id;
-  const checkbox = document2.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.className = "offer-checkbox";
-  checkbox.checked = input.selected.has(offer.id);
-  checkbox.disabled = !isOfferSelectable(offer) || input.importing;
-  checkbox.id = "offer-" + encodeURIComponent(offer.id);
-  checkbox.dataset.focusKey = "check:" + offer.id;
-  checkbox.addEventListener("change", () => input.onToggle(offer.id, checkbox.checked));
-  const body = document2.createElement("div");
-  body.className = "offer-body";
-  const name = document2.createElement("label");
-  name.className = "offer-name";
-  name.htmlFor = checkbox.id;
-  name.textContent = offer.variant.packageName || offer.snapshot.title || "Versione senza titolo";
-  const meta = document2.createElement("div");
-  meta.className = "offer-meta";
-  const identity = document2.createElement("span");
-  identity.className = "muted";
-  identity.textContent = [offer.snapshot.title, offer.snapshot.year, offer.variant.season !== void 0 ? "Stagione " + offer.variant.season : ""].filter(Boolean).join(" \xB7 ");
-  meta.append(articleLink(document2, offer), identity);
-  const badges = document2.createElement("div");
-  badges.className = "badges";
-  if (tier === "global") badges.append(badge(document2, "Consigliata globale", "global"));
-  if (input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)) badges.append(badge(document2, "Consigliata del sito", "site"));
-  for (const label of linkDeliveryLabels(offer.variant)) badges.append(badge(document2, label, "delivery"));
-  badges.append(badge(document2, offer.host === "locked" ? "Terabytez da verificare \xB7 provvisoria" : offer.host === "available" ? "Terabytez disponibile" : "Terabytez assente", offer.host === "locked" ? "provisional" : ""));
-  if (offer.identityUncertain) badges.append(badge(document2, "Identit\xE0 da verificare", "provisional"));
-  if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document2, "Stessi archivi di un\u2019altra fonte"));
-  body.append(name, meta, badges);
-  if (!offer.metadataLocked) body.append(renderTechnicalSummary(document2, offer.variant.technical));
-  const ambiguity = renderResolutionAmbiguity(document2, offer.variant.packageName, offer.variant.technical);
-  if (ambiguity && !offer.metadataLocked) body.append(ambiguity);
-  const reason = input.ranking.global.reasons[offer.id] || input.ranking.bySite[offer.siteId]?.reasons[offer.id];
-  if (!offer.metadataLocked && (reason || offer.host === "locked" || offer.identityUncertain || offer.variant.linkError)) {
-    const note = document2.createElement("p");
-    note.className = "offer-reason";
-    note.textContent = [
-      reason,
-      offer.identityUncertain ? "Titolo, anno o stagione da verificare." : "",
-      offer.host === "locked" ? "Disponibilit\xE0 e versioni effettive da verificare nella raccolta." : "",
-      offer.variant.linkError
-    ].filter(Boolean).join(" ");
-    body.append(note);
-  }
-  if (offer.metadataLocked) {
-    name.removeAttribute("for");
-    const note = document2.createElement("p");
-    note.className = "offer-reason";
-    note.textContent = "Versioni e MediaInfo nascosti dal sito. Ringrazia questo articolo per leggerli e aggiornare le proposte.";
-    body.append(note);
-  }
-  if (offer.canThank && input.onUnlock) {
-    const button = document2.createElement("button");
-    button.type = "button";
-    button.className = "unlock-article";
-    button.textContent = input.unlocking === offer.id ? "Ringraziamento e lettura in corso\u2026" : offer.metadataLocked ? "Ringrazia e carica le versioni" : "Ringrazia e rileggi articolo";
-    button.title = offer.thanksHint || "Il ringraziamento usa il tuo account sul sito e pu\xF2 consumare crediti. Viene sbloccata solo la versione richiesta; alcuni siti sbloccano l\u2019intero articolo.";
-    button.disabled = input.importing || Boolean(input.unlocking);
-    button.dataset.focusKey = "unlock:" + offer.id;
-    button.addEventListener("click", () => input.onUnlock?.(offer.id));
-    body.append(button);
-  }
-  const unlockError = input.unlockErrors?.[offer.id];
-  if (unlockError) {
-    const note = document2.createElement("p");
-    note.className = "unlock-error";
-    note.setAttribute("role", "alert");
-    note.textContent = unlockError;
-    body.append(note);
-  }
-  if (!offer.metadataLocked) row.append(checkbox);
-  row.append(body);
-  return row;
-}
+var memories = /* @__PURE__ */ new WeakMap();
 function renderSearchResults(document2, target, input) {
   const focus = document2.activeElement instanceof HTMLElement ? document2.activeElement.dataset.focusKey : void 0;
-  target.dataset.view = input.presentation.view;
-  target.dataset.columns = String(input.presentation.columns);
-  const fragment = document2.createDocumentFragment();
-  const visible = input.sites.filter((site) => !(site.offers.length === 0 && ["empty", "complete"].includes(site.status) && !site.truncated && !site.message));
-  for (const group of resultGroups(visible, input.ranking, input.presentation.view)) {
-    const card = document2.createElement("section");
-    card.className = input.presentation.view === "site" ? "site-card" : "quality-group";
-    card.dataset.group = group.id;
-    if (group.status) card.dataset.status = group.status;
-    const heading = document2.createElement("div");
-    heading.className = "site-header";
-    const name = document2.createElement("h3");
-    name.textContent = group.name;
-    const status2 = document2.createElement("span");
-    status2.className = "site-status";
-    const count = group.offers.filter((offer) => !offer.metadataLocked).length;
-    const waiting = group.offers.length - count;
-    status2.textContent = [
-      group.status ? labels[group.status] : "",
-      count ? count + (count === 1 ? " versione" : " versioni") : "",
-      waiting ? waiting + (waiting === 1 ? " articolo da leggere" : " articoli da leggere") : ""
-    ].filter(Boolean).join(" \xB7 ");
-    heading.append(name, status2);
-    card.append(heading);
-    if (group.message || group.truncated) {
-      const note = document2.createElement("p");
-      note.className = "site-message small";
-      note.textContent = [group.message, group.truncated ? "Risultati parziali: raggiunto il limite di ricerca." : ""].filter(Boolean).join(" ");
-      card.append(note);
-    }
-    const offers = document2.createElement("ul");
-    offers.className = "offer-list";
-    for (const offer of group.offers) offers.append(renderOffer(document2, offer, input));
-    card.append(offers);
-    fragment.append(card);
+  let memory = memories.get(target);
+  if (!memory || memory.identity !== input.identity) {
+    memory = { identity: input.identity, states: /* @__PURE__ */ new Map() };
+    memories.set(target, memory);
+  } else {
+    const previous = target.dataset.renderer, renderer2 = previous ? resultRenderers[previous] : void 0;
+    if (previous && renderer2?.capture)
+      memory.states.set(previous, renderer2.capture(target, memory.states.get(previous)));
   }
-  if (input.presentation.view === "quality") {
-    const emptySites = input.sites.filter((site) => site.status === "empty" || site.status === "complete" && !site.offers.length);
-    const otherStatuses = input.sites.filter((site) => !emptySites.includes(site) && (site.status !== "complete" || site.message || site.truncated));
-    for (const [id, title2, sites2] of [
-      ["status", "Stato delle ricerche", otherStatuses],
-      ["empty", "Nessun risultato", emptySites]
-    ]) {
-      if (!sites2.length) continue;
-      const group = document2.createElement("section");
-      group.className = "search-status-group";
-      group.dataset.group = id;
-      const heading = document2.createElement("h3");
-      heading.textContent = title2;
-      const statuses = document2.createElement("ul");
-      statuses.className = "source-statuses";
-      statuses.setAttribute("aria-label", title2);
-      for (const site of sites2) {
-        const node = document2.createElement("li");
-        node.dataset.status = site.status;
-        node.textContent = site.siteName + " \xB7 " + labels[site.status] + (site.message ? " \xB7 " + site.message : "") + (site.truncated ? " \xB7 Risultati parziali: raggiunto il limite di ricerca." : "");
-        statuses.append(node);
-      }
-      group.append(heading, statuses);
-      fragment.append(group);
-    }
+  const display2 = input.display ?? normalizeDisplay(null);
+  const sites2 = input.display ? input.sites.map((site) => ({ ...site, offers: filterDisplayOffers(site.offers, display2) })) : input.sites;
+  target.dataset.renderer = display2.renderer;
+  const renderer = resultRenderers[display2.renderer];
+  renderer.render(document2, target, { ...input, display: display2, sites: sites2, statusSites: input.statusSites ?? input.sites });
+  renderer.restore?.(target, memory.states.get(display2.renderer));
+  if (!sites2.some((site) => site.offers.length) && input.sites.some((site) => site.offers.length)) {
+    const note = document2.createElement("p");
+    note.className = "muted";
+    note.textContent = "Nessuna versione con i filtri attivi.";
+    target.append(note);
   }
-  target.replaceChildren(fragment);
-  if (focus) [...target.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focus)?.focus({ preventScroll: true });
+  if (focus)
+    [...target.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focus)?.focus({ preventScroll: true });
 }
 
 // src/search/config.json
-var config_default4 = {
+var config_default5 = {
   parallelSites: 3,
   requestTimeoutMs: 3e4,
   siteTimeoutMs: 12e4,
@@ -1390,8 +2303,50 @@ try {
 }
 viewControl.value = presentation.view;
 columnControl.value = String(presentation.columns);
+var rendererControl = element("result-renderer");
+rendererControl.replaceChildren(...Object.entries(resultRenderers).map(([id, renderer]) => {
+  const option = document.createElement("option");
+  option.value = id;
+  option.textContent = renderer.label;
+  return option;
+}));
+var resolutionControls = [...document.querySelectorAll("[data-resolution]")];
+var tableSort = element("table-sort-field");
+for (const [id, label] of Object.entries(tableSortFields)) {
+  const option = document.createElement("option");
+  option.value = id;
+  option.textContent = label;
+  tableSort.append(option);
+}
+var display = normalizeDisplay(null);
+try {
+  display = normalizeDisplay(JSON.parse(localStorage.getItem(display_config_default.storageKey) ?? "null"));
+} catch {
+}
+function saveDisplay() {
+  try {
+    localStorage.setItem(display_config_default.storageKey, JSON.stringify(display));
+  } catch {
+  }
+  render();
+}
+function changeSort(field) {
+  display = { ...display, sort: { field, direction: display.sort.field === field && display.sort.direction === "ascending" ? "descending" : "ascending" } };
+  saveDisplay();
+}
+rendererControl.addEventListener("change", () => {
+  display = { ...display, renderer: rendererControl.value };
+  saveDisplay();
+});
+for (const control of resolutionControls) control.addEventListener("change", () => {
+  display = { ...display, resolutions: resolutionControls.filter((item) => item.checked).map((item) => item.dataset.resolution) };
+  saveDisplay();
+});
+tableSort.addEventListener("change", () => changeSort(tableSort.value));
+element("table-sort-direction").addEventListener("click", () => changeSort(display.sort.field));
 var provisionalNotice = element("provisional-notice");
 var state = null;
+var initialSeasonExclusions = [];
 var selection = null;
 var generation = 0;
 var timer;
@@ -1401,6 +2356,56 @@ var interrupted = false;
 var unlocking = null;
 var unlockErrors = {};
 var renderedSites = "";
+var seasonFilter = new SeasonFilter(element("season-filter"), () => render());
+var comparisonRoot = element("reference-comparison");
+var comparisonQueue = new ComparisonQueue({
+  run: (id, offerId) => background("comparison.unlock", { id, offerId }),
+  onState(result) {
+    state = result;
+    render();
+  },
+  onBusy(offerId) {
+    if (offerId) {
+      generation++;
+      clearTimeout(timer);
+    }
+    unlocking = offerId;
+    render();
+    if (!offerId) schedulePoll(generation);
+  },
+  onError(offerId, message) {
+    unlockErrors[offerId] = message;
+  }
+});
+function comparisonState() {
+  if (!state?.comparison) return null;
+  return { ...state, comparison: { ...state.comparison, reference: state.comparison.reference.filter((ref) => seasonFilter.allows(ref.variant)) }, sites: state.sites.map((site) => ({ ...site, offers: site.offers.filter((offer) => seasonFilter.allows(offer.variant)) })) };
+}
+comparisonRoot.querySelector("[data-comparison-use]").addEventListener("click", () => {
+  const scoped = comparisonState();
+  if (!scoped || unlocking || importing) return;
+  selection = { selectedIds: analyzeComparison(scoped).suggestedIds, manuallyAdjusted: true };
+  render();
+});
+comparisonRoot.querySelector("[data-comparison-originals]").addEventListener("click", () => {
+  const scoped = comparisonState();
+  if (!scoped || unlocking || importing) return;
+  selection = { selectedIds: scoped.comparison.reference.filter(isOfferSelectable).map((ref) => ref.id), manuallyAdjusted: true };
+  render();
+});
+comparisonRoot.querySelector("[data-comparison-stop]").addEventListener("click", () => {
+  if (!state?.comparison) return;
+  const id = state.id;
+  comparisonQueue.stop();
+  state.comparison.stopped = true;
+  render();
+  void background("comparison.stop", { id }).then((result) => {
+    if (state?.id === id && !unlocking) {
+      state = result;
+      render();
+    }
+  }).catch((cause) => showError("Letture fermate in questa pagina. " + String(cause.message ?? cause)));
+});
 function showError(message) {
   error.textContent = message;
   error.hidden = !message;
@@ -1419,12 +2424,37 @@ var prowlarrPanel = initializeProwlarrPanel(document, {
   hasAccess: hasProwlarrAccess,
   requestAccess: requestProwlarrAccess
 });
+var amulePanel = initializeAmulePanel(document, {
+  readQuery,
+  loadConnection: () => background("settings.get", {}),
+  hasAccess: hasAmuleAccess,
+  requestAccess: requestAmuleAccess
+});
 function allOffers() {
   return state?.sites.flatMap((site) => site.offers) ?? [];
 }
-function render() {
+function scopedOffers() {
   const offers = allOffers();
+  seasonFilter.update(state?.id ?? "", offers.map((offer) => offer.variant), importing || Boolean(unlocking));
+  return offers.filter((offer) => seasonFilter.allows(offer.variant));
+}
+function render() {
+  rendererControl.value = display.renderer;
+  const renderer = resultRenderers[display.renderer];
+  viewControl.disabled = !renderer.grouping;
+  for (const control of resolutionControls) control.checked = display.resolutions.includes(control.dataset.resolution);
+  element("table-sorting").hidden = !renderer.sorting;
+  tableSort.value = display.sort.field;
+  element("table-sort-direction").textContent = display.sort.direction === "ascending" ? "\u2191" : "\u2193";
+  columnControl.disabled = !renderer.grouping || presentation.view === "resolution";
+  columnControl.value = String(presentation.view === "resolution" ? 2 : presentation.columns);
+  const offers = scopedOffers();
+  const scopedComparison = comparisonState();
+  const comparison = scopedComparison ? analyzeComparison(scopedComparison) : null;
   const ranking = state ? rankGlobalOffers(offers, state.query) : null;
+  if (ranking && comparison) ranking.global = { ...ranking.global, keys: comparison.suggestedIds };
+  reset.hidden = Boolean(comparison);
+  renderComparisonPanel(comparisonRoot, state, comparison, Boolean(unlocking) || importing);
   if (ranking) selection = reconcileGlobalSelection(selection, offers, ranking);
   const selected = new Set(selection?.selectedIds ?? []);
   start.disabled = starting || importing || Boolean(unlocking);
@@ -1432,7 +2462,9 @@ function render() {
   reset.disabled = !ranking || !selection?.manuallyAdjusted || importing;
   importButton.disabled = !selected.size || importing || starting || Boolean(unlocking);
   importButton.textContent = importing ? "Importazione in corso\u2026" : "Importa nella raccolta";
-  element("selection-count").textContent = `${selected.size} ${selected.size === 1 ? "versione selezionata" : "versioni selezionate"}`;
+  const visibleIds = new Set(filterDisplayOffers(offers, display).map((offer) => offer.id));
+  const hidden = [...selected].filter((id) => !visibleIds.has(id)).length;
+  element("selection-count").textContent = `${selected.size} ${selected.size === 1 ? "versione selezionata" : "versioni selezionate"}${hidden ? " \xB7 " + hidden + " nascoste dai filtri" : ""}`;
   element("selection-mode").textContent = selection?.manuallyAdjusted ? "Scelta manuale conservata anche quando arrivano nuovi risultati." : "Le proposte globali vengono aggiornate con i risultati disponibili.";
   provisionalNotice.hidden = !offers.some((offer) => offer.host === "locked" || offer.identityUncertain);
   const notes = element("ranking-notes");
@@ -1447,26 +2479,44 @@ function render() {
     element("results-title").textContent = `Risultati per ${state.query.title}`;
     sitesCaption.textContent = state.query.title + (state.query.year ? ` (${state.query.year})` : "") + (state.query.season !== void 0 ? ` \xB7 S${String(state.query.season).padStart(2, "0")}` : "");
   }
+  const persistedErrors = Object.fromEntries(offers.flatMap((offer) => {
+    const attempt = state?.comparison?.attempts[unlockKey(offer)];
+    return attempt?.status === "failed" && state && needsComparisonRead(state, offer) ? [[offer.id, attempt.error ?? "Lettura non riuscita."]] : [];
+  }));
+  const displayedErrors = { ...persistedErrors, ...unlockErrors };
+  const scopedSites = state?.sites.map((site) => ({ ...site, offers: site.offers.filter((offer) => seasonFilter.allows(offer.variant)) })) ?? [];
   const visibleSites = state?.sites.filter((site) => !(site.offers.length === 0 && ["empty", "complete"].includes(site.status) && !site.truncated && !site.message)) ?? [];
   element("empty-results").hidden = !state?.done || interrupted || visibleSites.length > 0;
-  const signature = JSON.stringify([visibleSites, selection, ranking, presentation, importing, unlocking, unlockErrors]);
-  if (signature === renderedSites) return;
+  const noSeasons = Boolean(state?.done && allOffers().length && !offers.length);
+  element("empty-results").textContent = noSeasons ? "Nessuna versione nelle stagioni selezionate." : "Nessuna versione trovata per questa ricerca.";
+  if (noSeasons) element("empty-results").hidden = false;
+  const signature = JSON.stringify([comparison, scopedSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
+  if (signature === renderedSites) {
+    if (!unlocking && !starting && !importing) comparisonQueue.update(scopedComparison);
+    return;
+  }
   renderedSites = signature;
   if (ranking) renderSearchResults(document, sites, {
-    sites: state?.sites ?? [],
+    ...comparison ? { comparisonMarks: comparison.marks } : {},
+    identity: state?.id,
+    sites: scopedSites,
+    statusSites: state?.sites ?? [],
     ranking,
     selected,
     presentation,
+    display,
+    onSort: changeSort,
     importing,
     unlocking,
-    unlockErrors,
+    unlockErrors: displayedErrors,
     onUnlock: unlockArticle,
     onToggle(id, checked) {
-      selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, allOffers(), id, checked);
+      selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, scopedOffers(), id, checked);
       render();
     }
   });
   else sites.replaceChildren();
+  if (!unlocking && !starting && !importing) comparisonQueue.update(scopedComparison);
 }
 async function unlockArticle(offerId) {
   if (!state || unlocking || importing || starting) return;
@@ -1480,7 +2530,6 @@ async function unlockArticle(offerId) {
     const result = await background("search.unlock", { id, offerId });
     if (token !== generation || state?.id !== id) return;
     state = result;
-    selection = null;
   } catch (cause) {
     if (token !== generation) return;
     unlockErrors[offerId] = cause instanceof Error ? cause.message : String(cause);
@@ -1494,7 +2543,7 @@ async function unlockArticle(offerId) {
 }
 function schedulePoll(token) {
   clearTimeout(timer);
-  if (!state || state.done || interrupted || token !== generation) return;
+  if (!state || state.done && !Object.values(state.comparison?.attempts ?? {}).some((attempt) => attempt.status === "running") || interrupted || unlocking || token !== generation) return;
   const id = state.id;
   timer = setTimeout(async () => {
     try {
@@ -1508,14 +2557,23 @@ function schedulePoll(token) {
       showError(`${cause instanceof Error ? cause.message : String(cause)} Nuovo tentativo automatico in corso.`);
     }
     schedulePoll(token);
-  }, config_default4.pollIntervalMs);
+  }, config_default5.pollIntervalMs);
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   mediaId.sync();
   if (importing || unlocking || starting) return;
   if (!identifier.value.trim() && (!form.reportValidity() || !title.value.trim())) return;
-  const oldId = state && !state.done ? state.id : null;
+  const oldId = state && (!state.done || state.comparison) ? state.id : null;
+  comparisonQueue.dispose();
+  const inheritedExclusions = initialSeasonExclusions;
+  initialSeasonExclusions = [];
+  const destination = new URL(location.href);
+  if (destination.searchParams.has("comparison") || state) {
+    destination.searchParams.delete("comparison");
+    destination.searchParams.delete("seasonExclusions");
+    history.replaceState(null, "", destination.pathname + destination.search);
+  }
   const token = ++generation;
   clearTimeout(timer);
   state = null;
@@ -1538,6 +2596,7 @@ form.addEventListener("submit", async (event) => {
       void background("search.cancel", { id: result.id }).catch(() => void 0);
       return;
     }
+    seasonFilter.restore(result.id, inheritedExclusions);
     state = result;
     starting = false;
     render();
@@ -1568,7 +2627,7 @@ cancel.addEventListener("click", async () => {
   }
 });
 for (const control of [viewControl, columnControl]) control.addEventListener("change", () => {
-  presentation = normalizePresentation({ view: viewControl.value, columns: Number(columnControl.value) });
+  presentation = normalizePresentation({ view: viewControl.value, columns: presentation.view === "resolution" ? presentation.columns : Number(columnControl.value) });
   try {
     localStorage.setItem(presentation_config_default.storageKey, JSON.stringify(presentation));
   } catch {
@@ -1582,17 +2641,20 @@ reset.addEventListener("click", () => {
 importButton.addEventListener("click", async () => {
   if (!state || !selection?.selectedIds.length || importing || unlocking) return;
   const id = state.id;
-  const offerIds = [...selection.selectedIds];
+  const allowed = new Set(scopedOffers().map((offer) => offer.id));
+  const offerIds = selection.selectedIds.filter((id2) => allowed.has(id2));
+  if (!offerIds.length) return;
   const token = ++generation;
   clearTimeout(timer);
+  comparisonQueue.stop();
   importing = true;
   showError("");
   render();
   try {
     const result = await background("search.import", { id, offerIds });
     const destination = new URL(result.url, location.href);
-    const allowed = new URL(chrome.runtime.getURL("sidebar.html"));
-    if (destination.protocol !== allowed.protocol || destination.host !== allowed.host || destination.pathname !== allowed.pathname || !destination.searchParams.get("collection")) throw new Error("Destinazione della raccolta non valida.");
+    const allowed2 = new URL(chrome.runtime.getURL("sidebar.html"));
+    if (destination.protocol !== allowed2.protocol || destination.host !== allowed2.host || destination.pathname !== allowed2.pathname || !destination.searchParams.get("collection")) throw new Error("Destinazione della raccolta non valida.");
     location.href = destination.href;
   } catch (cause) {
     showError(cause instanceof Error ? cause.message : String(cause));
@@ -1602,12 +2664,19 @@ importButton.addEventListener("click", async () => {
   }
 });
 var params = new URLSearchParams(location.search);
+var validSeasonSeed = true;
+try {
+  initialSeasonExclusions = readSeasonExclusions(JSON.parse(params.get("seasonExclusions") ?? "[]"));
+} catch {
+  validSeasonSeed = false;
+  showError("Filtro stagioni nel collegamento non valido. Riapri la ricerca dalla sidebar oppure avviane una nuova.");
+}
 title.value = params.get("title") ?? "";
 year.value = params.get("year") ?? "";
 mediaKind.value = params.get("mediaKind") === "tv" ? "tv" : "movie";
 season.value = "";
 var initialProfile = params.get("profile");
-if (initialProfile && ["4k1080", "1080dual", "manual"].includes(initialProfile)) profile.value = initialProfile;
+if (initialProfile && ["4k1080", "manual"].includes(initialProfile)) profile.value = initialProfile;
 var initialLimit = Number(params.get("limitMbps"));
 if (Number.isFinite(initialLimit) && initialLimit >= 0) limit.value = String(initialLimit);
 identifier.value = params.get("identifier") ?? params.get("imdbId") ?? "";
@@ -1622,10 +2691,45 @@ for (const field of [title, year, mediaKind]) field.addEventListener("input", ()
 });
 mediaId.sync();
 window.addEventListener("pagehide", () => {
+  comparisonQueue.dispose();
   generation++;
   clearTimeout(timer);
   prowlarrPanel.dispose();
+  amulePanel.dispose();
 });
 installSearchDiagnostics(() => state);
 render();
-if (title.value.trim() || identifier.value.trim()) form.requestSubmit();
+var comparisonId = params.get("comparison");
+if (!validSeasonSeed) {
+  starting = false;
+} else if (comparisonId) {
+  const token = ++generation;
+  starting = true;
+  render();
+  status.textContent = "Caricamento del confronto dalla sidebar\u2026";
+  void background("search.get", { id: comparisonId }).then((result) => {
+    if (token !== generation) return;
+    if (!result?.comparison) throw new Error("Confronto scaduto: riaprilo dalla sidebar.");
+    seasonFilter.restore(result.id, initialSeasonExclusions);
+    initialSeasonExclusions = [];
+    state = result;
+    starting = false;
+    const query = result.query;
+    title.value = query.title;
+    year.value = query.year;
+    mediaKind.value = query.mediaKind;
+    profile.value = query.profile;
+    limit.value = String(query.limitMbps);
+    sourceImdbId = query.imdbId ?? "";
+    mediaId.sync();
+    selection = { selectedIds: result.comparison.reference.filter(isOfferSelectable).map((ref) => ref.id), manuallyAdjusted: true };
+    sitesSpoiler.open = true;
+    render();
+    schedulePoll(generation);
+  }).catch((cause) => {
+    if (token !== generation) return;
+    starting = false;
+    showError(cause.message);
+    render();
+  });
+} else if (title.value.trim() || identifier.value.trim()) form.requestSubmit();

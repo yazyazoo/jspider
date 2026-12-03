@@ -23,6 +23,7 @@ describe('LostPlanet article adapter',()=>{
 
  it('reads movie AVInaptic file/video metrics and supported collectors',()=>{
    const s=adapter.readPage(doc(movie),url);
+   expect(s.variants[0]?.technical.audio?.map(track=>track.language)).toEqual(['ita','ita','ita']);
    expect(s).toMatchObject({title:'Smetto Quando Voglio 2 - Masterclass',year:'2017',mediaKind:'movie'});
    expect(s.variants[0]).toMatchObject({locked:false,technical:{resolution:1080,codec:'H264',totalBytes:9387318322,videoBytes:7379149994,width:1920,height:800,duration:7161.483},collectors:['https://www.keeplinks.org/p3/abcdefghijklm']});
  });

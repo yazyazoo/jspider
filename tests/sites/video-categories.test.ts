@@ -7,7 +7,7 @@ function page(site:string,title:string,categories:string[],body=report) {
  const tech='<pre>'+body+'</pre>';
  const html=site==='hditaliabits'?'<div class="short-item"><header class="short-head"><h1>'+title+'</h1></header><div class="full-text">'+tech+'</div><div class="short-bottom">'+links+'</div></div>'
  :site==='clubnews'?'<div id="dle-content"><div class="Dwrapper"><h1 id="news-title">'+title+'</h1><div class="entry-content">'+tech+'</div><div class="section_bg">'+links+'</div></div></div>'
- :site==='ctrlhits'?'<h1 id="news-title">'+title+'</h1><div class="postpadding"><div class="desc">'+links+'</div></div><div id="thx">'+tech+'</div>'
+ :site==='ctrlhits'?'<div id="maincontent"><h1 id="news-title">'+title+'</h1><div class="postpadding"><div class="desc">'+links+'</div><div id="thx">'+tech+'</div></div></div>'
  :site==='mondowarezz'?'<div id="dle-content"><article class="full"><h1 class="fone">'+title+'</h1><div class="mw-info">'+links+'</div><div class="locandina-short"><div id="thx">'+tech+'</div></div></article></div>'
  :'<div id="dle-content"><article class="story full"><h1 id="news-title">'+title+'</h1><div class="cat">'+links+'</div><div class="story_c">'+tech+'</div></article></div>';
  return new DOMParser().parseFromString(html,'text/html');

@@ -1,3 +1,4 @@
+import {formatAudioTrack} from '../ui/audio-summary';
 import type { TechnicalInfo } from '../domain/models';
 
 function formatMetric(value: number | null, divisor: number, suffix: string): string {
@@ -53,6 +54,7 @@ export function renderTechnicalSummary(document: Document, technical: TechnicalI
     strong.textContent = line;
     paragraph.append(strong);
   });
+  for(const track of technical.audio??[]){const line=document.createElement('span');line.className='audio-line';line.textContent='Audio: '+formatAudioTrack(track);paragraph.append(line);}
   return paragraph;
 }
 

@@ -16,11 +16,16 @@
     }
     seasons = [...new Set(seasons)].sort((a, b) => a - b);
     const aliases = [title];
+    const originals = [];
     const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
     for (const line of intro.split("\n")) {
       const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
       if (alias) aliases.push(alias);
+      const original = line.match(/^\s*Titolo\s+originale\s*:\s*(.+)$/i)?.[1];
+      if (original) originals.push(normalize(original));
     }
+    const bilingual = title.split(/\s+[-–—]\s+/).map(clean);
+    if (bilingual.length === 2 && bilingual.some((part) => originals.includes(normalize(part)))) aliases.push(...bilingual);
     return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
   }
   function sameScope(left, right) {
@@ -42,6 +47,44 @@
     }
   });
 
+  // src/search/identity.ts
+  function subtitleBaseAliases(title, mediaKind) {
+    const base = title.split(/\s+[-–—]\s+|:\s*/)[0] ?? "";
+    return base === title ? [] : identityFromLabel(base, mediaKind).aliases;
+  }
+  function matchesSearchLabel(query, label) {
+    const candidate = identityFromLabel(label, query.mediaKind);
+    const reference = identityFromLabel(query.title, query.mediaKind);
+    const exact = candidate.aliases.some((alias) => reference.aliases.includes(alias));
+    const subtitle = subtitleBaseAliases(candidate.title, query.mediaKind).some((alias) => reference.aliases.includes(alias)) || subtitleBaseAliases(reference.title, query.mediaKind).some((alias) => candidate.aliases.includes(alias));
+    if (!exact && !subtitle) return false;
+    if (candidate.year && query.year && candidate.year !== query.year && !(query.mediaKind === "tv" && (query.season !== void 0 && (!candidate.seasons.length || candidate.seasons.includes(query.season)) || candidate.seasons.length > 0))) return false;
+    if (candidate.seasons.length && query.mediaKind !== "tv") return false;
+    return query.mediaKind !== "tv" || query.season === void 0 || !candidate.seasons.length || candidate.seasons.includes(query.season);
+  }
+  function matchesGlobalIdentity(query, snapshot, variant, body = "") {
+    const reject = { matches: false, provisional: false };
+    const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query.mediaKind).seasons;
+    const sameImdb = Boolean(query.imdbId && query.imdbId === snapshot.imdbId);
+    const yearConflict = Boolean(query.year && snapshot.year && query.year !== snapshot.year);
+    const provisionalSeasonYear = query.mediaKind === "tv" && seasons.length > 0;
+    if (yearConflict && !sameImdb && !provisionalSeasonYear && !(query.mediaKind === "tv" && query.season !== void 0 && seasons.includes(query.season))) return reject;
+    if (snapshot.mediaKind && query.mediaKind !== snapshot.mediaKind) return reject;
+    if (query.imdbId && snapshot.imdbId && query.imdbId !== snapshot.imdbId) return reject;
+    const candidate = identityFromLabel(snapshot.title, query.mediaKind, body, snapshot.imdbId);
+    const reference = identityFromLabel(query.title, query.mediaKind);
+    if (![...candidate.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query.imdbId && query.imdbId === snapshot.imdbId)) return reject;
+    if (query.mediaKind === "movie" && seasons.length) return reject;
+    if (query.mediaKind === "tv" && query.season !== void 0 && seasons.length && !seasons.includes(query.season)) return reject;
+    return { matches: true, provisional: !sameImdb && (yearConflict || !snapshot.year) || !snapshot.mediaKind || query.mediaKind === "tv" && !seasons.length };
+  }
+  var init_identity = __esm({
+    "src/search/identity.ts"() {
+      "use strict";
+      init_release_identity();
+    }
+  });
+
   // src/domain/avinaptic-report.ts
   function normalizeAvinapticReport(report) {
     const sectionName = (line) => line.trim().replace(/^\[\s*|\s*\]$/g, "").trim();
@@ -58,6 +101,61 @@
   }
   var init_avinaptic_report = __esm({
     "src/domain/avinaptic-report.ts"() {
+      "use strict";
+    }
+  });
+
+  // src/domain/audio.ts
+  function parseAudioTracks(report, rate) {
+    const tracks = [];
+    const descriptors = [...report.matchAll(/^(?:Traccia\s+n\.|Track\s*(?:n\.|#)?)\s*\d+\s*:\s*audio\s*\(([^)]+)\)[^{\r\n]*(?:\{([^}]+)\})?/gim)].map((match) => ({ codec: match[1].replace(/^A_/, ""), language: match[2] ?? "" }));
+    let ordinal = 0;
+    let track = null;
+    const flush = () => {
+      if (track && (track.codec || track.language || track.channels || track.bitrate !== null))
+        tracks.push(track);
+      track = null;
+    };
+    for (const raw of report.split(/\r?\n/)) {
+      const line = raw.trim();
+      const disc = line.match(/^AUDIO\s*:\s*(.+)$/i);
+      if (disc) {
+        flush();
+        const parts = disc[1].split("/").map((value2) => value2.trim());
+        tracks.push({ language: parts[0] ?? "", codec: parts[1] ?? "", channels: parts.find((value2) => /^\d+\.\d+$/.test(value2)) ?? "", bitrate: rate(parts.find((value2) => /(?:kbps|Mbps|kb\/s|Mb\/s)/i.test(value2)) ?? "") });
+        continue;
+      }
+      if (/^Audio(?:\s*#?\d+)?$/i.test(line) || /^\[\s*(?:Traccia audio|Audio track)\b/i.test(line)) {
+        flush();
+        ordinal = Number(line.match(/(\d+)\s*\]?$/)?.[1]) || ordinal + 1;
+        const descriptor = descriptors[ordinal - 1];
+        track = { language: descriptor?.language ?? "", codec: descriptor?.codec ?? "", channels: "", bitrate: null };
+        continue;
+      }
+      if (/^(?:General|Generale|Video|Text|Testo|Menu|Image|Other)(?:\s*#?\d+)?$/i.test(line) || /^\[/.test(line)) {
+        flush();
+        continue;
+      }
+      if (!track)
+        continue;
+      const pair = line.match(/^([^:]+):\s*(.+)$/);
+      if (!pair)
+        continue;
+      const key = pair[1].trim().toLowerCase(), value = pair[2].trim();
+      if (/^(?:language|lingua)$/.test(key))
+        track.language = value;
+      if (/^(?:format|formato|codec id)$/.test(key) && (!track.codec || key !== "codec id"))
+        track.codec = value.replace(/^A_/, "");
+      if (/^(?:channel\(s\)|channels|canali)$/.test(key))
+        track.channels = value.match(/\d+(?:\.\d+)?/)?.[0] ?? value;
+      if (/^(?:bit rate|bitrate|bitrate \(bs\)|nominal bit rate)$/.test(key))
+        track.bitrate = rate(value);
+    }
+    flush();
+    return tracks;
+  }
+  var init_audio = __esm({
+    "src/domain/audio.ts"() {
       "use strict";
     }
   });
@@ -92,12 +190,6 @@
       total += amount * (/^(?:h|o)/.test(unit) ? 3600 : /^m/.test(unit) ? 60 : 1);
     }
     return total || null;
-  }
-  function classifySource(label) {
-    if (/\b(?:untouched|remux|bdremux)\b/i.test(label)) return "untouched";
-    if (/\bweb[ .-]?dl\b/i.test(label)) return "source";
-    if (/\b(?:re-?encode|encode|codifica|web-?rip|bd-?rip|br-?rip|x264|x265)\b/i.test(label)) return "encode";
-    return "unknown";
   }
   function parseTechnicalReport(report, label = "", summary = "") {
     const sections = { general: {}, video: {} };
@@ -152,7 +244,7 @@
     const videoBytes = parseQuantity(video["stream size"], "bytes", italianReport);
     const duration = parseDuration(video.duration ?? general.duration);
     const explicitVideoBitrate = parseQuantity(video["bit rate"] ?? video["nominal bit rate"], "bitrate") ?? parseQuantity(summary, "bitrate");
-    const videoBitrate = explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
+    const videoBitrate2 = explicitVideoBitrate ?? (videoBytes !== null && duration !== null ? videoBytes * 8 / duration : null);
     const totalBytes = parseQuantity(general["file size"], "bytes", italianReport);
     const overallBitrate = parseQuantity(general["overall bit rate"], "bitrate") ?? (totalBytes !== null && duration !== null ? totalBytes * 8 / duration : null);
     const hdrHint = [video["hdr format"], label, summary].filter(Boolean).join(" ");
@@ -162,8 +254,6 @@
       /\bHDR10\b/i.test(hdrHint) ? "HDR10" : "",
       /\bHLG\b/i.test(hdrHint) ? "HLG" : ""
     ].filter(Boolean).join(" / ") || (/\bHDR\b/i.test(hdrHint) ? "HDR" : /\bSDR\b/i.test(hdrHint) ? "SDR" : "");
-    const sourceFamily = /blu[ .-]?ray|bdremux|bdrip|br-?rip/i.test(label) ? "bluray" : /\bweb[ .-]?(?:dl|rip)\b/i.test(label) ? "web" : "";
-    const provider = /\b(?:AMZN|Amazon)\b/i.test(label) ? "amazon" : /\b(?:Netflix|NF)\b/i.test(label) ? "netflix" : /\b(?:iTunes|iT[ .-]WEB)\b/i.test(label) ? "itunes" : /\b(?:Movies Anywhere|MA[ .-]WEB)\b/i.test(label) ? "movies-anywhere" : /\b(?:DSNP|Disney)\b/i.test(label) ? "disney" : /\b(?:ATVP|Apple TV)\b/i.test(label) ? "apple" : "";
     const fpsMatch = video["frame rate"]?.match(/\d+(?:[.,]\d+)?/);
     return {
       codec,
@@ -171,23 +261,22 @@
       resolution,
       width,
       height,
-      videoBitrate,
+      videoBitrate: videoBitrate2,
       overallBitrate,
       videoBytes,
       totalBytes,
       duration,
       fps: fpsMatch?.[0] ? Number(fpsMatch[0].replace(",", ".")) : null,
       hdr,
-      category: classifySource(label),
-      sourceFamily,
-      provider,
-      bitrateEstimated: explicitVideoBitrate === null && videoBitrate !== null
+      audio: parseAudioTracks(String(report ?? ""), (value) => parseQuantity(value, "bitrate")),
+      bitrateEstimated: explicitVideoBitrate === null && videoBitrate2 !== null
     };
   }
   var RESOLUTION_PROFILES;
   var init_technical = __esm({
     "src/domain/technical.ts"() {
       "use strict";
+      init_audio();
       RESOLUTION_PROFILES = [
         { maxWidth: 640, maxHeight: 360, resolution: 360 },
         { maxWidth: 864, maxHeight: 480, resolution: 480 },
@@ -238,7 +327,6 @@
       videoBitrate: parseQuantity(videoRate, "bitrate"),
       videoBytes: null,
       fps: fps ? Number(fps.replace(",", ".")) : null,
-      sourceFamily: "bluray",
       bitrateEstimated: false
     };
   }
@@ -274,8 +362,7 @@ ${value}
   }
   function parseTextReport(report, label) {
     report = normalizeAvinapticReport(report);
-    const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
-    const base = parseTechnicalReport(report, hint);
+    const base = parseTechnicalReport(report, label);
     const disc = parseBdInfoReport(report, base);
     if (disc) return disc;
     if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {
@@ -1264,10 +1351,10 @@ ${value}
     "src/sites/ctrlhits/profile.json"() {
       profile_default3 = {
         titleSelector: "#news-title",
-        bodySelector: "#thx",
+        bodySelector: "#maincontent > .postpadding",
         relatedSelector: ".relate2 > li > a[href]",
         thanksSelector: ".thanksbtn[onclick]",
-        categorySelector: ".postpadding > .desc a[href]",
+        categorySelector: "#maincontent > .postpadding > .desc a[href]",
         moviePaths: [
           "/films-sd/",
           "/films-hd/",
@@ -2692,52 +2779,18 @@ ${value}
     }
   });
 
-  // src/search/identity.ts
-  function subtitleBaseAliases(title, mediaKind) {
-    const base = title.split(/\s+[-–—]\s+|:\s*/)[0] ?? "";
-    return base === title ? [] : identityFromLabel(base, mediaKind).aliases;
-  }
-  function matchesSearchLabel(query, label) {
-    const candidate = identityFromLabel(label, query.mediaKind);
-    const reference = identityFromLabel(query.title, query.mediaKind);
-    const exact = candidate.aliases.some((alias) => reference.aliases.includes(alias));
-    const subtitle = subtitleBaseAliases(candidate.title, query.mediaKind).some((alias) => reference.aliases.includes(alias)) || subtitleBaseAliases(reference.title, query.mediaKind).some((alias) => candidate.aliases.includes(alias));
-    if (!exact && !subtitle) return false;
-    if (candidate.year && query.year && candidate.year !== query.year && !(query.mediaKind === "tv" && query.season !== void 0 && (!candidate.seasons.length || candidate.seasons.includes(query.season)))) return false;
-    if (candidate.seasons.length && query.mediaKind !== "tv") return false;
-    return query.mediaKind !== "tv" || query.season === void 0 || !candidate.seasons.length || candidate.seasons.includes(query.season);
-  }
-  function matchesGlobalIdentity(query, snapshot, variant, body = "") {
-    const reject = { matches: false, provisional: false };
-    const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query.mediaKind).seasons;
-    const yearConflict = Boolean(query.year && snapshot.year && query.year !== snapshot.year);
-    if (yearConflict && !(query.mediaKind === "tv" && query.season !== void 0 && seasons.includes(query.season))) return reject;
-    if (snapshot.mediaKind && query.mediaKind !== snapshot.mediaKind) return reject;
-    if (query.imdbId && snapshot.imdbId && query.imdbId !== snapshot.imdbId) return reject;
-    const candidate = identityFromLabel(snapshot.title, query.mediaKind, body, snapshot.imdbId);
-    const reference = identityFromLabel(query.title, query.mediaKind);
-    if (![...candidate.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query.imdbId && query.imdbId === snapshot.imdbId)) return reject;
-    if (query.mediaKind === "movie" && seasons.length) return reject;
-    if (query.mediaKind === "tv" && query.season !== void 0 && seasons.length && !seasons.includes(query.season)) return reject;
-    return { matches: true, provisional: yearConflict || !snapshot.year || !snapshot.mediaKind || query.mediaKind === "tv" && (query.season === void 0 || !seasons.length) };
-  }
-  var init_identity = __esm({
-    "src/search/identity.ts"() {
-      "use strict";
-      init_release_identity();
-    }
-  });
-
   // src/search/offers.ts
   function hostAvailability(variant) {
     if (selectArchiveLinks(variant.links, ["terabytez.org"]).length) return "available";
     return variant.locked || !variant.linksLoaded || Boolean(variant.collectors?.length) ? "locked" : "absent";
   }
-  function offersFromSnapshot(query, snapshot, articleUrl, body = "") {
+  function offersFromSnapshot(query, snapshot, articleUrl, body = "", includeAbsent = false) {
+    const titleAliases = [.../* @__PURE__ */ new Set([...snapshot.titleAliases ?? [], ...identityFromLabel(snapshot.title, snapshot.mediaKind || query.mediaKind, body, snapshot.imdbId).aliases])];
+    const verifiedSnapshot = { ...snapshot, titleAliases };
     return snapshot.variants.flatMap((variant) => {
-      const identity3 = matchesGlobalIdentity(query, snapshot, variant, body);
+      const identity3 = matchesGlobalIdentity(query, verifiedSnapshot, variant);
       const host = hostAvailability(variant);
-      if (!identity3.matches || host === "absent") return [];
+      if (!identity3.matches || host === "absent" && !includeAbsent) return [];
       const canThank = snapshot.supportsThanks && Boolean(variant.locked);
       const technical = variant.technical;
       const hasMetrics = [
@@ -2755,7 +2808,7 @@ ${value}
         siteName: snapshot.siteName,
         articleUrl,
         sourceKey: variant.key,
-        snapshot: { title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+        snapshot: { titleAliases, title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
         variant: { ...variant, articleUrl },
         host,
         ...identity3.provisional ? { identityUncertain: true } : {},
@@ -2767,6 +2820,7 @@ ${value}
   var init_offers = __esm({
     "src/search/offers.ts"() {
       "use strict";
+      init_release_identity();
       init_archive_links();
       init_identity();
     }
@@ -3067,6 +3121,12 @@ ${value}
     }
   });
 
+  // src/search/comparison/targets.ts
+  init_identity();
+  function exactArticleIdentity(query, snapshot, variant) {
+    return snapshot.mediaKind === query.mediaKind && matchesGlobalIdentity(query, snapshot, variant).matches && Boolean(query.imdbId && query.imdbId === snapshot.imdbId || query.year && query.year === snapshot.year);
+  }
+
   // src/search/content-transport.ts
   init_release_identity();
   init_text_report();
@@ -3118,10 +3178,11 @@ ${value}
       const snapshot = withTitleAliases(site.article.readPage(page.document, url), page.document);
       if (!message.thank) return snapshot;
       const keys = message.variantKeys ?? [];
+      if (message.requireExactIdentity && (!message.expectedQuery || !snapshot.variants.some((variant) => (keys.includes(variant.key) || message.expandContainer) && exactArticleIdentity(message.expectedQuery, snapshot, variant)))) throw new Error("Identit\xE0 non certa alla rilettura: nessun ringraziamento automatico.");
       if (!keys.length) throw new Error("Seleziona la versione da ringraziare.");
       if (keys.some((key) => !snapshot.variants.some((variant) => variant.key === key))) {
         if (message.expandContainer && snapshot.thanksMode === "validate-selection" && snapshot.variants.length && snapshot.variants.every((variant) => !variant.locked)) {
-          if (!message.expectedQuery || snapshot.variants.some((variant) => !matchesGlobalIdentity(message.expectedQuery, snapshot, variant).matches)) {
+          if (!message.expectedQuery || !snapshot.variants.some((variant) => matchesGlobalIdentity(message.expectedQuery, snapshot, variant).matches)) {
             throw new Error("Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca.");
           }
           return { context: snapshot, thanks: {

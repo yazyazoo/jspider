@@ -53,8 +53,7 @@ describe('AVInaptic columns and BDInfo text reports', () => {
     expect(parseTextReport(disc, 'Film (2013) Full BluRay AVC 1080p')).toMatchObject({
       codec: 'H264', resolution: 1080, duration: 7482.308, fps: 23.976,
       totalBytes: 46478863982, overallBitrate: 41050000, videoBitrate: 26988000, videoBytes: null,
-      bitrateEstimated: false, sourceFamily: 'bluray',
-    });
+      bitrateEstimated: false, });
   });
   it('keeps decimal Mbps and obtains codec/HDR from the BDInfo video line', () => {
     const report = disc.replace('MPEG-4 AVC Video / 26,988 kbps / 1080p', 'HEVC Video / 50,5 Mbps / 2160p / 10 bits / HDR10');

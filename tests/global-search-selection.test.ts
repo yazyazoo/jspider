@@ -17,7 +17,7 @@ function offer(id: string, technical: Partial<TechnicalInfo> = {}, siteId = 'sit
       technical: {
         codec: 'AVC', bitDepth: 8, resolution: 1080, videoBitrate: 8e6, overallBitrate: 10e6,
         videoBytes: 6e9, totalBytes: 8e9, duration: 6000, width: 1920, height: 1080,
-        fps: 24, hdr: '', category: 'source', sourceFamily: 'WEB-DL', provider: '', bitrateEstimated: false,
+        fps: 24, hdr: '', bitrateEstimated: false,
         ...technical,
       },
     },
@@ -39,11 +39,11 @@ describe('global search recommendations', () => {
     const b=offer('b:1080',{},'site-b');b.snapshot.year='1979';
     expect(rankGlobalOffers([a,b],{...query,year:''}).global.keys).toEqual([a.id,b.id]);
   });
-  it.each(['4k1080', '1080dual', 'manual'] as const)('uses the existing %s engine for each site and the global pool', profile => {
+  it.each(['4k1080', 'manual'] as const)('uses the existing %s engine for each site and the global pool', profile => {
     const first = offer('a:1080', { codec: 'HEVC', bitDepth: 10, videoBitrate: 5e6 });
     const second = offer('b:1080', { videoBitrate: 9e6 }, 'site-b');
-    const third = offer('b:4k', { resolution: 2160, category: 'untouched', videoBitrate: 40e6, overallBitrate: 45e6 }, 'site-b');
-    const encode = offer('a:encode', { category: 'encode', videoBitrate: 7e6 });
+    const third = offer('b:4k', { resolution: 2160, videoBitrate: 40e6, overallBitrate: 45e6 }, 'site-b');
+    const encode = offer('a:encode', { videoBitrate: 7e6 });
     const items = [first, second, third, encode];
     const input = { ...query, profile, limitMbps: 30 };
     const ranking = rankGlobalOffers(items, input);
@@ -84,7 +84,7 @@ describe('global search recommendations', () => {
   });
 
   it('requires an explicit manual choice when title or season identity is uncertain', () => {
-    const uncertain = offer('a:uncertain', { category: 'untouched' });
+    const uncertain = offer('a:uncertain', { });
     uncertain.identityUncertain = true;
     const confirmed = offer('b:confirmed', {}, 'site-b');
     const items = [uncertain, confirmed];
@@ -97,7 +97,7 @@ describe('global search recommendations', () => {
   });
 
   it('never recommends or selects a confirmed absent host', () => {
-    const absent = offer('a:absent', { category: 'untouched' });
+    const absent = offer('a:absent', { });
     absent.host = 'absent';
     const present = offer('b:present', {}, 'site-b');
     const ranking = rankGlobalOffers([absent, present], query);
@@ -111,7 +111,7 @@ describe('global search recommendations', () => {
 describe('progressive global selection', () => {
   it('updates automatic proposals as a better site arrives before any manual change', () => {
     const first = offer('a:first');
-    const better = offer('b:better', { category: 'untouched' }, 'site-b');
+    const better = offer('b:better', { videoBitrate: 20e6 }, 'site-b');
     const initial = reconcileGlobalSelection(null, [first], rankGlobalOffers([first], query));
     expect(initial.selectedIds).toEqual(['a:first']);
     const late = [first, better];
@@ -122,18 +122,18 @@ describe('progressive global selection', () => {
     const first = offer('a:first');
     const initial = reconcileGlobalSelection(null, [first], rankGlobalOffers([first], query));
     const manual = setOfferSelected(initial, [first], first.id, false);
-    const late = [first, offer('b:better', { category: 'untouched' }, 'site-b'), offer('b:4k', { resolution: 2160 }, 'site-b')];
+    const late = [first, offer('b:better', { }, 'site-b'), offer('b:4k', { resolution: 2160 }, 'site-b')];
     expect(reconcileGlobalSelection(manual, late, rankGlobalOffers(late, query))).toEqual({ selectedIds: [], manuallyAdjusted: true });
   });
 
   it('preserves a manually selected alternative even after the recommendation changes', () => {
     const first = offer('a:first');
-    const alternative = offer('a:alternative', { category: 'encode' });
+    const alternative = offer('a:alternative', { videoBitrate: 4e6 });
     const initialItems = [first, alternative];
     let manual = reconcileGlobalSelection(null, initialItems, rankGlobalOffers(initialItems, query));
     manual = setOfferSelected(manual, initialItems, first.id, false);
     manual = setOfferSelected(manual, initialItems, alternative.id, true);
-    const late = [...initialItems, offer('b:better', { category: 'untouched' }, 'site-b')];
+    const late = [...initialItems, offer('b:better', { }, 'site-b')];
     expect(reconcileGlobalSelection(manual, late, rankGlobalOffers(late, query)).selectedIds).toEqual(['a:alternative']);
   });
 
@@ -180,6 +180,7 @@ describe('global search page behavior', () => {
     vi.resetModules();
     vi.useFakeTimers();
     localStorage.clear();
+    localStorage.setItem('jspider.globalSearch.display',JSON.stringify({resolutions:['4k','1080','720','sd']}));
     window.history.replaceState(null, '', '/');
     document.documentElement.innerHTML = markup;
     send = vi.fn();
@@ -193,7 +194,7 @@ describe('global search page behavior', () => {
   });
 
 
-  it('reranks and resets manual selection after a successful article unlock', async () => {
+  it('reranks after unlock while retaining manual flags and importing those same IDs', async () => {
     const known = offer('a:known');
     const hidden = { ...offer('a:hidden'), host: 'locked' as const, metadataLocked: true, canThank: true };
     hidden.variant.locked = true;
@@ -213,10 +214,12 @@ describe('global search page behavior', () => {
     finish({ ok: true, data: result('Film', [known, fresh], true) });
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector('.metadata-locked')).toBeNull();
-    expect([...document.querySelectorAll<HTMLInputElement>('.offer-checkbox')].filter(node => node.checked)).toHaveLength(2);
+    expect([...document.querySelectorAll<HTMLInputElement>('.offer-checkbox')].filter(node => node.checked)).toHaveLength(1);
     expect(document.querySelector<HTMLInputElement>('.offer-checkbox')!.checked).toBe(true);
     expect(document.querySelector('[data-offer-id="a:4k"]')?.classList.contains('recommended-global')).toBe(true);
     expect(get<HTMLButtonElement>('import-selected').disabled).toBe(false);
+    get<HTMLButtonElement>('import-selected').click(); await vi.advanceTimersByTimeAsync(0);
+    expect(send.mock.calls.find(call => call[0].action === 'search.import')?.[0].offerIds).toEqual([known.id]);
   });
 
 
@@ -226,17 +229,15 @@ describe('global search page behavior', () => {
     const hiddenB = { ...offer('hidden:b'), host:'locked' as const, metadataLocked:true, canThank:true };
     hiddenA.variant.locked = hiddenB.variant.locked = true;
     const first = offer('first:4k', { resolution:2160 });
-    const better = offer('better:4k', { resolution:2160, category:'untouched' }, 'site-b');
+    const better = offer('better:4k', { resolution:2160, videoBitrate:20e6 }, 'site-b');
     send.mockImplementation(async (request: {action:string;offerId?:string}) => ({ok:true,data: request.action==='search.unlock'
       ? result('Film',request.offerId===hiddenA.id?[known,first,hiddenB]:[known,first,better],true)
       : result('Film',[known,hiddenA,hiddenB],true)}));
     await loadPage(); await submit('Film');
-    document.querySelector<HTMLInputElement>('.offer-checkbox')!.click();
     document.querySelector<HTMLButtonElement>('[data-offer-id="hidden:a"] .unlock-article')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector<HTMLInputElement>('[data-offer-id="first:4k"] input')!.checked).toBe(true);
     expect(document.querySelector<HTMLInputElement>('[data-offer-id="known:1080"] input')!.checked).toBe(true);
-    document.querySelector<HTMLInputElement>('[data-offer-id="known:1080"] input')!.click();
     document.querySelector<HTMLButtonElement>('[data-offer-id="hidden:b"] .unlock-article')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector<HTMLInputElement>('[data-offer-id="better:4k"] input')!.checked).toBe(true);
@@ -367,7 +368,7 @@ describe('global search page behavior', () => {
 
   it('preserves a manual checkbox choice and edited query while late sites change ranking', async () => {
     const first = offer('a:first');
-    const better = offer('b:better', { category: 'untouched' });
+    const better = offer('b:better', { });
     send.mockImplementation(async (request: { action: string }) => ({ ok: true, data: request.action === 'search.start' ? result('First search', [first]) : result('First search', [first, better], true) }));
     await loadPage();
     await submit('First search');
@@ -419,11 +420,11 @@ describe('global search page behavior', () => {
   });
 
   it('switches between site/quality views and columns without changing selection or repeating the search', async () => {
-    const global4k = offer('a:global4k', {resolution:2160,width:3840,height:2160,category:'untouched',videoBitrate:30e6});
-    const global1080 = offer('a:global1080', {category:'untouched'});
-    const local = offer('b:local', {category:'source'}, 'site-b');
+    const global4k = offer('a:global4k', {resolution:2160,width:3840,height:2160,videoBitrate:30e6});
+    const global1080 = offer('a:global1080', {});
+    const local = offer('b:local', {}, 'site-b');
     local.variant.collectors=['https://www.keeplinks.org/p32/abcdefghijkl','https://filecrypt.cc/Container/ABCDEF1234.html','https://lficrypt.org/abcdef1234.html'];
-    const alternative = offer('b:other', {resolution:720,width:1280,height:720,category:'encode'}, 'site-b');
+    const alternative = offer('b:other', {resolution:720,width:1280,height:720,}, 'site-b');
     send.mockResolvedValue({ok:true,data:{...result('Film',[global4k,global1080],true),
       sites:[{siteId:'site-a',siteName:'Site A',status:'complete',offers:[global4k,global1080]},
       {siteId:'site-b',siteName:'Site B',status:'complete',offers:[local,alternative]},
@@ -454,4 +455,25 @@ describe('global search page behavior', () => {
     expect(get<HTMLSelectElement>('result-columns').value).toBe('3');
     expect(get<HTMLInputElement>('title').value).toBe('');expect(send).not.toHaveBeenCalled();
   });
+  it('groups 4K and 1080p in fixed columns and preserves manual picks through view changes and import',async()=>{
+    const four=offer('4k',{resolution:2160}),full=offer('1080'),low=offer('720',{resolution:720}),unknown=offer('unknown',{resolution:null});
+    send.mockResolvedValue({ok:true,data:result('Film',[low,full,unknown,four],true)});
+    await loadPage();await submit('Film');
+    document.querySelector<HTMLInputElement>('[data-offer-id="1080"] input')!.click();
+    document.querySelector<HTMLInputElement>('[data-offer-id="720"] input')!.click();
+    get<HTMLSelectElement>('result-columns').value='4';get('result-columns').dispatchEvent(new Event('change'));
+    get<HTMLSelectElement>('result-view').value='resolution';get('result-view').dispatchEvent(new Event('change'));
+    expect(get('sites').dataset.view).toBe('resolution');expect(get('sites').dataset.columns).toBe('2');
+    expect(get<HTMLSelectElement>('result-columns').disabled).toBe(true);
+    expect([...get('sites').children].map(node=>(node as HTMLElement).dataset.group)).toEqual(['resolution-2160','resolution-1080','resolution-other']);
+    expect(document.querySelector('[data-group="resolution-2160"] [data-offer-id="4k"]')).not.toBeNull();
+    expect(document.querySelector('[data-group="resolution-1080"] [data-offer-id="1080"]')).not.toBeNull();
+    expect(document.querySelector('[data-group="resolution-other"] [data-offer-id="720"]')).not.toBeNull();
+    expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(4);
+    get<HTMLSelectElement>('result-view').value='site';get('result-view').dispatchEvent(new Event('change'));
+    expect(get<HTMLSelectElement>('result-columns').value).toBe('4');expect(get<HTMLSelectElement>('result-columns').disabled).toBe(false);
+    get<HTMLButtonElement>('import-selected').click();await vi.advanceTimersByTimeAsync(0);
+    expect(send.mock.calls.find(call=>call[0].action==='search.import')?.[0].offerIds).toEqual(['4k','720']);
+  });
+
 });

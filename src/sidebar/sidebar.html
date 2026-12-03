@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>JSpider</title>
   <link rel="stylesheet" href="sidebar.css">
+  <link rel="stylesheet" href="season-filter.css">
 </head>
 <body>
   <header>
@@ -40,6 +41,7 @@
         <button type="button" data-settings-jump="settings-config">Configurazione</button>
         <button type="button" data-settings-jump="settings-taskflow">TaskFlow</button>
         <button type="button" data-settings-jump="settings-prowlarr">Prowlarr</button>
+        <button type="button" data-settings-jump="settings-amule">aMule</button>
         <button type="button" data-settings-jump="settings-tmdb">TMDB</button>
         <button type="button" data-settings-jump="settings-omdb">OMDb</button>
         <button type="button" data-settings-jump="settings-mdblist">MDBList</button>
@@ -114,6 +116,25 @@
             <div>
               <label for="prowlarr-api-key">API key Prowlarr</label>
               <input id="prowlarr-api-key" type="text" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+        </section>
+        <section id="settings-amule" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">aM</span>
+            <div>
+              <h3 tabindex="-1">aMule</h3>
+              <p>Indirizzo della WebUI e password di accesso.</p>
+            </div>
+          </div>
+          <div class="settings-fields">
+            <div>
+              <label for="amule-url">URL base aMule</label>
+              <input id="amule-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://amule.example">
+            </div>
+            <div>
+              <label for="amule-password">Password aMule</label>
+              <input id="amule-password" type="text" autocomplete="off" spellcheck="false">
             </div>
           </div>
         </section>
@@ -218,12 +239,14 @@
 
     <section id="phase-2">
       <div class="section-title"><span class="step">2</span><h2>Scegli le versioni</h2></div>
+      <div id="season-filter" hidden></div>
       <label for="profile">Versioni da proporre</label>
-      <select id="profile"><option value="4k1080">4K + 1080p</option><option value="1080dual">1080p sorgente/untouched + codifica</option><option value="manual">Scelta manuale</option></select>
+      <select id="profile"><option value="4k1080">4K + 1080p</option><option value="manual">Scelta manuale</option></select>
       <div class="label-info spaced"><label for="limit">Scarta sorgenti oltre · Mb/s totali</label><button type="button" class="info-button" data-tooltip aria-describedby="tip-bitrate" aria-label="Informazioni sul limite bitrate">i</button><span id="tip-bitrate" role="tooltip" hidden>Vuoto o 0 significa nessun limite. I confronti incerti restano indicativi.</span></div>
       <input id="limit" type="number" min="0" max="1000" step="0.1" placeholder="Senza limite">
       <p id="recommendation-notes" class="muted small"></p>
       <div id="versions" aria-label="Versioni disponibili"></div>
+      <div class="button-info" id="compare-sites-control"><button id="compare-sites" type="button" class="secondary" disabled>Confronta con altri siti</button><button type="button" class="info-button" data-tooltip aria-describedby="compare-sites-hint" aria-label="Informazioni sul confronto multisito">i</button><span id="compare-sites-hint" role="tooltip" hidden>Confronta le versioni spuntate, con MediaInfo già leggibili, con gli altri siti. Ringrazia automaticamente gli articoli corrispondenti solo se servono i MediaInfo nascosti: il sito può consumare crediti. Nessun workflow o download viene avviato. La scelta finale resta manuale.</span></div>
       <div class="button-info"><button id="thank-selected" type="button" class="secondary" disabled>Ringrazia le versioni selezionate</button><button type="button" class="info-button" data-tooltip aria-describedby="thanks-hint" aria-label="Informazioni sui ringraziamenti">i</button><span id="thanks-hint" role="tooltip" hidden>Le versioni già sbloccate vengono saltate; selezioni e sidebar restano aperte.</span></div>
       <fieldset id="host-selection"><legend>Host da inviare</legend>
         <label class="check"><input type="checkbox" id="filestore" value="filestore.me">Filestore <span id="filestore-count" class="muted"></span></label>

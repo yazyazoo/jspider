@@ -13,8 +13,7 @@ function technical(overrides: Partial<TechnicalInfo> = {}): TechnicalInfo {
     videoBitrate: 32_000_000, overallBitrate: 37_000_000,
     videoBytes: 8.5 * 1024 ** 3, totalBytes: 10 * 1024 ** 3,
     duration: 6000, width: 1920, height: 1080, fps: 24,
-    hdr: '', category: 'untouched', sourceFamily: '', provider: '',
-    bitrateEstimated: false,
+    hdr: '', bitrateEstimated: false,
     ...overrides,
   };
 }

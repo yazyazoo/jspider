@@ -1,11 +1,13 @@
 import type { ArchiveHost } from './archive-links';
 
 export type MediaKind = 'movie' | 'tv';
-export type SourceCategory = 'source' | 'untouched' | 'encode' | 'unknown';
-export type RecommendationProfile = '4k1080' | '1080dual' | 'manual';
+export type RecommendationProfile = '4k1080' | 'manual';
 export type ThanksMode = 'selection' | 'unlock-container' | 'validate-selection';
 
+export interface AudioTrack { language: string; codec: string; channels: string; bitrate: number | null }
+
 export interface TechnicalInfo {
+  audio?: AudioTrack[];
   codec: string;
   bitDepth: number | null;
   resolution: number | null;
@@ -18,9 +20,6 @@ export interface TechnicalInfo {
   height: number | null;
   fps: number | null;
   hdr: string;
-  category: SourceCategory;
-  sourceFamily: string;
-  provider: string;
   bitrateEstimated: boolean;
 }
 

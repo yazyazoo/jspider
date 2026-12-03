@@ -8,6 +8,8 @@ export interface StoredSettings {
   tmdbCredential: string;
   omdbApiKey: string;
   mdblistApiKey: string;
+  amuleBaseUrl: string;
+  amulePassword: string;
   prowlarrBaseUrl: string;
   prowlarrApiKey: string;
 }
@@ -20,6 +22,8 @@ export interface SettingsSummary {
   tmdbCredential: string;
   omdbApiKey: string;
   mdblistApiKey: string;
+  amuleBaseUrl: string;
+  amulePassword: string;
   prowlarrBaseUrl: string;
   prowlarrApiKey: string;
   embyBaseUrl: string;
@@ -47,6 +51,8 @@ const SETTINGS_KEYS = [
   'tmdbCredential',
   'omdbApiKey',
   'mdblistApiKey',
+  'amuleBaseUrl',
+  'amulePassword',
   'prowlarrBaseUrl',
   'prowlarrApiKey',
 ] as const satisfies readonly (keyof StoredSettings)[];
@@ -96,6 +102,8 @@ function normalizeStored(value: unknown): StoredSettings {
     tmdbCredential: typeof raw.tmdbCredential === 'string' ? raw.tmdbCredential : '',
     omdbApiKey: typeof raw.omdbApiKey === 'string' ? raw.omdbApiKey : '',
     mdblistApiKey: typeof raw.mdblistApiKey === 'string' ? raw.mdblistApiKey : '',
+    amuleBaseUrl: typeof raw.amuleBaseUrl === 'string' ? raw.amuleBaseUrl : '',
+    amulePassword: typeof raw.amulePassword === 'string' ? raw.amulePassword : '',
     prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === 'string' ? raw.prowlarrBaseUrl : '',
     prowlarrApiKey: typeof raw.prowlarrApiKey === 'string' ? raw.prowlarrApiKey : '',
   };
@@ -132,6 +140,8 @@ export async function settingsSummary(): Promise<SettingsSummary> {
     tmdbCredential: settings.tmdbCredential,
     omdbApiKey: settings.omdbApiKey,
     mdblistApiKey: settings.mdblistApiKey,
+    amuleBaseUrl: settings.amuleBaseUrl,
+    amulePassword: settings.amulePassword,
     prowlarrBaseUrl: settings.prowlarrBaseUrl,
     prowlarrApiKey: settings.prowlarrApiKey,
     embyBaseUrl: emby.baseUrl,
@@ -160,6 +170,8 @@ async function saveSettingsFile(patch: Record<string, unknown>): Promise<Setting
     tmdbCredential: typeof patch.tmdbCredential === 'string' ? patch.tmdbCredential.trim() : current.tmdbCredential,
     omdbApiKey: typeof patch.omdbApiKey === 'string' ? patch.omdbApiKey.trim() : current.omdbApiKey,
     mdblistApiKey: typeof patch.mdblistApiKey === 'string' ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
+    amuleBaseUrl: typeof patch.amuleBaseUrl === 'string' ? patch.amuleBaseUrl.trim() : current.amuleBaseUrl,
+    amulePassword: typeof patch.amulePassword === 'string' ? patch.amulePassword : current.amulePassword,
     prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === 'string' ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
     prowlarrApiKey: typeof patch.prowlarrApiKey === 'string' ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
   };

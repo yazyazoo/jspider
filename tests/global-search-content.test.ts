@@ -75,3 +75,17 @@ describe('authenticated document transport',()=>{
  await expect(handleSearchContent({action:'search.ping',siteId:'titanhd'},'https://example.com')).rejects.toThrow(/autorizzato/);
  });
 });
+
+it('rechecks strong identity on the fresh page before an automatic thanks, including missing-year ambiguity',async()=>{
+ const adapter=siteModules.find(site=>site.definition.siteId==='titanhd')!.article!;
+ const base=adapter.readPage(new DOMParser().parseFromString(fixture,'text/html'),'https://titanhd.space/catalogo/12');
+ const query={title:base.title,year:base.year||'2021',mediaKind:base.mediaKind||'movie',profile:'4k1080' as const,limitMbps:0};
+ const read=vi.spyOn(adapter,'readPage');const thanks=vi.spyOn(adapter,'thankSelected');
+ vi.stubGlobal('fetch',vi.fn(async()=>new Response(fixture)));
+ read.mockReturnValue({...base,year:'',imdbId:''});
+ await expect(handleSearchContent({action:'search.article',siteId:'titanhd',url:base.sourceUrl,thank:true,requireExactIdentity:true,variantKeys:[base.variants[0]!.key],expectedQuery:query},'https://titanhd.space')).rejects.toThrow(/Identità non certa/);
+ expect(thanks).not.toHaveBeenCalled();
+ read.mockReturnValue({...base,title:'Other title'});
+ await expect(handleSearchContent({action:'search.article',siteId:'titanhd',url:base.sourceUrl,thank:true,requireExactIdentity:true,variantKeys:[base.variants[0]!.key],expectedQuery:query},'https://titanhd.space')).rejects.toThrow(/Identità non certa/);
+ expect(thanks).not.toHaveBeenCalled();
+});

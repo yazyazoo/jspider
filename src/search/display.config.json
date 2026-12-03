@@ -1,0 +1,14 @@
+{
+  "storageKey": "jspider.globalSearch.display",
+  "defaultRenderer": "cards",
+  "defaultResolutions": [
+    "4k",
+    "1080"
+  ],
+  "resolutions": [
+    "4k",
+    "1080",
+    "720",
+    "sd"
+  ]
+}

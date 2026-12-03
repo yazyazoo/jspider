@@ -22,14 +22,13 @@ Bit rate : 640 kb/s`;
 
 const variant = (
   key: string, resolution: number, codec: string, videoBitrate: number | null,
-  category: 'source' | 'untouched' | 'encode' | 'unknown' = 'unknown',
 ): ReleaseVariant => ({
   key, packageName: key, password: '', links: [], linksLoaded: false,
   technical: {
     resolution, codec, bitDepth: codec === 'HEVC' ? 10 : 8, videoBitrate,
     overallBitrate: null, totalBytes: 10e9, videoBytes: null, duration: 6000,
     width: resolution === 2160 ? 3840 : 1920, height: resolution,
-    fps: 24, hdr: '', category, sourceFamily: '', provider: '', bitrateEstimated: false,
+    fps: 24, hdr: '', bitrateEstimated: false,
   },
 });
 
@@ -64,8 +63,7 @@ describe('parseTechnicalReport', () => {
       codec: 'HEVC', bitDepth: 10, resolution: 1080, videoBitrate: 5_000_000,
       overallBitrate: 12_000_000, duration: 6000,
       videoBytes: 3.49 * 1024 ** 3, totalBytes: 8.5 * 1024 ** 3,
-      category: 'source',
-    });
+      });
   });
 
   it('parses Italian grouped bitrates and compact hour notation', () => {
@@ -80,84 +78,18 @@ describe('parseTechnicalReport', () => {
   });
 });
 
-describe('recommendVersions', () => {
-  it('uses HEVC AVC-equivalent video bitrate when codecs differ', () => {
-    const result = recommendVersions([
-      variant('4k', 2160, 'HEVC', 20_000_000, 'encode'),
-      variant('avc', 1080, 'H264', 9_000_000, 'encode'),
-      variant('hevc', 1080, 'HEVC', 5_000_000, 'encode'),
-    ], '4k1080', 0);
-    expect(result.keys).toEqual(['4k', 'hevc']);
-    expect(result.reasons.hevc).toBe(
-      'Proposta: HEVC 5 Mb/s · equiv. AVC 10 Mb/s. Indicativa: bit depth diversa.',
-    );
-    expect(result.reasons.avc).toBe('Alternativa: AVC 9 Mb/s.');
-    expect(result.notes).toEqual([]);
-  });
-
-  it('prefers HEVC 2.9 Mb/s to AVC 3 Mb/s within the same priority pool', () => {
-    const result = recommendVersions([
-      variant('avc', 1080, 'H264', 3_000_000, 'encode'),
-      variant('hevc', 1080, 'HEVC', 2_900_000, 'encode'),
-    ], '4k1080', 0);
-
-    expect(result.keys).toEqual(['hevc']);
-    expect(result.reasons.hevc).toBe(
-      'Proposta: HEVC 2,9 Mb/s · equiv. AVC 5,8 Mb/s. Indicativa: bit depth diversa.',
-    );
-  });
-
-  it('prefers source preservation over an encode without a codec multiplier', () => {
-    expect(recommendVersions([
-      variant('source', 1080, 'H264', 10_000_000, 'source'),
-      variant('encode', 1080, 'HEVC', 12_000_000, 'encode'),
-    ], '4k1080', 0).keys).toEqual(['source']);
-  });
-
-  it('uses zero or blank as no bitrate ceiling and applies a positive total-bitrate ceiling', () => {
-    const source = variant('source', 1080, 'H264', 20_000_000, 'untouched');
-    source.technical.overallBitrate = 40_000_000;
-    const encode = variant('encode', 1080, 'HEVC', 7_000_000, 'encode');
-    encode.technical.overallBitrate = 10_000_000;
-    expect(recommendVersions([source, encode], '4k1080', 0).keys).toEqual(['source']);
-    const limited = recommendVersions([source, encode], '4k1080', 35);
-    expect(limited.keys).toEqual(['encode']);
-    expect(limited.reasons.source).toBe('Esclusa: bitrate totale oltre il limite.');
-  });
-
-  it('compares each season independently and manual mode never preselects', () => {
-    const seasonal = [1, 2].flatMap((season) => [
-      { ...variant(`s${season}-avc`, 1080, 'H264', 9_000_000, 'encode'), season },
-      { ...variant(`s${season}-hevc`, 1080, 'HEVC', 5_000_000, 'encode'), season },
-    ]);
-    expect(recommendVersions(seasonal, '4k1080', 0).keys).toEqual(['s1-hevc', 's2-hevc']);
-    expect(recommendVersions(seasonal, 'manual', 0).keys).toEqual([]);
-  });
-
-  it('keeps unsupported cross-codec comparisons concise and indicative', () => {
-    const result = recommendVersions([
-      variant('avc', 1080, 'H264', 5_000_000, 'encode'),
-      variant('other', 1080, 'VP9', 6_000_000, 'encode'),
-    ], '4k1080', 0);
-
-    expect(result.keys).toEqual(['other']);
-    expect(result.reasons.other).toBe('Proposta: VP9 6 Mb/s. Indicativa: codec non confrontabili.');
-    expect(result.notes).toEqual(['4K: nessuna versione disponibile.']);
-  });
-
-  it('does not call multiple candidates unique when video bitrate is missing', () => {
-    const result = recommendVersions([
-      variant('avc', 1080, 'H264', null, 'encode'),
-      variant('hevc', 1080, 'HEVC', null, 'encode'),
-    ], '4k1080', 0);
-
-    expect(result.keys).toEqual(['hevc']);
-    expect(result.reasons.hevc).toBe(
-      'Proposta: bitrate video non disponibile. Indicativa: dati incompleti · bit depth diversa.',
-    );
-  });
+describe('recommendVersions',()=>{
+ it('keeps the total bitrate ceiling separate from video ranking',()=>{
+  const large=variant('large',1080,'H264',20e6);large.technical.overallBitrate=40e6;
+  const small=variant('small',1080,'HEVC',7e6);small.technical.overallBitrate=10e6;
+  expect(recommendVersions([large,small],'4k1080',0).keys).toEqual(['large']);
+  expect(recommendVersions([large,small],'4k1080',35).keys).toEqual(['small']);
+ });
+ it('compares seasons independently and manual never preselects',()=>{
+  const variants=[1,2].flatMap(season=>[{...variant('s'+season+'avc',1080,'H264',10e6),season},{...variant('s'+season+'hevc',1080,'HEVC',6e6),season}]);
+  expect(recommendVersions(variants).keys).toEqual(['s1hevc','s2hevc']);expect(recommendVersions(variants,'manual').keys).toEqual([]);
+ });
 });
-
 
 describe('Italian MediaInfo size labels', () => {
   it.each([

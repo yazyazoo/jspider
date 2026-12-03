@@ -36,7 +36,7 @@ describe('DDLItalia article integration', () => {
   it('reads IMDb and separate AVInaptic file/video metrics before thanking', () => {
     const s = adapter().readPage(doc(), primary);
     expect(s).toMatchObject({title: 'Kokuho - Il Maestro Di Kabuki', year:'2025', mediaKind:'movie', imdbId:'tt3597790', supportsThanks:true, thanksMode:'selection'});
-    expect(s.variants[0]).toMatchObject({key:'ddlitalia:330655', articleUrl:primary, locked:true, linksLoaded:false, technical:{resolution:1080, codec:'H264', category:'untouched', totalBytes:45632786541, videoBytes:36881586098, videoBitrate:28006899.518, duration:10535.008}});
+    expect(s.variants[0]).toMatchObject({key:'ddlitalia:330655', articleUrl:primary, locked:true, linksLoaded:false, technical:{resolution:1080, codec:'H264', totalBytes:45632786541, videoBytes:36881586098, videoBitrate:28006899.518, duration:10535.008}});
   });
   it('retains TV season and rejects unreadable/login documents', () => {
     expect(adapter().readPage(doc(page('MobLand - Stagione 2 (2026) WEB-DL 2160p')), primary))

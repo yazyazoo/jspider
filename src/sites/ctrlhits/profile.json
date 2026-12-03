@@ -1,9 +1,9 @@
 {
   "titleSelector": "#news-title",
-  "bodySelector": "#thx",
+  "bodySelector": "#maincontent > .postpadding",
   "relatedSelector": ".relate2 > li > a[href]",
   "thanksSelector": ".thanksbtn[onclick]",
-  "categorySelector": ".postpadding > .desc a[href]",
+  "categorySelector": "#maincontent > .postpadding > .desc a[href]",
   "moviePaths": [
     "/films-sd/",
     "/films-hd/",

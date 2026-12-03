@@ -18,4 +18,4 @@ Verifiche in sola lettura del 29 novembre 2026: cinque codifiche Coyote vs. Acme
 
 Verificata anche la serie Blade Runner 2099 con tre qualità nel selettore stagione. Il nome package della stagione resta distinto dal file episodio campione; gli identificatori includono la stagione per separare qualità omonime tra stagioni.
 
-I MediaInfo identici annidati in pre/code vengono contati una sola volta. I pannelli delle serie complete mantengono le proprie stagioni senza il falso avviso di stagione mancante; report realmente diversi o dati incompleti continuano a produrre avvisi. Su Pennyworth rimangono separate nove versioni nelle stagioni 1–3, con un REMUX proposto per stagione.
+I MediaInfo identici annidati in pre/code vengono contati una sola volta. I pannelli delle serie complete mantengono le proprie stagioni senza il falso avviso di stagione mancante; report realmente diversi o dati incompleti continuano a produrre avvisi. Su Pennyworth rimangono separate nove versioni nelle stagioni 1–3, con proposte indipendenti per stagione basate sul bitrate video equivalente.

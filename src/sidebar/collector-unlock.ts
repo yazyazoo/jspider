@@ -12,6 +12,7 @@ interface Dependencies {
   request(action: string, data: Record<string, unknown>): Promise<CollectorResult | null>;
   redraw(): void;
   isActive(identity: string, variantKey: string): boolean;
+  hasUsableDirectLinks?(variant:ReleaseVariant):boolean;
   resolved(identity: string, variantKey: string, url: string, links: string[]): void;
 }
 const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt' };
@@ -109,6 +110,15 @@ export class CollectorUnlockController {
       notice.textContent = labels[provider] + ' sbloccato: ' + recovered.length + ' link recuperat'
         + (recovered.length === 1 ? 'o' : 'i') + '. Nessun invio a JD o TaskFlow.';
       card.append(notice);
+    }
+    const recoveredAny=[...this.completed.values()].some(result=>result.identity===identity&&result.variantKey===variant.key);
+    if(this.dependencies.hasUsableDirectLinks?.(variant)&&!recoveredAny){
+      for(const [key,entry] of this.entries){
+        if(entry.identity!==identity||entry.variantKey!==variant.key)continue;
+        this.stopPolling(key);this.entries.delete(key);
+        void this.dependencies.request(entry.provider+'.cancel',{url:entry.url}).catch(()=>undefined);
+      }
+      return;
     }
     const collectors = [...new Map((variant.collectors ?? []).flatMap(value => {
       const collector = resolveCollector(value);

@@ -6,7 +6,7 @@ I campi titolo, anno, tipo, stagione e ID sono comuni. **Cerca nei siti** aggior
 
 Configura URL e API key nella sezione Prowlarr delle impostazioni. Al primo uso compare **Autorizza e cerca**: premilo per concedere a Chromium accesso al solo server configurato. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1; per server remoti usa HTTPS. Prowlarr viene interrogato via API nella pagina estensione, senza iframe e senza dipendere dal Local Bridge. Non viene interrogato all’apertura della pagina o quando premi Cerca nei siti.
 
-Gli ID/link IMDb e TMDB vengono prima risolti con TMDB. Prowlarr riceve sempre il testo **titolo anno**, senza parentesi, sia per film sia per serie. **Stagione** parte vuoto, anche arrivando da un articolo: lascia vuoto per tutte le stagioni oppure inserisci **S01** o **1** per aggiungere S01 alla query. **Cerca ITA**, accanto a Cerca su Prowlarr, avvia soltanto quella ricerca aggiungendo **ita** in fondo: titolo anno ita, oppure titolo anno S01 ita. Il titolo nei campi comuni resta invariato; il pulsante normale non conserva ITA. Nell’intestazione dello spoiler si vede il testo esatto inviato. La richiesta è limitata alla categoria video Movies o TV.
+Gli ID/link IMDb e TMDB vengono prima risolti con TMDB. Prowlarr riceve sempre il testo **titolo anno**, senza parentesi, sia per film sia per serie. **Stagione** parte vuoto, anche arrivando da un articolo: lascia vuoto per tutte le stagioni oppure inserisci **S01** o **1** per aggiungere S01 alla query. **Cerca su Prowlarr ITA**, accanto a Cerca su Prowlarr, avvia soltanto quella ricerca aggiungendo **ita** in fondo: titolo anno ita, oppure titolo anno S01 ita. Il titolo nei campi comuni resta invariato; il pulsante normale non conserva ITA. Nell’intestazione dello spoiler si vede il testo esatto inviato. La richiesta è limitata alla categoria video Movies o TV.
 
 La tabella Prowlarr mostra nome completo, indexer, dimensione, seeders e data quando presenti. Il titolo apre la pagina del tracker in una nuova scheda quando disponibile. **Filtra risultati…** filtra immediatamente i nomi già ricevuti, senza distinguere maiuscole/minuscole: ad esempio S01 o HEVC. Il contatore indica visibili/totali. **Svuota filtro** ripristina tutta la tabella. Il filtro non viene salvato e riparte vuoto alla ricerca successiva. La tabella usa l’intestazione fissa e scorrimento interno; gli errori di rete/autenticazione sono distinti dai risultati vuoti. **Interrompi ricerca Prowlarr** annulla soltanto quel ramo.
 
@@ -38,8 +38,19 @@ Nella Ricerca globale la risoluzione dell’ID precede la ricerca sui siti: vien
 
 Quando un risultato ha un sottotitolo separato (es. Melania Rea – Oltre il caso), il filtro preliminare consente di leggere l’articolo anche cercando il titolo base. La verifica finale richiede comunque la corrispondenza del titolo originale/alias o dell’IMDb, rispettando anno, tipo e stagione. Un sottotitolo compatibile da solo non rende selezionabile un contenuto diverso.
 
+
+### Formato Card / Tabella
+
+**Formato** sceglie renderer indipendenti: Card conserva i raggruppamenti esistenti, Tabella aggiunge 8 colonne compatte (flag, versione/sito, video, bitrate video, totale, file/durata, audio, link/azioni). La selezione è unica: cambiare formato, ordinamento o filtri non cambia i flag. La cornice gialla segue la selezione; badge/stella indicano separatamente la proposta automatica.
+
+I filtri combinabili **4K, 1080, 720, SD** partono con 4K e 1080 attivi. Le risoluzioni ignote o fuori da questi gruppi restano visibili per non nascondere articoli da leggere. Il contatore indica eventuali selezioni nascoste: l’importazione conserva anche quelle. I filtri sono solo visivi, non cambiano profilo o confronto.
+
+In Tabella premi le intestazioni per ordinare crescente/decrescente; **Ordina per** espone anche i singoli dati raggruppati (codec, HDR, bit depth, durata, dimensione video e audio). L’ordinamento audio considera la prima traccia, mentre tutte le tracce disponibili restano visibili nella cella. **Dettagli** espande i dati tecnici e la motivazione senza aprire un’altra pagina. I valori mancanti restano in fondo all’ordinamento.
+
+Audio viene letto da MediaInfo inglese/italiano, AVInaptic e riepiloghi BDInfo: lingua, formato, canali e bitrate per ogni traccia disponibile. Nessun dato viene inventato quando manca. I link diretti Terabytez disponibili hanno precedenza sui contenitori alternativi, evitando sblocchi Filecrypt inutili.
+
 ## Viste e colonne
-Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
+Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. La vista **4K e 1080p affiancati** usa due colonne fisse: 4K a sinistra e 1080p a destra, ordinate prima per migliori globali, poi migliori del sito e alternative. Le altre risoluzioni sono accodate in basso, seguite dagli articoli da leggere e dagli stati. Su schermi stretti le colonne vanno in verticale. Il selettore colonne è disabilitato in questa vista, ma la scelta precedente viene ripristinata tornando alle altre. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
 
 Il selettore **Colonne** consente 1, 2, 3 o 4 colonne. La pagina usa tutta la larghezza disponibile; su finestre strette il numero si riduce per mantenere leggibili i nomi. Vista e numero scelto vengono ricordati localmente. I gruppi con poche versioni occupano l’intera larghezza invece di lasciare colonne vuote.
 
@@ -56,14 +67,14 @@ L’assenza dell’ID IMDb nell’articolo non rende incerta una corrispondenza 
 
 L’anno di ricerca è facoltativo: se gli articoli identificano un unico film con anno noto, le proposte automatiche funzionano anche lasciandolo vuoto. Se invece emergono film omonimi con anni o ID IMDb diversi, viene richiesto di precisare anno o IMDb prima di preselezionare versioni. I titoli numerati, per esempio Alien e Alien³, restano distinti.
 
-Il confronto usa le stesse regole della sidebar, compresi bitrate video, equivalenza empirica HEVC/AVC e soglia sul bitrate totale. Puoi cambiare i flag. Dopo la prima modifica manuale, i risultati tardivi non cambiano la selezione. Puoi ripristinare le proposte automatiche con il pulsante dedicato.
+Il confronto usa il solo bitrate della traccia video nella stessa risoluzione/stagione, con HEVC ×2 rispetto ad AVC. Il bitrate totale serve soltanto per la soglia. Non ci sono categorie sorgente/REMUX/codifica o relative priorità. Puoi cambiare i flag. Dopo la prima modifica manuale, i risultati tardivi non cambiano la selezione. Puoi ripristinare le proposte automatiche con il pulsante dedicato.
 
 In questo prototipo è ammesso solo **Terabytez**. Le versioni con il solo Filestore sono escluse. I link protetti non vengono trattati come disponibilità certa.
 
 ## Articoli con dati nascosti
 La ricerca iniziale non ringrazia automaticamente. Se un articolo nasconde versioni o MediaInfo, la card mostra **Ringrazia e carica le versioni** al posto di una versione fittizia. Fino allo sblocco non è selezionabile né confrontato; nella vista per qualità compare in **Articoli da leggere**.
 
-Il pulsante usa il ringraziamento del sito con l’account corrente (eventuali crediti o dobloni sono indicati nel suggerimento), rilegge lo stesso articolo e sostituisce il contenitore con le versioni reali. Dopo ogni ringraziamento riuscito il confronto viene rifatto su tutte le versioni disponibili e i flag vengono riallineati alle nuove proposte, anche se erano stati modificati manualmente. Un ringraziamento fallito conserva la selezione precedente. Gli errori restano nella card e consentono un nuovo tentativo. Se i MediaInfo sono già leggibili ma i link sono nascosti, puoi usare **Ringrazia e rileggi articolo**. Viene richiesta solo la versione cliccata: sui siti che sbloccano l’intero articolo possono comparire più versioni.
+Il pulsante usa il ringraziamento del sito con l’account corrente (eventuali crediti o dobloni sono indicati nel suggerimento), rilegge lo stesso articolo e sostituisce il contenitore con le versioni reali. Dopo ogni ringraziamento riuscito il confronto e i colori vengono aggiornati su tutte le versioni disponibili. Finché non modifichi i flag, la selezione segue le nuove proposte; dopo una scelta manuale i flag restano quelli scelti e le nuove versioni non li sostituiscono. Usa **Usa proposte globali** per riallinearli al confronto aggiornato. Se una versione scelta scompare, viene rimossa dalla selezione senza sostituirla automaticamente. Un ringraziamento fallito conserva la selezione precedente. Gli errori restano nella card e consentono un nuovo tentativo. Se i MediaInfo sono già leggibili ma i link sono nascosti, puoi usare **Ringrazia e rileggi articolo**. Viene richiesta solo la versione cliccata: sui siti che sbloccano l’intero articolo possono comparire più versioni.
 
 Non vengono inviati link a JD o TaskFlow. Filecrypt e Keeplinks con CAPTCHA restano nei controlli della raccolta. Dopo lo sblocco rimane il filtro Terabytez: le versioni che hanno soltanto altri host vengono escluse.
 
@@ -91,3 +102,35 @@ Per consentire al Local Bridge di leggere questa pagina, imposta `diagnosticBrid
 
 ## Confini
 Nessun invio a JD/TaskFlow durante la ricerca. Nessun uso del Local Bridge in produzione. JSpider riusa una scheda autenticata e rispondente del sito senza navigarla. Se il contenuto dell’estensione nella scheda è obsoleto o non risponde, usa una nuova scheda temporanea. Attende la risposta del documento, senza dipendere dalla fine del caricamento delle risorse pubblicitarie. Quando serve apre al massimo una scheda temporanea in secondo piano per sito attivo e la chiude al termine. Le ricerche sono limitate da `src/search/config.json`: un limite raggiunto viene segnalato. I risultati sono temporanei e vanno ricercati di nuovo dopo il riavvio del browser. Se il processo del browser interrompe una ricerca, lo stato diventa interrotto e non viene segnalato come assenza di risultati.
+
+## aMule: interfaccia originale
+
+La pagina può aprirsi precompilata dalla sidebar oppure vuota dal clic destro sull’icona JSpider. I pulsanti **Cerca su aMule** e **Cerca su aMule ITA** usano gli stessi campi: titolo, anno ed eventuale stagione esplicita. Un ID IMDb/TMDB viene prima risolto nel titolo; ITA aggiunge soltanto il termine ita per quella richiesta. Entrambi avviano **Tutte le reti**. Il limite bitrate delle versioni dei siti non si applica ad aMule.
+
+Lo spoiler **aMule** incorpora la WebUI originale live del server configurato. Aprendolo o usando **Apri / ricarica WebUI aMule** puoi consultarla anche senza un titolo. Le ricerche successive restano nelle schede native di aMule; risultati, filtri, ordinamenti e download si gestiscono lì. Chiudere lo spoiler non chiude l’interfaccia.
+
+Al primo uso premi **Autorizza aMule**: JSpider chiede l’accesso al server configurato e il permesso opzionale scripting per collegare il pulsante al modulo originale. Il collegamento compila titolo e modalità, avvia una sola ricerca e lascia selezionata la nuova scheda nativa. Non modifica i file della WebUI sul server e non usa il bridge locale. URL/password provengono dalle impostazioni. Nessuna credenziale compare negli URL.
+
+Se l’avvio non è verificabile, controlla il riquadro aMule prima di ripetere: JSpider non reinvia automaticamente. Se una futura WebUI cambia i controlli del modulo, viene mostrato un errore invece di avviare altre operazioni. I download richiedono un’azione esplicita nell’interfaccia originale e non sono inviati a JD o TaskFlow.
+
+## Stagioni nei risultati dei siti
+
+I flag **Stagioni** filtrano le versioni ammesse al confronto e all’importazione, in ogni vista. Tutte le stagioni rilevate partono selezionate; **Tutte** le riabilita. Le stagioni escluse vengono rimosse dalla selezione, anche se erano state scelte manualmente. Le scelte manuali rimaste ammesse vengono conservate. Le nuove stagioni emerse dopo un ringraziamento partono attive, mentre quelle già escluse rimangono escluse. Una nuova ricerca azzera il filtro. I flag delle risoluzioni conservano la loro funzione di sola visualizzazione. Non sono necessarie nuove impostazioni o chiavi nel config.
+
+## Confrontare le versioni della sidebar
+
+Nella fase 2 usa **Confronta con altri siti**: porta nella Ricerca globale le versioni effettivamente spuntate, entro le stagioni abilitate, con il limite bitrate corrente. La scelta iniziale rimane selezionata anche dopo l'arrivo di nuovi risultati. Il riferimento rimane disponibile se la ricerca sul sito di partenza fallisce. Non compare un secondo pulsante di confronto nelle raccolte globali.
+
+Questo comando autorizza i ringraziamenti necessari per leggere i MediaInfo nascosti degli articoli corrispondenti. JSpider verifica di nuovo titolo, tipo e anno oppure IMDb prima di ringraziare. I contenitori con stagione ancora nascosta possono essere letti; le stagioni estranee non vengono confrontate. Gli articoli con identità incerta richiedono un intervento manuale. I ringraziamenti sono seriali e possono consumare crediti del sito. La ricerca normale **Cerca nei siti** conserva il comportamento in sola lettura.
+
+Il riepilogo confronta ogni coppia stagione/risoluzione con le versioni attuali: **Attuale**, **Migliore dell’attuale**, **Equivalente**, **Stessi archivi**, **Non confrontabile** o **Fuori confronto**. Il criterio usa il bitrate della traccia video, con HEVC ×2 come stima empirica rispetto ad AVC; il bitrate totale serve soltanto per la soglia. A parità o con gli stessi archivi di un mirror non viene proposto un cambio. Un sito fallito, una ricerca troncata o dati tecnici mancanti rendono il confronto parziale: non equivalgono a "nessuna alternativa migliore".
+
+Dopo ogni rilettura il riepilogo si aggiorna. **Usa miglioramenti** sostituisce le versioni attuali solo nei gruppi con un miglioramento; **Ripristina attuali** recupera i flag iniziali. Puoi cambiare i flag direttamente in card o tabella. **Importa nella raccolta** importa esattamente la selezione finale nella stessa scheda, dove prosegui manualmente il workflow. Come nelle ricerche normali, l'importazione richiede Terabytez: un riferimento con soli altri host può essere confrontato, ma non importato.
+
+**Ferma letture automatiche** impedisce i ringraziamenti successivi; quello già iniziato può terminare. Chiudere la pagina ferma la coda successiva. Nella stessa sessione temporanea, ricaricare la pagina non ripete tentativi già eseguiti o con esito incerto. Un errore rimane nell'articolo, con eventuale nuovo tentativo manuale. Una nuova ricerca normale non eredita l'autorizzazione. Non vengono inviati link a JD o TaskFlow; CAPTCHA, importazione e avvio workflow restano ai comandi espliciti dell'operatore.
+
+Il riferimento deve avere risoluzione e bitrate video leggibili: se la scheda mostra ancora un contenitore nascosto, carica prima le sue versioni e poi scegli quelle da confrontare.
+
+Aprendo la globale dalla sidebar, sia con **Ricerca globale** sia con **Confronta con altri siti**, vengono mantenuti anche i flag delle stagioni: una stagione esclusa resta esclusa quando arrivano risultati o dopo un ringraziamento. Una nuova ricerca esplicita riparte con tutte le stagioni attive.
+
+Il confronto riconosce i titoli bilingui (es. titolo italiano e originale separati da trattino) solo quando una componente è confermata dal campo **Titolo originale** nell’articolo. L’evidenza viene conservata nella rilettura. Per le serie, un anno di stagione diverso dall’anno di debutto non nasconde il risultato: senza IMDb coincidente resta **Identità da verificare**, escluso dalle proposte e dai ringraziamenti automatici. Gli IMDb discordanti e gli anni errati dei film restano esclusi.

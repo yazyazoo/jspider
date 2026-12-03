@@ -58,7 +58,9 @@ JSpider supporta **9 siti** nella modalità singola scheda e nella Ricerca globa
 La Ricerca globale apre una scheda dedicata. Dopo **Importa nella raccolta**, JSpider mostra le versioni selezionate a pagina intera nella stessa scheda: qui si completano validazione, conferma e Quick Workflow/TaskFlow, senza tornare alla sidebar precedente. L’importazione da sola non invia package né avvia workflow.
 
 
-La Ricerca globale comprende anche uno spoiler **Prowlarr** indipendente. Configura URL base e API key dai campi dell’example. Cerca con titolo/anno o ID IMDb/TMDB risolto, usa **Cerca ITA** per aggiungere ita e inserisci eventualmente S01 o 1 per la stagione, che parte vuota. I risultati hanno filtro temporaneo e ordinamento crescente/decrescente su tutte le colonne. Chiudere uno spoiler conserva il suo stato. Ogni risultato Prowlarr offre **Invia al client** configurato sul server e **Scarica .torrent** sul PC, quando disponibile. Le due azioni partono solo al clic. [Guida alla ricerca Prowlarr](docs/global-search.it.md#siti-e-prowlarr).
+La sezione Siti offre formati **Card / Tabella** modulari, filtri 4K/1080/720/SD e audio per traccia; i flag sono condivisi tra le viste. Il confronto usa bitrate video HEVC ×2/AVC ×1, totale solo come limite e nessuna categoria di qualità.
+
+La Ricerca globale comprende anche uno spoiler **Prowlarr** indipendente. Configura URL base e API key dai campi dell’example. Cerca con titolo/anno o ID IMDb/TMDB risolto, usa **Cerca su Prowlarr ITA** per aggiungere ita e inserisci eventualmente S01 o 1 per la stagione, che parte vuota. I risultati hanno filtro temporaneo e ordinamento crescente/decrescente su tutte le colonne. Chiudere uno spoiler conserva il suo stato. Ogni risultato Prowlarr offre **Invia al client** configurato sul server e **Scarica .torrent** sul PC, quando disponibile. Le due azioni partono solo al clic. [Guida alla ricerca Prowlarr](docs/global-search.it.md#siti-e-prowlarr).
 
 ## Sviluppo
 
@@ -130,3 +132,9 @@ della stagione selezionata.
 JSpider è distribuito con licenza GPL-3.0-or-later. Consulta `NOTICE` per la
 provenienza. La WebUI TaskFlow inclusa mantiene la propria licenza MIT in
 `vendor/taskflow-ui`.
+
+La Ricerca globale incorpora anche la **WebUI originale aMule**: **Cerca su aMule** e **Cerca su aMule ITA** avviano Tutte le reti usando i campi condivisi. URL/password si configurano nelle impostazioni. Risultati e download restano nell’interfaccia originale. [Guida aMule](docs/global-search.it.md#amule-interfaccia-originale).
+
+Nella fase 2 e nei risultati Siti della ricerca globale puoi filtrare **S01, S02…**: tutte le stagioni partono attive; quelle escluse non partecipano al confronto e non vengono inviate/importate. [Manuale](docs/operator-manual.it.md#filtrare-le-stagioni).
+
+**Confronta con altri siti** nella fase 2 conserva le versioni spuntate e propone miglioramenti per la stessa stagione/risoluzione. Può ringraziare gli articoli corrispondenti per leggere MediaInfo nascosti; selezione e workflow restano manuali. [Guida al confronto](docs/global-search.it.md#confrontare-le-versioni-della-sidebar).

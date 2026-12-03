@@ -47,5 +47,8 @@
       ],
       "matches": []
     }
+  ],
+  "optional_permissions": [
+    "scripting"
   ]
 }

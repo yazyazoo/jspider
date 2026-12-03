@@ -1,7 +1,8 @@
 {
   "views": [
     "site",
-    "quality"
+    "quality",
+    "resolution"
   ],
   "columns": [
     1,

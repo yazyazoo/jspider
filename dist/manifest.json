@@ -127,5 +127,8 @@
         "https://hditaliabits.online/*"
       ]
     }
+  ],
+  "optional_permissions": [
+    "scripting"
   ]
 }

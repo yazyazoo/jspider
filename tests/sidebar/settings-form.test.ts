@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fillSettingsFields,
+  assertCompatibleSettingsFields,
   readSettingsFields,
   type SettingsFields,
 } from '../../src/sidebar/settings-form';
@@ -13,6 +14,8 @@ function fields(): SettingsFields {
     <input id="tmdb">
     <input id="omdb">
     <input id="mdblist">
+    <input id="amule-url">
+    <input id="amule-password">
     <input id="prowlarr-url">
     <input id="prowlarr">
   `;
@@ -22,12 +25,33 @@ function fields(): SettingsFields {
     tmdbCredential: document.querySelector<HTMLInputElement>('#tmdb')!,
     omdbApiKey: document.querySelector<HTMLInputElement>('#omdb')!,
     mdblistApiKey: document.querySelector<HTMLInputElement>('#mdblist')!,
+    amuleBaseUrl: document.querySelector<HTMLInputElement>('#amule-url')!,
+    amulePassword: document.querySelector<HTMLInputElement>('#amule-password')!,
     prowlarrBaseUrl: document.querySelector<HTMLInputElement>('#prowlarr-url')!,
     prowlarrApiKey: document.querySelector<HTMLInputElement>('#prowlarr')!,
   };
 }
 
 describe('visible settings form', () => {
+  it('rejects an outdated background response before overwriting any draft fields', () => {
+    const view=fields();
+    const draft=Object.fromEntries(Object.keys(view).map(key=>[key, 'draft-'+key]));
+    fillSettingsFields(draft as unknown as Parameters<typeof fillSettingsFields>[0],view);
+    const legacy={...draft};
+    delete legacy.amuleBaseUrl;
+    delete legacy.amulePassword;
+    expect(()=>fillSettingsFields(legacy as unknown as Parameters<typeof fillSettingsFields>[0],view)).toThrow('Ricarica');
+    expect(readSettingsFields(view)).toEqual(draft);
+  });
+
+  it('blocks saving when settings have not loaded or omit fields required by the current form', () => {
+    const view=fields();
+    expect(()=>assertCompatibleSettingsFields(null,view)).toThrow('Ricarica');
+    const legacy=Object.fromEntries(Object.keys(view).filter(key=>!key.startsWith('amule')).map(key=>[key,'']));
+    expect(()=>assertCompatibleSettingsFields(legacy,view)).toThrow('Ricarica');
+    expect(()=>assertCompatibleSettingsFields(Object.fromEntries(Object.keys(view).map(key=>[key,''])),view)).not.toThrow();
+  });
+
   it('fills every field with the saved value in clear', () => {
     const view = fields();
 
@@ -37,6 +61,8 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      amuleBaseUrl: 'https://amule.example',
+      amulePassword: '  exact password  ',
       prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
     }, view);
@@ -47,6 +73,8 @@ describe('visible settings form', () => {
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
+      amuleBaseUrl: 'https://amule.example',
+      amulePassword: '  exact password  ',
       prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
     });
@@ -66,6 +94,8 @@ describe('visible settings form', () => {
       tmdbCredential: '',
       omdbApiKey: '',
       mdblistApiKey: '',
+      amuleBaseUrl: '',
+      amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
     });

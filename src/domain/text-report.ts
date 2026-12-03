@@ -31,8 +31,7 @@ function seconds(value: unknown): number | null {
 
 export function parseTextReport(report: string, label: string): TechnicalInfo {
   report = normalizeAvinapticReport(report);
-  const hint = /\bVU\b/i.test(label) ? `${label} untouched` : label;
-  const base = parseTechnicalReport(report, hint);
+  const base = parseTechnicalReport(report, label);
   const disc = parseBdInfoReport(report, base);
   if (disc) return disc;
   if (!/\[\s*(?:Info sul file|About file|Traccia video|Video track)\s*\]/i.test(report)) {

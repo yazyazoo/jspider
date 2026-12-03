@@ -1,4 +1,6 @@
 import config from './config.json';
+import {canAutoUnlock,unlockKey} from './comparison/targets';
+import {mergeReference} from './comparison/merge';
 import { siteDefinitions } from '../sites/catalog';
 import { browserSearchSite, recoverOwnedSearchTabs } from './browser-transport';
 import type { GlobalOffer, GlobalQuery, GlobalSearchState, SiteProgress, SiteSearchResult } from './contracts';
@@ -22,7 +24,7 @@ export function validateGlobalQuery(value: unknown): GlobalQuery {
   if (typeof query.title !== 'string' || !query.title.trim() || query.title.trim().length > 200) throw new Error('Inserisci un titolo valido (massimo 200 caratteri).');
   if (typeof query.year !== 'string' || (query.year !== '' && !/^\d{4}$/.test(query.year))) throw new Error('Anno non valido.');
   if (query.mediaKind !== 'movie' && query.mediaKind !== 'tv') throw new Error('Tipo di contenuto non valido.');
-  if (typeof query.profile !== 'string' || !['4k1080', '1080dual', 'manual'].includes(query.profile)) throw new Error('Profilo non valido.');
+  if (typeof query.profile !== 'string' || !['4k1080', 'manual'].includes(query.profile)) throw new Error('Profilo non valido.');
   if (typeof query.limitMbps !== 'number' || !Number.isFinite(query.limitMbps) || query.limitMbps < 0) throw new Error('Limite bitrate non valido.');
   if (query.season !== undefined && (typeof query.season !== 'number' || !Number.isInteger(query.season) || query.season < 1)) throw new Error('Stagione non valida.');
   if (query.imdbId !== undefined && (typeof query.imdbId !== 'string' || (query.imdbId !== '' && !/^tt\d{5,12}$/.test(query.imdbId)))) throw new Error('Identificativo IMDb non valido.');
@@ -37,6 +39,7 @@ export function validateGlobalQuery(value: unknown): GlobalQuery {
 /** State lives in the supplied repository; running promises are only execution handles. */
 export class SearchSessions {
   private readonly running = new Map<string, Execution>();
+  private readonly comparisonClaims = new Map<string,string>();
   private storageQueue: Promise<unknown> = Promise.resolve();
   constructor(private readonly ports: SearchSessionPorts) {}
   private serialized<T>(operation: () => Promise<T>): Promise<T> {
@@ -46,11 +49,12 @@ export class SearchSessions {
   }
   private now(): number { return this.ports.now?.() ?? Date.now(); }
 
-  async start(value: unknown): Promise<GlobalSearchState> {
+  async start(value: unknown, reference?: GlobalOffer[]): Promise<GlobalSearchState> {
     const query = validateGlobalQuery(value);
     const state: GlobalSearchState = {
       id: this.ports.createId?.() ?? crypto.randomUUID(), query,
-      sites: this.ports.sites.map((site) => ({ ...site, status: 'queued', offers: [] })), done: this.ports.sites.length === 0,
+      sites: this.ports.sites.map((site) => ({ ...site, status: 'queued', offers: reference?.filter(ref=>ref.siteId===site.siteId)??[] })),
+      ...(reference?.length ? {comparison:{reference:structuredClone(reference),attempts:{}}}:{}), done: this.ports.sites.length === 0,
     };
     const execution: Execution = { cancelled: false, controllers: new Set() };
     this.running.set(state.id, execution);
@@ -69,6 +73,15 @@ export class SearchSessions {
     return this.serialized(async () => {
       const record = await this.ports.read(id);
       if (!record || this.now() - record.createdAt >= this.ports.sessionLifetimeMs) return null;
+      if(record.state.comparison){
+        let changed=false;
+        for(const [key,attempt] of Object.entries(record.state.comparison.attempts)){
+          if(attempt.status==='running'&&![...this.comparisonClaims.entries()].some(([claim,value])=>claim.startsWith(id+'|')&&value===key)){
+            record.state.comparison.attempts[key]={status:'failed',error:'Lettura interrotta: esito del ringraziamento incerto. Nessun tentativo automatico ripetuto.'};changed=true;
+          }
+        }
+        if(changed)await this.ports.write(record);
+      }
       if (!record.state.done && !this.running.has(id)) {
         this.completePending(record.state, 'Ricerca interrotta dal riavvio del servizio. Avvia una nuova ricerca.');
         await this.ports.write(record);
@@ -88,7 +101,7 @@ export class SearchSessions {
       const first = site.offers.findIndex(offer => offer.articleUrl === original.articleUrl);
       const others = site.offers.filter(offer => offer.articleUrl !== original.articleUrl);
       others.splice(first, 0, ...offers);
-      site.offers = others;
+      site.offers = mergeReference(record.state,site.siteId,others);
       if (site.status === 'complete' || site.status === 'empty') {
         site.status = others.length ? 'complete' : 'empty';
         delete site.message;
@@ -100,15 +113,44 @@ export class SearchSessions {
     });
   }
 
+  claimComparisonUnlock(id:string,offerId:string):Promise<GlobalOffer|null>{
+    return this.serialized(async()=>{
+      const record=await this.ports.read(id);
+      if(!record||this.now()-record.createdAt>=this.ports.sessionLifetimeMs)return null;
+      const comparison=record.state.comparison,offer=record.state.sites.flatMap(site=>site.offers).find(offer=>offer.id===offerId);
+      if(!comparison||!offer||!canAutoUnlock(record.state,offer)||Object.values(comparison.attempts).some(attempt=>attempt.status==='running'))return null;
+      const key=unlockKey(offer),claim=id+'|'+offerId;
+      comparison.attempts[key]={status:'running'};this.comparisonClaims.set(claim,key);
+      try{await this.ports.write(record);}catch(error){this.comparisonClaims.delete(claim);throw error;}
+      return structuredClone(offer);
+    });
+  }
+  finishComparisonUnlock(id:string,offerId:string,error?:string):Promise<void>{
+    return this.serialized(async()=>{
+      const claim=id+'|'+offerId,key=this.comparisonClaims.get(claim);if(!key)return;
+      try{
+        const record=await this.ports.read(id);if(!record?.state.comparison)return;
+        record.state.comparison.attempts[key]=error?{status:'failed',error}:{status:'done'};
+        await this.ports.write(record);
+      }finally{this.comparisonClaims.delete(claim);}
+    });
+  }
+  stopComparison(id:string):Promise<void>{
+    return this.serialized(async()=>{
+      const record=await this.ports.read(id);if(!record?.state.comparison)return;
+      record.state.comparison.stopped=true;await this.ports.write(record);
+    });
+  }
   async cancel(id: string): Promise<GlobalSearchState | null> {
     const execution = this.running.get(id);
     if (execution) { execution.cancelled = true; execution.controllers.forEach((controller) => controller.abort()); }
+    await this.stopComparison(id);
     await this.finishPending(id, 'Ricerca annullata.');
     return this.get(id);
   }
 
   private completePending(state: GlobalSearchState, message: string): void {
-    state.sites = state.sites.map((site) => activeStatuses.has(site.status) ? { ...site, status: 'error', offers: [], message } : site);
+    state.sites = state.sites.map((site) => activeStatuses.has(site.status) ? { ...site, status: 'error', offers: mergeReference(state,site.siteId,[]), message } : site);
     state.done = true;
   }
   private finishPending(id: string, message: string): Promise<void> {
@@ -123,7 +165,7 @@ export class SearchSessions {
       const record = await this.ports.read(id);
       if (!record || record.state.done) return;
       if (update.status === 'analyzing' && !record.state.sites.some((site) => site.siteId === siteId && (site.status === 'searching' || site.status === 'analyzing'))) return;
-      record.state.sites = record.state.sites.map((site) => site.siteId === siteId ? { ...site, ...update, siteId, siteName: site.siteName } : site);
+      record.state.sites = record.state.sites.map((site) => site.siteId === siteId ? { ...site, ...update, ...(update.offers?{offers:mergeReference(record.state,siteId,update.offers)}:{}), siteId, siteName: site.siteName } : site);
       record.state.done = record.state.sites.every((site) => !activeStatuses.has(site.status));
       await this.ports.write(record);
     });
@@ -168,7 +210,7 @@ function browserSessions(): SearchSessions {
   });
   return sessions;
 }
-export async function startGlobalSearch(query: unknown): Promise<GlobalSearchState> {
+export async function startGlobalSearch(query: unknown, reference?: GlobalOffer[]): Promise<GlobalSearchState> {
   // Reclaim expired result payloads before storing another potentially large search.
   validateGlobalQuery(query);
   await recoverOwnedSearchTabs();
@@ -178,7 +220,7 @@ export async function startGlobalSearch(query: unknown): Promise<GlobalSearchSta
     return key.startsWith(keyPrefix) && record && typeof record.createdAt === 'number' && Date.now() - record.createdAt >= config.sessionLifetimeMs;
   }).map(([key]) => key);
   if (expired.length) await chrome.storage.session.remove(expired);
-  return browserSessions().start(query);
+  return browserSessions().start(query,reference);
 }
 export async function getGlobalSearch(id: string): Promise<GlobalSearchState | null> { await recoverOwnedSearchTabs(); return browserSessions().get(id); }
 export const getSearchState = getGlobalSearch;
@@ -192,3 +234,7 @@ export async function handleGlobalSearch(message: Record<string, unknown>): Prom
     default: throw new Error('Azione di ricerca non supportata.');
   }
 }
+
+export const claimComparisonUnlock=(id:string,offerId:string)=>browserSessions().claimComparisonUnlock(id,offerId);
+export const finishComparisonUnlock=(id:string,offerId:string,error?:string)=>browserSessions().finishComparisonUnlock(id,offerId,error);
+export const stopComparison=(id:string)=>browserSessions().stopComparison(id);

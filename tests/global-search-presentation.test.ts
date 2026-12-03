@@ -22,7 +22,7 @@ describe('search presentation',()=>{
   expect(normalizePresentation({view:'quality',columns:4})).toEqual({view:'quality',columns:4});
  });
  it('shows direct links and each known collector without deduplicated labels',()=>{
-  expect(linkDeliveryLabels({links:['https://terabytez.org/abcdefghijkl/file.rar'],collectors:['https://www.keeplinks.org/p32/abcdefghijkl','https://filecrypt.cc/Container/ABCDEF1234.html','https://lficrypt.org/abcdef1234.html','https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Link diretti','Keeplinks','Filecrypt','LFiCrypt']);
+  expect(linkDeliveryLabels({links:[],collectors:['https://www.keeplinks.org/p32/abcdefghijkl','https://filecrypt.cc/Container/ABCDEF1234.html','https://lficrypt.org/abcdef1234.html','https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Keeplinks','Filecrypt','LFiCrypt']);
  });
  it('identifies a known collector even when its container format is unsupported',()=>{
   expect(linkDeliveryLabels({links:[],unsupportedCollectors:['https://filecrypt.cc/Container/ABC.html'],linksLoaded:true})).toEqual(['Filecrypt · formato non supportato']);
@@ -31,4 +31,17 @@ describe('search presentation',()=>{
   expect(linkDeliveryLabels({links:[],locked:true,linksLoaded:false})).toEqual(['Tipo link da verificare · nascosti']);
   expect(linkDeliveryLabels({links:[],linksLoaded:true})).toEqual(['Link non disponibili']);
  });
+});
+
+it('groups by resolution, ordering recommendations first without dropping lower or unknown resolutions',()=>{
+ const make=(id:string,resolution:number|null)=>({...offer(id),variant:{technical:{resolution}}}) as GlobalOffer;
+ const sites=[{siteId:'one',siteName:'One',status:'complete',offers:[make('other',2160),make('low',720),make('best',2160),make('unknown',null),make('local',1080)]}] as SiteProgress[];
+ const groups=resultGroups(sites,ranking,'resolution');
+ expect(groups.map(group=>group.id)).toEqual(['resolution-2160','resolution-1080','resolution-other']);
+ expect(groups.map(group=>group.offers.map(item=>item.id))).toEqual([['best','other'],['local'],['low','unknown']]);
+ expect(normalizePresentation({view:'resolution',columns:4})).toEqual({view:'resolution',columns:4});
+});
+
+it('labels available Terabytez direct links without suggesting an unnecessary Filecrypt unlock',()=>{
+ expect(linkDeliveryLabels({links:['https://terabytez.org/abcdefghijkl/Film.rar'],collectors:['https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Link diretti']);
 });

@@ -23,7 +23,7 @@ Nella pagina di collegamento, se Chromium conserva già il file, usa **Conferma 
 
 Quando il file è collegato, la sezione Configurazione locale mostra il LED verde **Collegato · config.local.json**. Il pulsante diventa **Cambia file**: serve solo per scegliere un altro config, non richiede un nuovo collegamento.
 
-Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrBaseUrl` e `prowlarrApiKey`, già presenti nell’example. Per **Invia al client**, configura un client download abilitato in Prowlarr; **Scarica .torrent** sul PC non lo richiede. Non servono nuove chiavi o campi nell’example. La API key viaggia nell’header `X-Api-Key`. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1. Stagione, filtro, ordinamento e pulsante **Cerca ITA** sono temporanei: non aggiungono preferenze al config. [Guida Prowlarr](global-search.it.md#siti-e-prowlarr).
+Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrBaseUrl` e `prowlarrApiKey`, già presenti nell’example. Per **Invia al client**, configura un client download abilitato in Prowlarr; **Scarica .torrent** sul PC non lo richiede. Non servono nuove chiavi o campi nell’example. La API key viaggia nell’header `X-Api-Key`. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1. Stagione, filtro, ordinamento e pulsante **Cerca su Prowlarr ITA** sono temporanei: non aggiungono preferenze al config. [Guida Prowlarr](global-search.it.md#siti-e-prowlarr).
 
 ## Campi
 
@@ -37,6 +37,8 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `mdblistApiKey` | API key MDBList usata per leggere rating e premi |
 | `prowlarrBaseUrl` | URL base del server Prowlarr, con eventuale sottopercorso e senza `/api/v1` |
 | `prowlarrApiKey` | API key Prowlarr, modificabile dalla sezione dedicata nelle impostazioni |
+| `amuleBaseUrl` | URL della WebUI aMule, modificabile nella sezione aMule |
+| `amulePassword` | Password aMule in chiaro; gli spazi nella password vengono conservati |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
@@ -96,3 +98,9 @@ quindi l’ordine cronologico. JSpider aggiorna lo stesso file dopo ogni richies
 errore: la cartella diventa quindi anche lo storico dei workflow. Se Chromium
 dimentica il permesso, seleziona nuovamente la cartella. Svuotare l’ultimo log
 dalla sidebar non elimina i file storici.
+
+## Impostazioni aMule
+
+La sezione **aMule** contiene URL e password della WebUI. Il salvataggio aggiorna prima `config.local.json`, poi la copia nello storage Chromium (anche Brave). Le modifiche esterne al file vengono lette alla riapertura delle impostazioni. La Ricerca globale usa questi valori per autenticare e incorporare la WebUI originale. Il permesso opzionale scripting e l’accesso al server vengono richiesti al primo uso. [Guida aMule](global-search.it.md#amule-interfaccia-originale).
+
+Se dopo una build i nuovi campi mostrano `undefined`, la pagina sta comunicando con un background precedente. Ricarica **JSpider** da `brave://extensions` (o dalla pagina Estensioni del browser), poi aggiorna la pagina del sito e riapri JSpider. Il form rifiuta risposte incomplete senza sovrascrivere i valori digitati e blocca il salvataggio finché i componenti non sono allineati.

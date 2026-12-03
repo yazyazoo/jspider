@@ -37,3 +37,5 @@ Accedi ai siti nel profilo browser che usa JSpider. Il Local Bridge è uno strum
 - [Ricerca globale](global-search.it.md): tutti e nove i provider, confronto candidati, ringraziamenti espliciti e importazione nella stessa scheda.
 
 Quando cambia un dominio, aggiorna il catalogo e gli eventuali profili o controlli URL del sito che usano esplicitamente quell’origine, quindi ricompila l’estensione come descritto in [Sviluppo](development.it.md).
+
+CtrlHits legge il corpo completo dell’articolo principale, inclusi MediaInfo e contenitori fuori dal riquadro ringraziamenti. Commenti e articoli correlati restano esclusi dai link della versione.

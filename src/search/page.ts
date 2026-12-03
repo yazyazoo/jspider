@@ -1,4 +1,18 @@
+import {readSeasonExclusions,type SeasonKey} from '../domain/season-filter';
+import {unlockKey,needsComparisonRead} from './comparison/targets';
+import {analyzeComparison} from './comparison/model';
+import {ComparisonQueue} from './comparison/queue';
+import {renderComparisonPanel} from './comparison/presentation';
+import {isOfferSelectable} from './selection';
+import {SeasonFilter} from '../ui/season-filter';
+import {normalizeDisplay,filterDisplayOffers,type ResolutionFilter} from './display';
+import displayConfig from './display.config.json';
+import {resultRenderers} from './views/registry';
+import {tableSortFields,type TableSortField} from './views/table-sort';
 import { readSearchQuery } from './query-form';
+import { initializeAmulePanel } from '../amule/panel';
+import { hasAmuleAccess, requestAmuleAccess } from '../amule/permissions';
+import type { AmuleConnection } from '../amule/contracts';
 import { initializeProwlarrPanel } from '../prowlarr/panel';
 import { hasProwlarrAccess, requestProwlarrAccess } from '../prowlarr/permissions';
 import type { ProwlarrConnection } from '../prowlarr/contracts';
@@ -50,8 +64,22 @@ let presentation = normalizePresentation(null);
 try { presentation = normalizePresentation(JSON.parse(localStorage.getItem(presentationConfig.storageKey) ?? 'null')); } catch { /* Use the default layout. */ }
 viewControl.value = presentation.view;
 columnControl.value = String(presentation.columns);
+const rendererControl=element<HTMLSelectElement>('result-renderer');
+rendererControl.replaceChildren(...Object.entries(resultRenderers).map(([id,renderer])=>{const option=document.createElement('option');option.value=id;option.textContent=renderer.label;return option;}));
+const resolutionControls=[...document.querySelectorAll<HTMLInputElement>('[data-resolution]')];
+const tableSort=element<HTMLSelectElement>('table-sort-field');
+for(const [id,label] of Object.entries(tableSortFields)){const option=document.createElement('option');option.value=id;option.textContent=label;tableSort.append(option);}
+let display=normalizeDisplay(null);
+try {display=normalizeDisplay(JSON.parse(localStorage.getItem(displayConfig.storageKey)??'null'));}catch{}
+function saveDisplay():void {try{localStorage.setItem(displayConfig.storageKey,JSON.stringify(display));}catch{}render();}
+function changeSort(field:TableSortField):void {display={...display,sort:{field,direction:display.sort.field===field&&display.sort.direction==='ascending'?'descending':'ascending'}};saveDisplay();}
+rendererControl.addEventListener('change',()=>{display={...display,renderer:rendererControl.value as typeof display.renderer};saveDisplay();});
+for(const control of resolutionControls)control.addEventListener('change',()=>{display={...display,resolutions:resolutionControls.filter(item=>item.checked).map(item=>item.dataset.resolution as ResolutionFilter)};saveDisplay();});
+tableSort.addEventListener('change',()=>changeSort(tableSort.value as TableSortField));
+element('table-sort-direction').addEventListener('click',()=>changeSort(display.sort.field));
 const provisionalNotice = element<HTMLParagraphElement>('provisional-notice');
 let state: GlobalSearchState | null = null;
+let initialSeasonExclusions:SeasonKey[]=[];
 let selection: GlobalSelectionState | null = null;
 let generation = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -61,6 +89,34 @@ let interrupted = false;
 let unlocking: string | null = null;
 let unlockErrors: Record<string, string> = {};
 let renderedSites = '';
+const seasonFilter=new SeasonFilter(element('season-filter'),()=>render());
+const comparisonRoot=element('reference-comparison');
+const comparisonQueue=new ComparisonQueue({
+  run:(id,offerId)=>background<GlobalSearchState|null>('comparison.unlock',{id,offerId}),
+  onState(result){state=result;render();},
+  onBusy(offerId){
+    if(offerId){generation++;clearTimeout(timer);}
+    unlocking=offerId;render();if(!offerId)schedulePoll(generation);
+  },
+  onError(offerId,message){unlockErrors[offerId]=message;},
+});
+function comparisonState():GlobalSearchState|null{
+  if(!state?.comparison)return null;
+  return {...state,comparison:{...state.comparison,reference:state.comparison.reference.filter(ref=>seasonFilter.allows(ref.variant))},sites:state.sites.map(site=>({...site,offers:site.offers.filter(offer=>seasonFilter.allows(offer.variant))}))};
+}
+comparisonRoot.querySelector('[data-comparison-use]')!.addEventListener('click',()=>{
+  const scoped=comparisonState();if(!scoped||unlocking||importing)return;
+  selection={selectedIds:analyzeComparison(scoped).suggestedIds,manuallyAdjusted:true};render();
+});
+comparisonRoot.querySelector('[data-comparison-originals]')!.addEventListener('click',()=>{
+  const scoped=comparisonState();if(!scoped||unlocking||importing)return;
+  selection={selectedIds:scoped.comparison!.reference.filter(isOfferSelectable).map(ref=>ref.id),manuallyAdjusted:true};render();
+});
+comparisonRoot.querySelector('[data-comparison-stop]')!.addEventListener('click',()=>{
+  if(!state?.comparison)return;const id=state.id;
+  comparisonQueue.stop();state.comparison.stopped=true;render();
+  void background<GlobalSearchState>('comparison.stop',{id}).then(result=>{if(state?.id===id&&!unlocking){state=result;render();}}).catch(cause=>showError('Letture fermate in questa pagina. '+String(cause.message??cause)));
+});
 
 function showError(message: string): void {
   error.textContent = message;
@@ -79,11 +135,32 @@ const prowlarrPanel = initializeProwlarrPanel(document, {
   requestAccess: requestProwlarrAccess,
 });
 
+const amulePanel = initializeAmulePanel(document, {
+  readQuery,
+  loadConnection: () => background<AmuleConnection>('settings.get', {}),
+  hasAccess: hasAmuleAccess,
+  requestAccess: requestAmuleAccess,
+});
+
 function allOffers(): GlobalOffer[] { return state?.sites.flatMap(site => site.offers) ?? []; }
+function scopedOffers():GlobalOffer[]{
+  const offers=allOffers();seasonFilter.update(state?.id??'',offers.map(offer=>offer.variant),importing||Boolean(unlocking));
+  return offers.filter(offer=>seasonFilter.allows(offer.variant));
+}
 
 function render(): void {
-  const offers = allOffers();
+  rendererControl.value=display.renderer;const renderer=resultRenderers[display.renderer]!;viewControl.disabled=!renderer.grouping;
+  for(const control of resolutionControls)control.checked=display.resolutions.includes(control.dataset.resolution as ResolutionFilter);
+  element('table-sorting').hidden=!renderer.sorting;tableSort.value=display.sort.field;element('table-sort-direction').textContent=display.sort.direction==='ascending'?'↑':'↓';
+  columnControl.disabled = !renderer.grouping || presentation.view === 'resolution';
+  columnControl.value = String(presentation.view === 'resolution' ? 2 : presentation.columns);
+  const offers = scopedOffers();
+  const scopedComparison=comparisonState();
+  const comparison=scopedComparison?analyzeComparison(scopedComparison):null;
   const ranking = state ? rankGlobalOffers(offers, state.query) : null;
+  if(ranking&&comparison)ranking.global={...ranking.global,keys:comparison.suggestedIds};
+  reset.hidden=Boolean(comparison);
+  renderComparisonPanel(comparisonRoot,state,comparison,Boolean(unlocking)||importing);
   if (ranking) selection = reconcileGlobalSelection(selection, offers, ranking);
   const selected = new Set(selection?.selectedIds ?? []);
   start.disabled = starting || importing || Boolean(unlocking);
@@ -91,7 +168,9 @@ function render(): void {
   reset.disabled = !ranking || !selection?.manuallyAdjusted || importing;
   importButton.disabled = !selected.size || importing || starting || Boolean(unlocking);
   importButton.textContent = importing ? 'Importazione in corso…' : 'Importa nella raccolta';
-  element('selection-count').textContent = `${selected.size} ${selected.size === 1 ? 'versione selezionata' : 'versioni selezionate'}`;
+  const visibleIds=new Set(filterDisplayOffers(offers,display).map(offer=>offer.id));
+  const hidden=[...selected].filter(id=>!visibleIds.has(id)).length;
+  element('selection-count').textContent = `${selected.size} ${selected.size === 1 ? 'versione selezionata' : 'versioni selezionate'}${hidden?' · '+hidden+' nascoste dai filtri':''}`;
   element('selection-mode').textContent = selection?.manuallyAdjusted
     ? 'Scelta manuale conservata anche quando arrivano nuovi risultati.'
     : 'Le proposte globali vengono aggiornate con i risultati disponibili.';
@@ -110,16 +189,27 @@ function render(): void {
     element('results-title').textContent = `Risultati per ${state.query.title}`;
     sitesCaption.textContent = state.query.title + (state.query.year ? ` (${state.query.year})` : '') + (state.query.season !== undefined ? ` · S${String(state.query.season).padStart(2, '0')}` : '');
   }
+  const persistedErrors=Object.fromEntries(offers.flatMap(offer=>{
+    const attempt=state?.comparison?.attempts[unlockKey(offer)];
+    return attempt?.status==='failed'&&state&&needsComparisonRead(state,offer)?[[offer.id,attempt.error??'Lettura non riuscita.']]:[];
+  }));
+  const displayedErrors={...persistedErrors,...unlockErrors};
+  const scopedSites=state?.sites.map(site=>({...site,offers:site.offers.filter(offer=>seasonFilter.allows(offer.variant))}))??[];
   const visibleSites = state?.sites.filter(site => !(site.offers.length === 0 && ['empty', 'complete'].includes(site.status) && !site.truncated && !site.message)) ?? [];
   element('empty-results').hidden = !state?.done || interrupted || visibleSites.length > 0;
-  const signature = JSON.stringify([visibleSites, selection, ranking, presentation, importing, unlocking, unlockErrors]);
-  if (signature === renderedSites) return;
+  const noSeasons=Boolean(state?.done&&allOffers().length&&!offers.length);
+  element('empty-results').textContent=noSeasons?'Nessuna versione nelle stagioni selezionate.':'Nessuna versione trovata per questa ricerca.';
+  if(noSeasons)element('empty-results').hidden=false;
+  const signature = JSON.stringify([comparison,scopedSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
+  if (signature === renderedSites){if(!unlocking&&!starting&&!importing)comparisonQueue.update(scopedComparison);return;}
   renderedSites = signature;
   if (ranking) renderSearchResults(document, sites, {
-    sites: state?.sites ?? [], ranking, selected, presentation, importing, unlocking, unlockErrors, onUnlock: unlockArticle,
-    onToggle(id, checked) { selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, allOffers(), id, checked); render(); },
+    ...(comparison?{comparisonMarks:comparison.marks}:{}),
+    identity:state?.id, sites: scopedSites, statusSites: state?.sites??[], ranking, selected, presentation, display, onSort:changeSort, importing, unlocking, unlockErrors:displayedErrors, onUnlock: unlockArticle,
+    onToggle(id, checked) { selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, scopedOffers(), id, checked); render(); },
   });
   else sites.replaceChildren();
+  if(!unlocking&&!starting&&!importing)comparisonQueue.update(scopedComparison);
 }
 
 async function unlockArticle(offerId: string): Promise<void> {
@@ -134,7 +224,6 @@ async function unlockArticle(offerId: string): Promise<void> {
     const result = await background<GlobalSearchState>('search.unlock', { id, offerId });
     if (token !== generation || state?.id !== id) return;
     state = result;
-    selection = null;
   } catch (cause) {
     if (token !== generation) return;
     unlockErrors[offerId] = cause instanceof Error ? cause.message : String(cause);
@@ -149,7 +238,7 @@ async function unlockArticle(offerId: string): Promise<void> {
 
 function schedulePoll(token: number): void {
   clearTimeout(timer);
-  if (!state || state.done || interrupted || token !== generation) return;
+  if (!state || (state.done && !Object.values(state.comparison?.attempts??{}).some(attempt=>attempt.status==='running')) || interrupted || unlocking || token !== generation) return;
   const id = state.id;
   timer = setTimeout(async () => {
     try {
@@ -171,7 +260,14 @@ form.addEventListener('submit', async event => {
   mediaId.sync();
   if (importing || unlocking || starting) return;
   if (!identifier.value.trim() && (!form.reportValidity() || !title.value.trim())) return;
-  const oldId = state && !state.done ? state.id : null;
+  const oldId = state && (!state.done||state.comparison) ? state.id : null;
+  comparisonQueue.dispose();
+  const inheritedExclusions=initialSeasonExclusions;initialSeasonExclusions=[];
+  const destination=new URL(location.href);
+  if(destination.searchParams.has('comparison')||state){
+    destination.searchParams.delete('comparison');destination.searchParams.delete('seasonExclusions');
+    history.replaceState(null,'',destination.pathname+destination.search);
+  }
   const token = ++generation;
   clearTimeout(timer);
   state = null; selection = null; unlockErrors = {}; interrupted = false; starting = true;
@@ -189,6 +285,7 @@ form.addEventListener('submit', async event => {
       void background('search.cancel', { id: result.id }).catch(() => undefined);
       return;
     }
+    seasonFilter.restore(result.id,inheritedExclusions);
     state = result; starting = false; render(); schedulePoll(token);
   } catch (cause) {
     if (token !== generation) return;
@@ -218,7 +315,7 @@ cancel.addEventListener('click', async () => {
 });
 
 for (const control of [viewControl, columnControl]) control.addEventListener('change', () => {
-  presentation = normalizePresentation({ view: viewControl.value, columns: Number(columnControl.value) });
+  presentation = normalizePresentation({ view: viewControl.value, columns: presentation.view === 'resolution' ? presentation.columns : Number(columnControl.value) });
   try { localStorage.setItem(presentationConfig.storageKey, JSON.stringify(presentation)); } catch { /* Layout remains usable when browser persistence is unavailable. */ }
   render();
 });
@@ -226,9 +323,12 @@ reset.addEventListener('click', () => { selection = null; render(); });
 importButton.addEventListener('click', async () => {
   if (!state || !selection?.selectedIds.length || importing || unlocking) return;
   const id = state.id;
-  const offerIds = [...selection.selectedIds];
+  const allowed=new Set(scopedOffers().map(offer=>offer.id));
+  const offerIds = selection.selectedIds.filter(id=>allowed.has(id));
+  if(!offerIds.length)return;
   const token = ++generation;
   clearTimeout(timer);
+  comparisonQueue.stop();
   importing = true;
   showError('');
   render();
@@ -247,12 +347,15 @@ importButton.addEventListener('click', async () => {
 });
 
 const params = new URLSearchParams(location.search);
+let validSeasonSeed=true;
+try{initialSeasonExclusions=readSeasonExclusions(JSON.parse(params.get('seasonExclusions')??'[]'));}
+catch{validSeasonSeed=false;showError('Filtro stagioni nel collegamento non valido. Riapri la ricerca dalla sidebar oppure avviane una nuova.');}
 title.value = params.get('title') ?? '';
 year.value = params.get('year') ?? '';
 mediaKind.value = params.get('mediaKind') === 'tv' ? 'tv' : 'movie';
 season.value = '';
 const initialProfile = params.get('profile');
-if (initialProfile && ['4k1080', '1080dual', 'manual'].includes(initialProfile)) profile.value = initialProfile;
+if (initialProfile && ['4k1080', 'manual'].includes(initialProfile)) profile.value = initialProfile;
 const initialLimit = Number(params.get('limitMbps'));
 if (Number.isFinite(initialLimit) && initialLimit >= 0) limit.value = String(initialLimit);
 identifier.value = params.get('identifier') ?? params.get('imdbId') ?? '';
@@ -263,7 +366,19 @@ for (const field of [title, year, mediaKind]) field.addEventListener('input', ()
   if (seededImdb && identifier.value === seededImdb) { identifier.value = ''; mediaId.sync(); }
 });
 mediaId.sync();
-window.addEventListener('pagehide', () => { generation++; clearTimeout(timer); prowlarrPanel.dispose(); });
+window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); prowlarrPanel.dispose(); amulePanel.dispose(); });
 installSearchDiagnostics(() => state);
 render();
-if (title.value.trim() || identifier.value.trim()) form.requestSubmit();
+const comparisonId=params.get('comparison');
+if(!validSeasonSeed){starting=false;}else if(comparisonId){
+ const token=++generation;starting=true;render();status.textContent='Caricamento del confronto dalla sidebar…';
+ void background<GlobalSearchState|null>('search.get',{id:comparisonId}).then(result=>{
+  if(token!==generation)return;
+  if(!result?.comparison)throw new Error('Confronto scaduto: riaprilo dalla sidebar.');
+  seasonFilter.restore(result.id,initialSeasonExclusions);initialSeasonExclusions=[];
+  state=result;starting=false;const query=result.query;
+  title.value=query.title;year.value=query.year;mediaKind.value=query.mediaKind;profile.value=query.profile;limit.value=String(query.limitMbps);sourceImdbId=query.imdbId??'';mediaId.sync();
+  selection={selectedIds:result.comparison.reference.filter(isOfferSelectable).map(ref=>ref.id),manuallyAdjusted:true};sitesSpoiler.open=true;
+  render();schedulePoll(generation);
+ }).catch(cause=>{if(token!==generation)return;starting=false;showError(cause.message);render();});
+}else if (title.value.trim() || identifier.value.trim()) form.requestSubmit();

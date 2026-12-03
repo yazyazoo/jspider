@@ -156,19 +156,16 @@ Legacy AVInaptic column reports without brackets/colons and BDInfo summaries are
 
 - **4K + 1080p**: proposes preferred candidates for both resolutions when
   available.
-- **1080p sorgente/untouched + codifica**: proposes a source/untouched 1080p
-  option and an encoded alternative.
 - **Scelta manuale**: makes no automatic proposal; the operator selects cards.
 
 **Scarta sorgenti oltre · Mb/s totali** applies a total bitrate ceiling. Empty
 or `0` means unlimited. Recommendations use the available metadata and remain
 advisory; every checkbox can be changed manually.
 
-Within the same resolution and source-priority tier, JSpider compares only the
+Within the same resolution and season, JSpider compares only the
 video-track bitrate. Its equivalent-quality estimate uses the empirical factors
 AVC/H.264 `×1` and HEVC/H.265 `×2`; total bitrate does not affect ranking and is
-used only by the optional ceiling. Reasons state the decision briefly and add
-`Indicativa` only when data is incomplete or not directly comparable.
+used only by the optional ceiling. There are no REMUX/WEB-DL/encode categories or priorities. Missing video bitrate must be derivable from video size/duration; otherwise the operator chooses manually.
 
 Each version card shows resolution, codec/HDR, video and total bitrate, total
 file size, video-track size and an explanation of the proposal. A locked or
@@ -324,3 +321,16 @@ preset, task order, task JSON, cleanup and the final Create/Start action.
 JSpider intentionally has no “cancel packages from JD” action. If an operator
 abandons a submission, package cleanup is performed directly in JD or through
 the appropriate TaskFlow administrative controls.
+
+## aMule in Global Search
+
+Open Global Search from the sidebar with prefilled metadata or from the icon’s context menu with empty fields; enter a title/year or IMDb/TMDB ID. **Cerca su aMule** and **Cerca su aMule ITA** both use All networks; ITA adds ita for that click only. On first use, authorize server access and the connection to the original form. The collapsible shows the live authenticated WebUI with the new search selected. Use its own filters, tabs and download controls. **Apri / ricarica WebUI aMule** opens the interface without starting another search. On an uncertain result, inspect existing native search tabs before retrying.
+
+## Filtering seasons
+
+Sidebar phase 2 shows **Stagioni** checkboxes (S01, S02 and so on), all enabled initially. Disable a season to exclude its versions from recommendations and both workflow branches. **Tutte** enables all seasons again. Automatic recommendations are recalculated for eligible seasons; remaining eligible manual choices are preserved.
+
+The same checkboxes appear in Global Search’s **Siti** section for Card and Table views. Disabled seasons do not compete or enter the imported collection. Exclusions survive rereads, thanks and view changes, and reset for a different article or new search. Newly discovered seasons start enabled. Unidentified seasons appear as **Non identificata** alongside identified seasons. The Prowlarr/aMule query **Stagione** field stays independent.
+
+### Compare before creating a workflow
+In phase 2, **Confronta con altri siti** keeps your checked versions as the reference and finds alternatives for the same seasons and resolutions. It authorizes only the site thanks required to reveal matching articles' MediaInfo, potentially using site credits. Review the refreshed summary, apply improvements or adjust checks, then import the collection and finish the normal manual workflow in the same tab. Comparison starts no downloads or workflows. [Rules and stopping](global-search.md#comparing-the-sidebar-selection).

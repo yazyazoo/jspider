@@ -22,6 +22,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
 await Promise.all([
+  build({ entryPoints: [resolve(root, 'src/amule/webui-entry.ts')], outfile: resolve(output, 'amule-webui.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', sourcemap: false }),
   build({ entryPoints: [resolve(root, 'src/search/page.ts')], outfile: resolve(output, 'search.js'), bundle: true, format: 'esm', platform: 'browser', target: 'chrome120', sourcemap: false }),
   build({
     entryPoints: [resolve(root, 'src/collectors/filecrypt/index.ts')],
@@ -68,6 +69,7 @@ await Promise.all([
 await Promise.all([
   copyFile(resolve(root, 'src/search/search.html'), resolve(output, 'search.html')),
   copyFile(resolve(root, 'src/search/search.css'), resolve(output, 'search.css')),
+  copyFile(resolve(root, 'src/ui/season-filter.css'), resolve(output, 'season-filter.css')),
   copyFile(resolve(root, 'src/settings-file.html'), resolve(output, 'settings-file.html')),
   copyFile(resolve(root, 'src/workflow-runner/workflow-runner.html'), resolve(output, 'workflow-runner.html')),
   writeFile(resolve(output, 'manifest.json'), `${JSON.stringify(extensionManifest, null, 2)}\n`),
