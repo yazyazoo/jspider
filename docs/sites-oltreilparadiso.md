@@ -16,6 +16,8 @@ The parser recognizes Italian MediaInfo labels `Dimensione` and `Dimensione dell
 
 ## Domain changes
 
+The primary domain is `https://oltreilparadiso.link`; global searches start there. The previous `.fans` domain remains an explicitly allowed alias for existing links. Reload the extension and site pages after this change to apply the updated Chromium permissions.
+
 The exact allowed origins and Chromium match patterns are centralized in the `oltreilparadiso` entry of `src/sites/catalog.json`. The adapter and toolbar routing use the same definition; article keys use `oltreilparadiso:<article-id>`, independently of the hostname.
 
 When the site moves, update that catalog entry, run `npm run verify`, and reload the extension. Requests use the article's current allowed origin. New origins are not trusted automatically. The separate development bridge has its own `allowedOrigins` configuration.

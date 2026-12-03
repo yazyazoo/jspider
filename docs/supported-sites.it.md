@@ -9,7 +9,7 @@ JSpider supporta **9 siti**. Tutti e nove hanno uno scraper della singola scheda
 | TitanHD | [titanhd.space](https://titanhd.space) |
 | La Foresta Incantata | [laforestaincantata.me](https://laforestaincantata.me) |
 | DDLItalia | [www.ddlitalia.biz](https://www.ddlitalia.biz) |
-| Oltre il Paradiso | [oltreilparadiso.fans](https://oltreilparadiso.fans) |
+| Oltre il Paradiso | [oltreilparadiso.link](https://oltreilparadiso.link), [oltreilparadiso.fans](https://oltreilparadiso.fans) |
 | ClubNews | [clubnews.biz](https://clubnews.biz), [www.clubnews.biz](https://www.clubnews.biz) |
 | CtrlHits | [ctrlhits.online](https://ctrlhits.online) |
 | MondoWarezz | [mondowarezz.cz](https://mondowarezz.cz) |

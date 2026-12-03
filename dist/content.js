@@ -480,12 +480,15 @@ ${value}
           siteId: "oltreilparadiso",
           siteName: "Oltre il Paradiso",
           origins: [
+            "https://oltreilparadiso.link",
             "https://oltreilparadiso.fans"
           ],
           articleMatches: [
+            "https://oltreilparadiso.link/*.html",
             "https://oltreilparadiso.fans/*.html"
           ],
           searchMatches: [
+            "https://oltreilparadiso.link/*",
             "https://oltreilparadiso.fans/*"
           ],
           capabilities: {

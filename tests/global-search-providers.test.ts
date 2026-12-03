@@ -13,7 +13,7 @@ const sites = [
   ['titanhd', 'https://titanhd.space', '/catalogo/123'],
   ['laforestaincantata', 'https://laforestaincantata.me', '/index.php?newsid=123'],
   ['ddlitalia', 'https://www.ddlitalia.biz', '/123-a-film.html'],
-  ['oltreilparadiso', 'https://oltreilparadiso.fans', '/film/123-a-film.html'],
+  ['oltreilparadiso', 'https://oltreilparadiso.link', '/film/123-a-film.html'],
   ['clubnews', 'https://clubnews.biz', '/film/123-a-film.html'],
   ['ctrlhits', 'https://ctrlhits.online', '/films-hd/123-a-film.html'],
   ['mondowarezz', 'https://mondowarezz.cz', '/films/123-a-film.html'],

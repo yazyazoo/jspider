@@ -16,6 +16,8 @@ Il parser riconosce anche le etichette italiane MediaInfo `Dimensione` e `Dimens
 
 ## Cambi di dominio
 
+Il dominio principale è `https://oltreilparadiso.link`: la ricerca globale parte da questo indirizzo. Il precedente `.fans` resta un alias esplicitamente autorizzato per i link già aperti. Ricarica l’estensione e le pagine del sito dopo il cambio per applicare i nuovi permessi Chromium.
+
 Origini esatte e pattern Chromium sono centralizzati nella voce `oltreilparadiso` di `src/sites/catalog.json`. Adapter e apertura dall’icona usano la stessa definizione; le chiavi delle versioni sono `oltreilparadiso:<id-articolo>`, indipendenti dal dominio.
 
 Quando il sito cambia indirizzo, aggiorna quella voce, esegui `npm run verify` e ricarica l’estensione. Le richieste usano l’origine autorizzata dell’articolo aperto. Nuove origini non vengono accettate automaticamente. Il bridge separato di sviluppo ha la propria configurazione `allowedOrigins`.
