@@ -148,8 +148,8 @@ describe('global internal title providers', () => {
     } else {
       expect(url.searchParams.get('do')).toBe('search');
       expect(url.searchParams.get('search_start')).toBe('2');
-      expect(url.searchParams.get('full_search')).toBe(id === 'oltreilparadiso' ? '0' : '1');
-      if (id !== 'oltreilparadiso') expect(url.searchParams.get('titleonly')).toBe('3');
+      expect(url.searchParams.get('full_search')).toBe('1');
+      expect(url.searchParams.get('titleonly')).toBe('3');
     }
   });
 

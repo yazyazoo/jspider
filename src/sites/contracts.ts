@@ -48,8 +48,19 @@ export interface SearchProvider {
   search(query: GlobalQuery, read: DocumentReader, onProgress?: () => void): Promise<SiteSearchResult>;
 }
 
+export interface SiteSearchConfiguration {
+  path: string;
+  queryParameter: string;
+  pageParameter: string;
+  pageSize: number;
+  parameters: Readonly<Record<string, string | readonly string[]>>;
+  resultSelector: string;
+  emptySelector?: string;
+}
+
 export interface SiteModule {
   definition: SiteDefinition;
   article?: ArticleAdapter;
   search?: SearchProvider;
+  searchConfiguration?: SiteSearchConfiguration;
 }

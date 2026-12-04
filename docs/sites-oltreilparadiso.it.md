@@ -14,6 +14,12 @@ Alcune release espongono soltanto contenitori. Per Keeplinks è disponibile una 
 
 Il parser riconosce anche le etichette italiane MediaInfo `Dimensione` e `Dimensione della traccia`, mantenendo separati file totale, video e audio. Nei report italiani i punti delle migliaia nelle quantità MiB/MB vengono interpretati correttamente, ad esempio `1.024MiB` = 1 GiB. Se il report DVD descrive un singolo VOB, dimensione e durata mostrate sono quelle di quel file, non dell’intero disco.
 
+## Ricerca limitata ai video
+
+La ricerca globale e la ricerca delle altre codifiche dalla sidebar usano la stessa configurazione in `src/sites/oltreilparadiso/search.config.json`. La richiesta attiva la ricerca avanzata nei soli titoli e invia le categorie video tramite il parametro ripetuto `catlist[]`: film e documentari, serie e docuserie, programmi TV, teatro, animazione, concerti, video musicali e sport. Libri, ebook, giochi, software e musica solo audio non occupano le pagine di risultati lette da JSpider.
+
+Gli ID delle categorie sono quelli del modulo di ricerca del sito e includono le sottocategorie video. Rimangono presenti su ogni pagina della ricerca, con 12 risultati per pagina. I controlli successivi su titolo, anno, tipo e stagione restano attivi. Gli altri siti conservano i propri parametri.
+
 ## Cambi di dominio
 
 Il dominio principale è `https://oltreilparadiso.link`: la ricerca globale parte da questo indirizzo. Il precedente `.fans` resta un alias esplicitamente autorizzato per i link già aperti. Ricarica l’estensione e le pagine del sito dopo il cambio per applicare i nuovi permessi Chromium.

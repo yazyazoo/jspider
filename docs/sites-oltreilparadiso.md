@@ -14,6 +14,12 @@ Some releases provide only containers. Keeplinks has an [experimental manual CAP
 
 The parser recognizes Italian MediaInfo labels `Dimensione` and `Dimensione della traccia`, keeping file, video and audio sizes separate. Italian dot thousands separators in MiB/MB quantities are supported, for example `1.024MiB` = 1 GiB. When a DVD report describes a single VOB, the displayed size and duration belong to that file, not to the whole disc.
 
+## Video-only search
+
+Global Search and sidebar related-edition discovery share `src/sites/oltreilparadiso/search.config.json`. Requests use advanced title-only search with repeated `catlist[]` video category parameters: movies and documentaries, series and docuseries, TV programs, theatre, animation, concerts, music videos and sport. Books, ebooks, games, software and audio-only music no longer occupy the result pages read by JSpider.
+
+Category IDs come from the site's native search form and include video subcategories. The filter remains on every result page, with 12 results per page. Subsequent title, year, media-kind and season checks remain active. Other sites retain their own parameters.
+
 ## Domain changes
 
 The primary domain is `https://oltreilparadiso.link`; global searches start there. The previous `.fans` domain remains an explicitly allowed alias for existing links. Reload the extension and site pages after this change to apply the updated Chromium permissions.

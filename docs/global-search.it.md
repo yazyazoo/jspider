@@ -24,6 +24,8 @@ Su CtrlHits, MondoWarezz e LostPlanet la ricerca nel titolo usa i termini senza 
 
 Gli avvisi localizzati di Oltre il Paradiso, come “la ricerca nel sito non ha prodotto risultati”, vengono classificati come ricerca vuota e non come errore di lettura.
 
+Su Oltre il Paradiso la ricerca nativa è limitata ai titoli e alle categorie video, comprese le sottocategorie: gli ebook e gli altri contenuti esclusi non consumano il limite di risultati prima del confronto. Il filtro è condiviso con la ricerca delle altre codifiche nella sidebar.
+
 DDLItalia mostra l’avviso di zero risultati anche fuori dal modulo di ricerca: JSpider legge quel riquadro dedicato e lo distingue da errori di accesso, blocchi temporanei e problemi di rete.
 
 La ricerca comprende tutti i [nove siti supportati](supported-sites.it.md), con i domini esatti elencati nel catalogo.

@@ -24,6 +24,8 @@ On CtrlHits, MondoWarezz and LostPlanet, title search uses terms without requiri
 
 Localized Oltre il Paradiso notices such as “la ricerca nel sito non ha prodotto risultati” are classified as empty searches rather than read errors.
 
+Oltre il Paradiso native searches are restricted to titles and video categories, including subcategories: ebooks and other excluded content no longer consume the result limit before comparison. The same filter is used for sidebar related-edition discovery.
+
 DDLItalia can show its empty-result notice outside the search form. JSpider reads that dedicated notice separately from access errors, temporary restrictions and network failures.
 
 The search includes all [nine supported sites](supported-sites.md), with the exact configured domains listed in the catalog.

@@ -1,6 +1,7 @@
 import { domText } from '../domain/text-report';
 import { siteModules } from '../sites/registry';
-import type { SiteModule } from '../sites/contracts';
+import type { SiteModule, SiteSearchConfiguration } from '../sites/contracts';
+import { configuredSearchUrl } from '../sites/search-url';
 import type { DocumentReader, GlobalQuery, SiteSearchResult } from './contracts';
 import { matchesSearchLabel } from './identity';
 import { offersFromSnapshot } from './offers';
@@ -8,28 +9,17 @@ export { hostAvailability } from './offers';
 import bounds from './config.json';
 import providerConfig from './providers.config.json';
 
-interface ProviderConfig {
-  path: string; queryParameter: string; pageParameter: string; pageSize: number;
-  parameters: Record<string, string>; resultSelector: string; emptySelector?: string;
-}
+type ProviderConfig = SiteSearchConfiguration;
 function configuration(siteId: string): { module: SiteModule; config: ProviderConfig } {
   const module = siteModules.find(item => item.definition.siteId === siteId);
-  const config = (providerConfig as Record<string, ProviderConfig>)[siteId];
+  const config = module?.searchConfiguration ?? (providerConfig as Record<string, ProviderConfig>)[siteId];
   if (!module?.article || !config) throw new Error('Sito non supportato: ' + siteId);
   return { module, config };
 }
 
 export function buildSearchUrl(siteId: string, query: GlobalQuery, page = 1): string {
   const { module, config } = configuration(siteId);
-  const url = new URL(config.path, module.definition.origins[0]);
-  url.search = new URLSearchParams(config.parameters).toString();
-  url.searchParams.set(config.queryParameter, query.title.trim().length < 3
-    ? `${query.title.trim()} ${query.year}`.trim() : query.title.trim());
-  url.searchParams.set(config.pageParameter, String(page));
-  if (config.pageParameter === 'search_start' && config.parameters.full_search === '1') {
-    url.searchParams.set('result_from', String((page - 1) * config.pageSize + 1));
-  }
-  return url.href;
+  return configuredSearchUrl(config, module.definition.origins[0]!, query.title, query.year, page);
 }
 
 function authorizedUrl(value: string, module: SiteModule): string {

@@ -36,18 +36,6 @@
     "resultSelector": "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]",
     "emptySelector": ".box7 > .module-content > .info"
   },
-  "oltreilparadiso": {
-    "path": "/index.php",
-    "queryParameter": "story",
-    "pageParameter": "search_start",
-    "pageSize": 10,
-    "parameters": {
-      "do": "search",
-      "subaction": "search",
-      "full_search": "0"
-    },
-    "resultSelector": "main .card__title a[href]"
-  },
   "clubnews": {
     "path": "/index.php",
     "queryParameter": "story",

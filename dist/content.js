@@ -1653,18 +1653,106 @@ ${value}
     }
   });
 
+  // src/sites/search-url.ts
+  function configuredSearchUrl(config, origin, title, year, page) {
+    const url = new URL(config.path, origin);
+    for (const [name, value] of Object.entries(config.parameters)) {
+      for (const entry of typeof value === "string" ? [value] : value) url.searchParams.append(name, entry);
+    }
+    const trimmed = title.trim();
+    url.searchParams.set(config.queryParameter, trimmed.length < 3 ? (trimmed + " " + year).trim() : trimmed);
+    url.searchParams.set(config.pageParameter, String(page));
+    if (config.pageParameter === "search_start" && config.parameters.full_search === "1") {
+      url.searchParams.set("result_from", String((page - 1) * config.pageSize + 1));
+    }
+    return url.href;
+  }
+  var init_search_url = __esm({
+    "src/sites/search-url.ts"() {
+      "use strict";
+    }
+  });
+
+  // src/sites/oltreilparadiso/search.config.json
+  var search_config_default;
+  var init_search_config = __esm({
+    "src/sites/oltreilparadiso/search.config.json"() {
+      search_config_default = {
+        path: "/index.php",
+        queryParameter: "story",
+        pageParameter: "search_start",
+        pageSize: 12,
+        parameters: {
+          do: "search",
+          subaction: "search",
+          full_search: "1",
+          titleonly: "3",
+          showposts: "0",
+          all_word_seach: "0",
+          "catlist[]": [
+            "2",
+            "49",
+            "128",
+            "132",
+            "4",
+            "5",
+            "6",
+            "7",
+            "9",
+            "89",
+            "53",
+            "129",
+            "88",
+            "52",
+            "97",
+            "130",
+            "51",
+            "87",
+            "157",
+            "176",
+            "143",
+            "160",
+            "161",
+            "162",
+            "165",
+            "171",
+            "172",
+            "153",
+            "80",
+            "135",
+            "136",
+            "10",
+            "99",
+            "8",
+            "100",
+            "54",
+            "126",
+            "13",
+            "118",
+            "14",
+            "79",
+            "131",
+            "138",
+            "16",
+            "15",
+            "102",
+            "19",
+            "41",
+            "50",
+            "69",
+            "70",
+            "71",
+            "72"
+          ]
+        },
+        resultSelector: "main .card__title a[href]"
+      };
+    }
+  });
+
   // src/sites/oltreilparadiso/discovery.ts
   function searchUrl(primary, page) {
-    const url = new URL("/index.php", primary.snapshot.sourceUrl);
-    const title = primary.identity.title;
-    url.search = new URLSearchParams({
-      do: "search",
-      subaction: "search",
-      story: title.length < 3 ? title + " " + primary.identity.year : title,
-      search_start: String(page),
-      full_search: "0"
-    }).toString();
-    return url.href;
+    return configuredSearchUrl(search_config_default, primary.snapshot.sourceUrl, primary.identity.title, primary.identity.year, page);
   }
   async function discoverVersions(primary, read) {
     const warnings = [], pages = [];
@@ -1677,7 +1765,7 @@ ${value}
     for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
       try {
         const document2 = await read(searchUrl(primary, page));
-        const anchors = [...document2.querySelectorAll("main .card__title a[href]")];
+        const anchors = [...document2.querySelectorAll(search_config_default.resultSelector)];
         if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document2.querySelector("main")))) {
           throw new Error("risultati non leggibili o ricerca temporaneamente limitata dal sito");
         }
@@ -1728,6 +1816,8 @@ ${value}
       "use strict";
       init_read3();
       init_urls2();
+      init_search_url();
+      init_search_config();
       MAX_PAGES = 3;
       MAX_ARTICLES = 20;
       CONCURRENCY = 3;
@@ -1810,7 +1900,8 @@ ${value}
       "use strict";
       init_article2();
       init_urls2();
-      oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
+      init_search_config();
+      oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter, searchConfiguration: search_config_default };
     }
   });
 
@@ -2889,18 +2980,6 @@ ${value}
           resultSelector: "#dle-content h2 a[href], #dle-content .title a[href], #dle-content .short-title a[href], #dle-content h3.maintitle a[href]",
           emptySelector: ".box7 > .module-content > .info"
         },
-        oltreilparadiso: {
-          path: "/index.php",
-          queryParameter: "story",
-          pageParameter: "search_start",
-          pageSize: 10,
-          parameters: {
-            do: "search",
-            subaction: "search",
-            full_search: "0"
-          },
-          resultSelector: "main .card__title a[href]"
-        },
         clubnews: {
           path: "/index.php",
           queryParameter: "story",
@@ -2978,20 +3057,13 @@ ${value}
   // src/search/providers.ts
   function configuration(siteId) {
     const module = siteModules.find((item) => item.definition.siteId === siteId);
-    const config = providers_config_default[siteId];
+    const config = module?.searchConfiguration ?? providers_config_default[siteId];
     if (!module?.article || !config) throw new Error("Sito non supportato: " + siteId);
     return { module, config };
   }
   function buildSearchUrl(siteId, query, page = 1) {
     const { module, config } = configuration(siteId);
-    const url = new URL(config.path, module.definition.origins[0]);
-    url.search = new URLSearchParams(config.parameters).toString();
-    url.searchParams.set(config.queryParameter, query.title.trim().length < 3 ? `${query.title.trim()} ${query.year}`.trim() : query.title.trim());
-    url.searchParams.set(config.pageParameter, String(page));
-    if (config.pageParameter === "search_start" && config.parameters.full_search === "1") {
-      url.searchParams.set("result_from", String((page - 1) * config.pageSize + 1));
-    }
-    return url.href;
+    return configuredSearchUrl(config, module.definition.origins[0], query.title, query.year, page);
   }
   function authorizedUrl(value, module) {
     const url = new URL(value);
@@ -3116,6 +3188,7 @@ ${value}
       "use strict";
       init_text_report();
       init_registry2();
+      init_search_url();
       init_identity();
       init_offers();
       init_offers();

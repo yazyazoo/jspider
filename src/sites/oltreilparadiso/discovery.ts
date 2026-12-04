@@ -1,6 +1,8 @@
 import type { ArticlePage } from './read';
 import { identityFromLabel, parseArticle, plainText, potentialMatch, sameIdentity } from './read';
 import { articleId, normalizeArticleUrl, mediaKindHint } from './urls';
+import { configuredSearchUrl } from '../search-url';
+import searchConfiguration from './search.config.json';
 
 const MAX_PAGES = 3;
 const MAX_ARTICLES = 20;
@@ -8,13 +10,7 @@ const CONCURRENCY = 3;
 export type ReadDocument = (url: string) => Promise<Document>;
 
 function searchUrl(primary: ArticlePage, page: number): string {
-  const url = new URL('/index.php', primary.snapshot.sourceUrl);
-  const title = primary.identity.title;
-  url.search = new URLSearchParams({
-    do: 'search', subaction: 'search', story: title.length < 3 ? title + ' ' + primary.identity.year : title,
-    search_start: String(page), full_search: '0',
-  }).toString();
-  return url.href;
+  return configuredSearchUrl(searchConfiguration, primary.snapshot.sourceUrl, primary.identity.title, primary.identity.year, page);
 }
 
 export async function discoverVersions(primary: ArticlePage, read: ReadDocument): Promise<{pages: ArticlePage[]; warnings: string[]}> {
@@ -28,7 +24,7 @@ export async function discoverVersions(primary: ArticlePage, read: ReadDocument)
   for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
     try {
       const document = await read(searchUrl(primary, page));
-      const anchors = [...document.querySelectorAll<HTMLAnchorElement>('main .card__title a[href]')];
+      const anchors = [...document.querySelectorAll<HTMLAnchorElement>(searchConfiguration.resultSelector)];
       if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document.querySelector('main')))) {
         throw new Error('risultati non leggibili o ricerca temporaneamente limitata dal sito');
       }

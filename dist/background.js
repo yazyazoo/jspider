@@ -1660,18 +1660,106 @@ var init_read3 = __esm({
   }
 });
 
+// src/sites/search-url.ts
+function configuredSearchUrl(config, origin, title, year, page) {
+  const url = new URL(config.path, origin);
+  for (const [name, value] of Object.entries(config.parameters)) {
+    for (const entry of typeof value === "string" ? [value] : value) url.searchParams.append(name, entry);
+  }
+  const trimmed = title.trim();
+  url.searchParams.set(config.queryParameter, trimmed.length < 3 ? (trimmed + " " + year).trim() : trimmed);
+  url.searchParams.set(config.pageParameter, String(page));
+  if (config.pageParameter === "search_start" && config.parameters.full_search === "1") {
+    url.searchParams.set("result_from", String((page - 1) * config.pageSize + 1));
+  }
+  return url.href;
+}
+var init_search_url = __esm({
+  "src/sites/search-url.ts"() {
+    "use strict";
+  }
+});
+
+// src/sites/oltreilparadiso/search.config.json
+var search_config_default;
+var init_search_config = __esm({
+  "src/sites/oltreilparadiso/search.config.json"() {
+    search_config_default = {
+      path: "/index.php",
+      queryParameter: "story",
+      pageParameter: "search_start",
+      pageSize: 12,
+      parameters: {
+        do: "search",
+        subaction: "search",
+        full_search: "1",
+        titleonly: "3",
+        showposts: "0",
+        all_word_seach: "0",
+        "catlist[]": [
+          "2",
+          "49",
+          "128",
+          "132",
+          "4",
+          "5",
+          "6",
+          "7",
+          "9",
+          "89",
+          "53",
+          "129",
+          "88",
+          "52",
+          "97",
+          "130",
+          "51",
+          "87",
+          "157",
+          "176",
+          "143",
+          "160",
+          "161",
+          "162",
+          "165",
+          "171",
+          "172",
+          "153",
+          "80",
+          "135",
+          "136",
+          "10",
+          "99",
+          "8",
+          "100",
+          "54",
+          "126",
+          "13",
+          "118",
+          "14",
+          "79",
+          "131",
+          "138",
+          "16",
+          "15",
+          "102",
+          "19",
+          "41",
+          "50",
+          "69",
+          "70",
+          "71",
+          "72"
+        ]
+      },
+      resultSelector: "main .card__title a[href]"
+    };
+  }
+});
+
 // src/sites/oltreilparadiso/discovery.ts
 function searchUrl(primary, page) {
-  const url = new URL("/index.php", primary.snapshot.sourceUrl);
-  const title = primary.identity.title;
-  url.search = new URLSearchParams({
-    do: "search",
-    subaction: "search",
-    story: title.length < 3 ? title + " " + primary.identity.year : title,
-    search_start: String(page),
-    full_search: "0"
-  }).toString();
-  return url.href;
+  return configuredSearchUrl(search_config_default, primary.snapshot.sourceUrl, primary.identity.title, primary.identity.year, page);
 }
 async function discoverVersions(primary, read) {
   const warnings = [], pages = [];
@@ -1684,7 +1772,7 @@ async function discoverVersions(primary, read) {
   for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
     try {
       const document = await read(searchUrl(primary, page));
-      const anchors = [...document.querySelectorAll("main .card__title a[href]")];
+      const anchors = [...document.querySelectorAll(search_config_default.resultSelector)];
       if (!anchors.length && !/(?:nessun|nessuno|nessuna|non.{0,80}(?:trovato|trovati)).{0,80}risultat|(?:trovati|trovato)\s+0\s+risultat/i.test(plainText(document.querySelector("main")))) {
         throw new Error("risultati non leggibili o ricerca temporaneamente limitata dal sito");
       }
@@ -1735,6 +1823,8 @@ var init_discovery = __esm({
     "use strict";
     init_read3();
     init_urls2();
+    init_search_url();
+    init_search_config();
     MAX_PAGES = 3;
     MAX_ARTICLES = 20;
     CONCURRENCY = 3;
@@ -1817,7 +1907,8 @@ var init_module6 = __esm({
     "use strict";
     init_article2();
     init_urls2();
-    oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter };
+    init_search_config();
+    oltreIlParadisoModule = { definition: definition6, article: oltreIlParadisoAdapter, searchConfiguration: search_config_default };
   }
 });
 
