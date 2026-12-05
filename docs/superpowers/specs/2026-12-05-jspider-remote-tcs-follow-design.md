@@ -431,11 +431,20 @@ Ogni run completato aggiunge alla stessa catena il nuovo workflow ID TaskFlow e
 i `rar_links` realmente sottoposti. Questi link sono lo storico da sottrarre nei
 run successivi, compreso il caso di package name riutilizzati dal releaser.
 
-La stagione non viene chiusa sulla sola indicazione dell'ultima air date. Dopo
-il season finale l'orchestratore verifica tramite Emby che tutti gli episodi
-attesi siano comparsi in **tutte** le versioni seguite. Se il primo run contiene
-2160p e 1080p, ogni episodio deve quindi esistere in Emby in entrambe le
-qualità; se contiene soltanto 1080p, basta quella versione.
+La stagione non introduce un secondo calcolo di completamento. La logica oggi
+contenuta nel notifier Telegram TCS — episodio col numero più alto della
+stagione, disponibilità italiana e risultato `N/N [completed]` — viene estratta
+in un evaluator di dominio condiviso, senza cambiarne il comportamento. Il
+notifier Telegram e l'orchestratore Follow chiamano lo stesso evaluator. Il
+tag Trakt `season_finale`, quando presente, conferma il risultato; quando manca,
+la regola esistente `numero episodio italiano == totale episodi attesi` resta il
+fallback.
+
+Dopo che l'evaluator condiviso dichiara il season finale, l'orchestratore
+verifica tramite Emby che tutti gli episodi attesi siano comparsi in **tutte**
+le versioni seguite. Se il primo run contiene 2160p e 1080p, ogni episodio deve
+quindi esistere in Emby in entrambe le qualità; se contiene soltanto 1080p,
+basta quella versione.
 
 Il matching Emby usa il provider ID TMDB della serie, numero stagione e numero
 episodio, non il titolo testuale. Per ogni episodio considera tutte le
@@ -539,6 +548,9 @@ I test devono dimostrare almeno:
   `notify_daily`;
 - season finale 2160p + 1080p che non chiude finché ogni episodio non possiede
   entrambe le MediaSources richieste in Emby;
+- notifier Telegram e Follow che usano lo stesso evaluator di completamento e
+  producono lo stesso risultato `N/N completed`, compreso il fallback senza tag
+  Trakt `season_finale`;
 - catena solo 1080p che richiede soltanto quella qualità;
 - chiusura di una stagione che mantiene `notify_daily` se la stessa serie ha
   un'altra catena Follow attiva;
