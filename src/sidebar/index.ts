@@ -152,7 +152,6 @@ let followOutboxBusy: string | null = null;
 const tmdbResultGate = new LatestResultGate();
 const embyResultGate = new LatestResultGate();
 const ratingsResultGate = new LatestResultGate();
-const followPreparation = new FollowSeasonPreparationController();
 type QuickResult = {
   submissionOnly: boolean;
   submission: { outcomes: unknown[] };
