@@ -6,8 +6,9 @@ import type {PageSnapshot} from '../../src/domain/models';
 let sent:Record<string,any>[]=[];
 let activeSnapshot:PageSnapshot;
 let pendingOutboxes:Record<string,any>[]=[];
+let releasePendingOutboxes:(()=>void)|null=null;
 beforeEach(async()=>{
- vi.resetModules();sent=[];pendingOutboxes=[];document.documentElement.innerHTML=markup;
+ vi.resetModules();sent=[];pendingOutboxes=[];releasePendingOutboxes=null;document.documentElement.innerHTML=markup;
  const currentTestName=expect.getState().currentTestName??'';
  window.history.replaceState(null,'','/');
  if(currentTestName.includes('global Follow'))window.history.replaceState(null,'','/?collection=collection-1');
@@ -16,7 +17,10 @@ beforeEach(async()=>{
   {fileName:'second.tcs.json',document:{state:'pending',draft:{workflowId:'wf-2',show:{tmdbId:1,season:3},selection:{hosts:['terabytez.org']}}}},
   {fileName:'third.tcs.json',document:{state:'conflict',draft:{workflowId:'wf-3',show:{tmdbId:1,season:4},selection:{hosts:['terabytez.org']}}}},
  ];
- const variants=[1,2].flatMap(season=>[2160,1080].map(resolution=>({season,key:'s'+season+'-'+resolution,packageName:'Series S0'+season+' '+resolution,password:'',links:['https://terabytez.org/abcdefghijkl/SeriesS0'+season+'-'+resolution+'.rar'],linksLoaded:true,technical:{...parseTechnicalReport('',resolution+'p HEVC'),resolution,codec:'HEVC',videoBitrate:6e6,overallBitrate:7e6}})));
+ const variants=[1,2].flatMap(season=>[2160,1080].map(resolution=>({season,key:'s'+season+'-'+resolution,packageName:'Series S0'+season+' '+resolution,password:'',links:[
+  'https://terabytez.org/abcdefghijkl/SeriesS0'+season+'-'+resolution+'.rar',
+  ...(currentTestName.includes('ignores a collector landing')?['https://filestore.me/abcdefghijkl/SeriesS0'+season+'-'+resolution+'.rar']:[]),
+ ],linksLoaded:true,technical:{...parseTechnicalReport('',resolution+'p HEVC'),resolution,codec:'HEVC',videoBitrate:6e6,overallBitrate:7e6}})));
  const snapshot:PageSnapshot={siteId:currentTestName.includes('global Follow')?'global-search':'titanhd',siteName:currentTestName.includes('global Follow')?'Ricerca globale':'TitanHD',sourceUrl:'https://titanhd.space/catalogo/1',title:'Series',year:'2025',imdbId:'tt1234567',mediaKind:'tv',supportsThanks:false,thanksMode:'validate-selection',variants};
  activeSnapshot=snapshot;
  const settings={taskflowBaseUrl:'https://taskflow.example',taskflowToken:'test',tmdbCredential:'test',omdbApiKey:'',mdblistApiKey:'',prowlarrBaseUrl:'',prowlarrApiKey:'',amuleBaseUrl:'',amulePassword:'',embyBaseUrl:'',embyToken:'',logDirectoryConfig:'',configFileLinked:true,protectedExecution:false,taskflowConfigured:true,tmdbConfigured:true,omdbConfigured:false,mdblistConfigured:false,embyConfigured:false,tcsFollowConfigured:true,tcsFollowBaseUrl:'https://tcs.example',tcsFollowCollaborator:''};
@@ -26,14 +30,23 @@ beforeEach(async()=>{
   if(m.action==='taskflow.catalog')return {ok:true,data:{presets:[{code:'default-with-cleanup',name:'Default w/cleanup',tasks:['tmdb','unrar'],cleanupOnSuccess:true}]}};
   if(m.action==='tmdb.search')return {ok:true,data:{method:'imdb',candidates:[{id:1,title:'Series',year:'2025',mediaKind:'tv',overview:'Series overview',poster:'',voteAverage:null,voteCount:0,url:'https://www.themoviedb.org/tv/1',imdbUrl:''}]}};
   if(m.action==='taskflow.logDirectory.status')return {ok:true,data:{configured:true,name:'follow-log',permission:'granted'}};
-  if(m.action==='taskflow.follow.capabilities')return {ok:true,data:{sites:currentTestName.includes('global Follow')?[{siteId:'site-a',deliveryTypes:['direct']},{siteId:'site-b',deliveryTypes:['direct']}]:[{siteId:'titanhd',deliveryTypes:['direct']}]}};
+  if(m.action==='taskflow.follow.capabilities')return {ok:true,data:{sites:currentTestName.includes('global Follow')?[{siteId:'site-a',deliveryTypes:['direct']},{siteId:'site-b',deliveryTypes:['direct']}]:[{siteId:'titanhd',deliveryTypes:currentTestName.includes('ignores a collector landing')?['direct','keeplinks']:['direct']}]}};
   if(m.action==='taskflow.follow.sources')return {ok:true,data:m.variants.map((variant:Record<string,any>,index:number)=>({key:variant.key,siteId:index===0?'site-a':'site-b',articleUrl:index===0?'https://a.example/show':'https://b.example/show',sourceVariantKey:index===0?'provider-4k':'provider-1080',quality:variant.technical.resolution===2160?'2160p':'1080p',deliveryPath:{type:'direct',entryUrl:index===0?'https://a.example/show':'https://b.example/show',lastUnlockedUrl:index===0?'https://a.example/show':'https://b.example/show'}}))};
+  if(m.action==='taskflow.follow.pending'&&currentTestName.includes('waits for pending outboxes'))return new Promise(resolve=>{
+   releasePendingOutboxes=()=>resolve({ok:true,data:pendingOutboxes});
+  });
   if(m.action==='taskflow.follow.pending')return {ok:true,data:pendingOutboxes};
   if(m.action==='taskflow.follow.retryStart'||m.action==='taskflow.follow.retryRegistration')return {ok:true,data:{state:'registered'}};
   if(m.action==='taskflow.quickWorkflow'&&currentTestName.includes('never directs remote Follow recovery'))return {ok:true,data:{submissionOnly:false,submission:{outcomes:[]},createdWorkflow:{id:'wf-failed'},startedWorkflow:null,startError:{message:'timeout'},followOutbox:{fileName:'failed.tcs.json',document:{state:'start_uncertain'}}}};
   if(m.action==='taskflow.quickWorkflow'||m.action==='taskflow.loadPackages')return {ok:false,error:{message:'Captured workflow'}};
   return {ok:true,data:null};
  })},tabs:{create:vi.fn(async()=>({id:9}))},storage:{local:{get:async()=>({}),set:async()=>{}},onChanged:{addListener:vi.fn()}},permissions:{contains:async()=>true,request:async()=>true}});
+ if(currentTestName.includes('ignores a collector landing')){
+  const {CollectorUnlockController}=await import('../../src/sidebar/collector-unlock');
+  vi.spyOn(CollectorUnlockController.prototype,'resolvedDeliveryPath').mockImplementation((_identity,_key,submittedLinks)=>
+   submittedLinks.some(link=>new URL(link).hostname==='terabytez.org')
+    ?{type:'keeplinks',entryUrl:'https://keeplinks.example/container',lastUnlockedUrl:'https://keeplinks.example/landing'}:null);
+ }
  await import('../../src/sidebar/index');
  await vi.waitFor(()=>expect(document.querySelectorAll('#versions input:checked')).toHaveLength(4));
  document.querySelector<HTMLInputElement>('#season-filter [data-season="1"]')!.click();
@@ -97,6 +110,39 @@ it('submits remote Follow with all selected first-run links and never sends lega
  expect(request.remoteFollow.sources).toHaveLength(1);
  expect(request.variants.flatMap((item:{links:string[]})=>item.links)).toHaveLength(2);
  expect(sent.some(m=>m.action==='taskflow.followSeason.prepare')).toBe(false);
+});
+
+it('ignores a collector landing that contributed only links excluded by the selected host',async()=>{
+ const filestore=document.getElementById('filestore') as HTMLInputElement;
+ const terabytez=document.getElementById('terabytez') as HTMLInputElement;
+ filestore.checked=true;terabytez.checked=false;filestore.dispatchEvent(new Event('input'));
+ const toggle=document.getElementById('follow-season') as HTMLInputElement;
+ await vi.waitFor(()=>expect(toggle.disabled).toBe(false));toggle.click();
+ const button=document.getElementById('quick-workflow') as HTMLButtonElement;
+ await vi.waitFor(()=>expect(button.disabled).toBe(false));button.click();
+ await vi.waitFor(()=>expect(sent.find(message=>message.action==='taskflow.quickWorkflow')).toBeDefined());
+ const request=sent.find(message=>message.action==='taskflow.quickWorkflow')!;
+ expect(request.hosts).toEqual(['filestore.me']);
+ expect(request.remoteFollow.sources).toEqual([
+  expect.objectContaining({versions:expect.arrayContaining([
+   expect.objectContaining({deliveryPaths:[expect.objectContaining({type:'direct'})]}),
+  ])}),
+ ]);
+});
+
+it('waits for pending outboxes before enabling preparation or a new Follow run',async()=>{
+ const toggle=document.getElementById('follow-season') as HTMLInputElement;
+ await vi.waitFor(()=>expect(document.getElementById('follow-season-state')!.textContent).toContain('outbox'));
+ expect(toggle.disabled).toBe(true);
+ toggle.checked=true;toggle.dispatchEvent(new Event('change'));
+ const button=document.getElementById('quick-workflow') as HTMLButtonElement;
+ expect(button.disabled).toBe(true);
+ button.click();
+ expect(sent.some(message=>message.action==='taskflow.quickWorkflow')).toBe(false);
+ expect(sent.some(message=>message.action==='taskflow.follow.sources')).toBe(false);
+ toggle.checked=false;toggle.dispatchEvent(new Event('change'));
+ expect(releasePendingOutboxes).not.toBeNull();releasePendingOutboxes!();
+ await vi.waitFor(()=>expect(toggle.disabled).toBe(false));
 });
 
 it('renders every incomplete outbox and retries only the explicitly selected file',async()=>{

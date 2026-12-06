@@ -80,8 +80,18 @@ describe('remote Follow outbox actions', () => {
   });
 
   it('distinguishes source and quality identities when they are available',()=>{
-    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[{quality:'1080p'}]},sources:[{sourceId:'source-a'}]}};
-    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],sourceIds:['source-a']})).toBe(true);
-    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['2160p','1080p'],sourceIds:['source-b']})).toBe(false);
+    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[{quality:'1080p',sourceId:'source-a',sourceVariantKey:'release-one'}]},sources:[{sourceId:'source-a'}]}};
+    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],sourceVersions:[{sourceId:'source-a',sourceVariantKey:'release-one'}]})).toBe(true);
+    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['2160p','1080p'],sourceVersions:[{sourceId:'source-b',sourceVariantKey:'release-two'}]})).toBe(false);
+  });
+
+  it('does not merge two releases from the same article when their source variant keys differ',()=>{
+    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[
+      {quality:'1080p',sourceId:'shared-source',sourceVariantKey:'release-one'},
+    ]}}};
+    expect(sameRemoteFollowChain(outbox,{
+      tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],
+      sourceVersions:[{sourceId:'shared-source',sourceVariantKey:'release-two'}],
+    })).toBe(false);
   });
 });

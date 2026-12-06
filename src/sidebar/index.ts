@@ -141,6 +141,7 @@ type PendingFollowOutbox = {
   };
 };
 let pendingFollowOutboxes: PendingFollowOutbox[] = [];
+let followOutboxesLoaded = false;
 let followOutboxBusy: string | null = null;
 const tmdbResultGate = new LatestResultGate();
 const embyResultGate = new LatestResultGate();
@@ -348,6 +349,9 @@ function followAvailability(): FollowAvailability {
   if (!followCapabilities) {
     return {available:false,reason:'Verifica delle capabilities TCS Follow in corso o non riuscita.'};
   }
+  if (!followOutboxesLoaded) {
+    return {available:false,reason:'Caricamento delle outbox TCS Follow in corso.'};
+  }
   return availability;
 }
 
@@ -365,6 +369,7 @@ function currentFollowSignature(): string {
     logDirectoryStatus,
     tcsConfigured: settings?.tcsFollowConfigured,
     capabilities: followCapabilities,
+    followOutboxesLoaded,
     pending: pendingFollowOutboxes.map(outbox=>[outbox.fileName,outbox.document.state]),
     title: input('title').value,
   });
@@ -421,7 +426,8 @@ function renderFollowSeasonState(): { blocking: boolean } {
 async function followSourceSelections(variants: ReleaseVariant[]): Promise<FollowSourceSelection[]> {
   if (!snapshot) throw new Error('Scheda articolo non disponibile.');
   const resolvedPaths = Object.fromEntries(variants.flatMap(variant => {
-    const path = collectorUnlock.resolvedDeliveryPath(snapshot!.sourceUrl, variant.key, variant.links);
+    const submittedLinks = selectArchiveLinks(variant.links, selectedHosts());
+    const path = collectorUnlock.resolvedDeliveryPath(snapshot!.sourceUrl, variant.key, submittedLinks);
     return path ? [[variant.key,path] as const] : [];
   }));
   if (collectionId) return background<FollowSourceSelection[]>('taskflow.follow.sources', {
@@ -473,7 +479,10 @@ async function refreshFollowPreparation(): Promise<RemoteFollowPreparation | nul
     });
     if(pendingFollowOutboxes.some(outbox=>sameRemoteFollowChain(outbox.document,{
       tmdbId:result.show.tmdbId,season:result.show.season,hosts:result.selection.hosts,
-      qualities:result.selection.versions.map(version=>version.quality),sourceIds:result.sources.map(source=>source.sourceId),
+      qualities:result.selection.versions.map(version=>version.quality),
+      sourceVersions:result.selection.versions.map(version=>({
+        sourceId:version.sourceId,sourceVariantKey:version.sourceVariantKey,
+      })),
     })))throw new Error('Esiste già un’outbox incompleta per questa catena Follow.');
     if(revision!==followPreparationRevision)return null;
     followPreparation=result;return result;
@@ -519,7 +528,9 @@ function renderFollowOutboxes(): void {
 }
 
 async function refreshFollowOutboxes(): Promise<void> {
-  pendingFollowOutboxes=await background<PendingFollowOutbox[]>('taskflow.follow.pending');
+  const outboxes=await background<PendingFollowOutbox[]>('taskflow.follow.pending');
+  pendingFollowOutboxes=outboxes;
+  followOutboxesLoaded=true;
   renderFollowOutboxes();
   renderCreateState();
 }

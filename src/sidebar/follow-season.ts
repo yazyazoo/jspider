@@ -137,7 +137,13 @@ export function followOutboxAction(state: string): RemoteFollowOutboxAction {
 
 export function sameRemoteFollowChain(
   outbox: {draft?: {show?: {tmdbId?: unknown; season?: unknown}; selection?: {hosts?: unknown; versions?: unknown}; sources?: unknown}},
-  current: {tmdbId: number; season: number; hosts: readonly ArchiveHost[]; qualities?: readonly string[]; sourceIds?: readonly string[]},
+  current: {
+    tmdbId: number;
+    season: number;
+    hosts: readonly ArchiveHost[];
+    qualities?: readonly string[];
+    sourceVersions?: readonly {sourceId: string; sourceVariantKey: string}[];
+  },
 ): boolean {
   const hosts = outbox.draft?.selection?.hosts;
   if (!(outbox.draft?.show?.tmdbId === current.tmdbId
@@ -150,11 +156,20 @@ export function sameRemoteFollowChain(
     const qualities=versions.map(value=>(value as {quality?:unknown}).quality).filter((value):value is string=>typeof value==='string');
     if([...qualities].sort().join('|')!==[...current.qualities].sort().join('|'))return false;
   }
-  if(current.sourceIds){
-    const sources=outbox.draft?.sources;
-    if(!Array.isArray(sources)||sources.some(value=>value===null||typeof value!=='object'))return false;
-    const sourceIds=sources.map(value=>(value as {sourceId?:unknown}).sourceId).filter((value):value is string=>typeof value==='string');
-    if([...sourceIds].sort().join('|')!==[...current.sourceIds].sort().join('|'))return false;
+  if(current.sourceVersions){
+    const versions=outbox.draft?.selection?.versions;
+    if(!Array.isArray(versions)||versions.some(value=>value===null||typeof value!=='object'))return false;
+    const sourceVersions=versions.map(value=>{
+      const version=value as {sourceId?:unknown;sourceVariantKey?:unknown};
+      return typeof version.sourceId==='string'&&typeof version.sourceVariantKey==='string'
+        ?[version.sourceId,version.sourceVariantKey] as const:null;
+    });
+    if(sourceVersions.some(value=>value===null))return false;
+    const canonical=(values:readonly (readonly [string,string])[])=>JSON.stringify(
+      values.map(value=>JSON.stringify(value)).sort(),
+    );
+    const currentVersions=current.sourceVersions.map(value=>[value.sourceId,value.sourceVariantKey] as const);
+    if(canonical(sourceVersions as Array<readonly [string,string]>)!==canonical(currentVersions))return false;
   }
   return true;
 }
