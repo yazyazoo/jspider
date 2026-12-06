@@ -59,9 +59,10 @@ browser may require authorization again after revocation or reinstallation.
 The current Follow mode is remote-only. Saving requests the TCS host permission
 only when a new token is supplied or when the URL of an already valid Follow
 configuration changes. An unrelated settings save does not request the already
-configured origin again. **Follow season** also requires Autodownload and an
-authorized log folder. After a confirmed TaskFlow Start, JSpider sends one
-registration document to TCS and leaves every later run to TCS.
+configured origin again. **Follow season** requires Autodownload; the local log
+folder is optional diagnostic storage and cannot block remote registration.
+After a confirmed TaskFlow Start, JSpider sends one registration document to
+TCS and leaves every later run to TCS.
 
 Emby lookup is read-only, uses the validated TMDB ID when available, and falls
 back to title/year only after the explicit fallback choice.

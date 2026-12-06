@@ -327,7 +327,6 @@ function followAvailability(): FollowAvailability {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input('autodownload').checked,
-    logStatus: logDirectoryStatus,
     tcsConfigured: settings?.tcsFollowConfigured === true,
   });
 }
@@ -343,7 +342,6 @@ function currentFollowSignature(): string {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input('autodownload').checked,
-    logDirectoryStatus,
     tcsConfigured: settings?.tcsFollowConfigured,
     title: input('title').value,
   });

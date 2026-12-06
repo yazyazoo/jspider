@@ -1,4 +1,3 @@
-import type { LogDirectoryStatus } from '../background/log-directory';
 import type { ArchiveHost } from '../domain/archive-links';
 import type { CreateMode } from '../domain/create-mode';
 import type { ReleaseVariant } from '../domain/models';
@@ -14,7 +13,6 @@ export interface FollowAvailabilityInput {
   hosts: readonly ArchiveHost[];
   createMode: CreateMode;
   autodownload: boolean;
-  logStatus: LogDirectoryStatus;
   tcsConfigured: boolean;
 }
 
@@ -57,10 +55,6 @@ export function resolveFollowSeasonAvailability(
   }
   if (!input.autodownload) {
     return { available: false, reason: 'Segui stagione richiede Autodownload attivo.' };
-  }
-  if (!input.logStatus.configured || !input.logStatus.name
-    || !['granted', 'unknown'].includes(input.logStatus.permission)) {
-    return { available: false, reason: 'Configura e autorizza la cartella log per usare Segui stagione.' };
   }
   return { available: true, season: seasons[0]! };
 }

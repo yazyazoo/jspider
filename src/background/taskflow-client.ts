@@ -118,7 +118,7 @@ export class TaskFlowClient implements TaskFlowPipelineApi {
     const raw = await this.#request(`/api/v1/workflows/${encodeURIComponent(workflowId)}/start`, {
       method: 'POST',
     });
-    if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) {
+    if (!isRecord(raw) || raw.id !== workflowId || !taskFlowWorkflowStarted(raw as WorkflowRecord)) {
       throw Object.assign(new Error('Risposta Start di TaskFlow non valida.'), { response: raw });
     }
     return raw as WorkflowRecord;

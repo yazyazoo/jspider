@@ -56,6 +56,16 @@ describe('TaskFlowClient', () => {
     ]);
   });
 
+  it('rejects a Start response for another or still-unstarted workflow', async () => {
+    for (const response of [
+      {id:'other',status:'waiting_packages',started_at:'2026-12-05T12:00:00Z'},
+      {id:'7654321',status:'created',started_at:null},
+    ]) {
+      const client=new TaskFlowClient('https://taskflow.example','token',async()=>json(response));
+      await expect(client.startWorkflow('7654321')).rejects.toThrow('Risposta Start di TaskFlow non valida.');
+    }
+  });
+
   it('surfaces the safe TaskFlow error envelope without including the token', async () => {
     const response = {
       error: {

@@ -30,13 +30,16 @@ describe('remote Follow availability', () => {
     expect(resolveFollowSeasonAvailability({...available,variants:[variant('720',720)]})).toMatchObject({available:false,reason:expect.stringContaining('1080p')});
   });
 
-  it('requires configured TCS, a positive single season, Quick Autodownload and log access', () => {
+  it('requires configured TCS, a positive single season and Quick Autodownload', () => {
     expect(resolveFollowSeasonAvailability({...available,tcsConfigured:false})).toMatchObject({available:false,reason:expect.stringContaining('TCS Follow')});
     expect(resolveFollowSeasonAvailability({...available,variants:[variant('s0',1080,0)]})).toMatchObject({available:false,reason:expect.stringContaining('speciali')});
     expect(resolveFollowSeasonAvailability({...available,variants:[variant('s2',1080,2),variant('s3',2160,3)]})).toMatchObject({available:false,reason:expect.stringContaining('una sola stagione')});
     expect(resolveFollowSeasonAvailability({...available,createMode:'taskflow'})).toMatchObject({available:false,reason:expect.stringContaining('Quick Workflow')});
     expect(resolveFollowSeasonAvailability({...available,autodownload:false})).toMatchObject({available:false,reason:expect.stringContaining('Autodownload')});
-    expect(resolveFollowSeasonAvailability({...available,logStatus:{configured:false,name:null,permission:'missing'}})).toMatchObject({available:false,reason:expect.stringContaining('cartella log')});
+  });
+
+  it('does not require local diagnostic storage for remote Follow', () => {
+    expect(resolveFollowSeasonAvailability(available)).toEqual({available:true,season:2});
   });
 });
 

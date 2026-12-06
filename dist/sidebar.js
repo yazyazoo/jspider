@@ -2140,9 +2140,6 @@ function resolveFollowSeasonAvailability(input2) {
   if (!input2.autodownload) {
     return { available: false, reason: "Segui stagione richiede Autodownload attivo." };
   }
-  if (!input2.logStatus.configured || !input2.logStatus.name || !["granted", "unknown"].includes(input2.logStatus.permission)) {
-    return { available: false, reason: "Configura e autorizza la cartella log per usare Segui stagione." };
-  }
   return { available: true, season: seasons[0] };
 }
 async function buildRemoteFollowPreparation(input2) {
@@ -2387,7 +2384,6 @@ function followAvailability() {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input("autodownload").checked,
-    logStatus: logDirectoryStatus,
     tcsConfigured: settings?.tcsFollowConfigured === true
   });
 }
@@ -2404,7 +2400,6 @@ function currentFollowSignature() {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input("autodownload").checked,
-    logDirectoryStatus,
     tcsConfigured: settings?.tcsFollowConfigured,
     title: input("title").value
   });

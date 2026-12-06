@@ -63,9 +63,10 @@ La modalità Follow corrente è esclusivamente remota. Il salvataggio richiede i
 permesso host TCS soltanto quando viene fornito un nuovo token oppure quando cambia
 l'URL di una configurazione Follow già valida. Un salvataggio non correlato non
 richiede di nuovo il permesso per l'origine già configurata. Per abilitare
-**Segui stagione** servono anche Autodownload e una cartella log autorizzata.
-Dopo uno Start TaskFlow confermato JSpider invia un solo documento di
-registrazione a TCS, che gestisce tutti i run successivi.
+**Segui stagione** serve Autodownload; la cartella log locale è uno storico
+diagnostico facoltativo e non può bloccare la registrazione remota. Dopo uno
+Start TaskFlow confermato JSpider invia un solo documento di registrazione a
+TCS, che gestisce tutti i run successivi.
 
 La ricerca Emby è in sola lettura, usa l’ID TMDB validato quando disponibile e
 passa a titolo/anno solo dopo la scelta esplicita del fallback.
