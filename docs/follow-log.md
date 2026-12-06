@@ -1,84 +1,40 @@
-# Follow log: episodes and settings
+# Remote TCS Follow: log and outbox
 
-[Italiano](follow-log.it.md) · [Complete JSON example](follow-log.example.json)
+[Italiano](follow-log.it.md)
 
-Execution stays manual. This adds no opening-time checks, scheduled scans,
-air-date requests or automatic workflow creation.
+Current Follow mode is remote-only. JSpider runs the first Quick Workflow with every operator-selected link, then registers the season with TCS only after TaskFlow Start is confirmed. TCS creates all later runs without reopening JSpider.
 
-Existing fields remain: runId, workflowName, sourceUrl, follow, fileName,
-startedAt, updatedAt and entries. The new followRun section is versioned with
-schemaVersion: 1. Submission/Create/Start exchanges remain complete and ordered.
+## Paired files
 
-## followRun sections
+The log directory contains two adjacent files with the same stem:
 
-| Field | Contents |
+```text
+2026-12-06_show_s01_<uuid>.json
+2026-12-06_show_s01_<uuid>.tcs.json
+```
+
+The first is the ordinary Quick Workflow log. The second is the durable TCS outbox and carries the same `registrationId`, created workflow, reusable sources/landings, selected qualities and URLs actually submitted. It never stores API tokens, cookies, browser sessions, site passwords or CAPTCHA responses.
+
+The `.tcs.json` file is written after Create and before Start. `startAttempt: requested` is persisted immediately before the Start request; a failed write blocks Start. TCS registration begins only after confirmed Start.
+
+## States and recovery
+
+| State | Action |
 | --- | --- |
-| sourceSite | Article site ID and name |
-| preferences | Workflow name, preset, TMDB metadata, RAR password, cleanup, autodownload, protected mode, recommendation profile and bitrate limit |
-| season | Number, active status, expectedEpisodeCount:null, nextOnAirDate:null, completedAt:null |
-| versions | Every selected video version before exact-URL subtraction |
-| counts | Available/request/excluded links, unique episodes, episode/version pairs and unidentified files |
-| progress | Latest phase/status, workflowId, processedAt and processedEpisodes |
+| `awaiting_start` | inspect the workflow and repeat Start only when needed |
+| `start_uncertain` | GET the workflow before any retry |
+| `start_failed` | **Retry Start** |
+| `pending` | **Retry TCS registration** |
+| `manual_action_required` | fix configuration and retry registration only |
+| `conflict` | manual intervention; no automatic retry |
+| `registered` | Follow chain registered |
 
-Each version keeps key, packageName, password, articleUrl, articleId, season and
-technical data when available. groups separates archives by host and basename:
-archiveName, host, season, episodes, identifiedBy and files. Each episode has
-number and onAirDate:null.
+Recovery never repeats Submission or Create. Each incomplete outbox is listed separately and its filename is passed explicitly. The TaskFlow WebUI is not part of Follow recovery.
 
-Each file keeps its full URL, fileName, kind (rar/rev/unknown), part and
-inCurrentSubmission. This flag means **included in the current run's request**,
-not download or workflow success. Previously processed links stay in the
-snapshot with false. The actual request remains in entries at phase submission,
-kind request.
+## Remote delta
 
-unresolvedFiles keeps unsafe-to-identify links with an explicit reason:
-invalid_url, missing_episode, ambiguous_episode or season_mismatch.
-It neither blocks nor changes the manual workflow.
+JSpider no longer reads previous Follow logs or subtracts links locally. TCS stores every consumed RAR/REV URL for the chain, reads the reusable landing selected in the first run, and subtracts the union of all consumed URLs. This also covers uploaders that reuse the same `package.name`.
 
-## Episode identity and success
+Supported quality sets are one 1080p release, or one 2160p plus one 1080p release. Article, `sourceVariantKey` and landing stay distinct per quality, including Global Search.
 
-Supported examples include S01E03, S01E03E04, S01E03-E04 and S01E03-04.
-RAR volumes and REV recovery files belong to the same archive. Ambiguous
-labels and mixed-season names are not guessed. Parser bounds are declared in
-src/domain/follow-log.config.json.
-
-An explicit SxxExx package name can identify an episode when the filename
-cannot; identifiedBy is then package_name. Opaque URLs retain kind unknown.
-Confirmed processed episodes require a known RAR included in this run and an
-accepted Start response. REV-only additions and unknown file types do not
-produce confirmed processed episode references.
-
-Before accepted Start, processedAt is null and processedEpisodes is empty.
-Successful Start records its timestamp and versionKey/season/episode references.
-This means **workflow started**, not download completed. A successful Create
-followed by failed Start keeps workflowId, failed status and no confirmed
-episodes. Original responses remain available for future package recovery.
-
-counts.submittedEpisodes counts unique episodes; submittedEpisodeVersions
-counts episode/version pairs. E02 in both 1080p and 2160p counts as one and two
-respectively. Counts describe this run's selection; progress and API exchanges
-describe the outcome.
-
-Follow exchange metadata also records the actual taskflowBaseUrl and
-integrationId. Administrative tokens and API keys are not added.
-
-## La famiglia Panini operator trial
-
-1. Reload the extension and source page, then validate the series and season.
-2. Select versions, preset and hosts; enable Segui stagione.
-3. Confirm versions and click Quick Workflow once.
-4. After accepted Start, open Log JSON. The collapsed **Segui · episodi e impostazioni**
-   section shows the same data stored in the history file.
-5. The supplied 27 links contain 9 RAR + 5 REV for E01 and 8 RAR + 5 REV for E02.
-   For a single selected version, the result confirms two processed episodes.
-6. Keep the history file. The next manual run still subtracts exact URLs from
-   every successfully started Follow workflow.
-
-Episode identity enriches the log only; subtraction still uses exact URLs.
-Normal logs have no followRun section. Earlier Follow logs remain readable for
-URL history without migration.
-
-The JSON example contains **simulated** URLs, identifiers and Start responses,
-generated by the same program functions. It represents no real submission and
-must not be copied into the log directory. Its runId/fileName identify it as
-EXAMPLE-NOT-EXECUTED.
+The ordinary Quick Workflow log may still expose the legacy diagnostic `followRun` section, but it is not remote Follow state.

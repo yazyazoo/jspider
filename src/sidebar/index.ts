@@ -508,6 +508,7 @@ function renderFollowOutboxes(): void {
     if(action){
       const button=document.createElement('button');button.type='button';button.className='secondary';
       button.textContent=action==='retryStart'?'Riprova Start':'Riprova registrazione TCS';
+      button.setAttribute('aria-label',`${button.textContent}: ${item.fileName}`);
       button.disabled=followOutboxBusy!==null;
       button.addEventListener('click',()=>{
         if(followOutboxBusy)return;
@@ -1051,11 +1052,15 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
     const url = new URL(baseUrl);
     const originPattern = `${url.protocol}//${url.hostname}/*`;
     const origins = visibleSettings.taskflowToken.trim() ? [originPattern] : [];
-    if (visibleSettings.tcsFollowBaseUrl.trim()) origins.push(tcsFollowOriginPattern(visibleSettings.tcsFollowBaseUrl));
+    const followToken = input('tcs-follow-token').value.trim();
+    const followUrl = visibleSettings.tcsFollowBaseUrl.trim();
+    const followUrlChanged = followUrl !== (settings?.tcsFollowBaseUrl ?? '').trim();
+    if (followUrl && (followToken || (followUrlChanged && settings?.tcsFollowConfigured))) {
+      origins.push(tcsFollowOriginPattern(followUrl));
+    }
     if (origins.length && !await chrome.permissions.request({origins: [...new Set(origins)]})) {
       throw new Error('Permesso di collegamento al servizio non concesso.');
     }
-    const followToken = input('tcs-follow-token').value.trim();
     const patch: Record<string, unknown> = {
       ...(followToken ? {tcsFollowToken: followToken} : {}),
       ...visibleSettings, taskflowBaseUrl: baseUrl,
@@ -1065,6 +1070,10 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
       _logDirectory: input('log-directory-config').value,
     };
     applySettingsSummary(await background<SettingsSummary>('settings.save', { settings: patch }));
+    invalidateFollowPreparation();
+    try { await refreshFollowCapabilities(); }
+    catch { followCapabilities = null; }
+    renderCreateState();
     settingsFeedback('Impostazioni salvate in config.local.json e sincronizzate con il browser.');
     void loadCatalog().catch(() => undefined);
     void logDirectorySettings.refresh().catch(() => undefined);

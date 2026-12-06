@@ -342,3 +342,29 @@ The same checkboxes appear in Global Search’s **Siti** section for Card and Ta
 
 ### Compare before creating a workflow
 In phase 2, **Confronta con altri siti** keeps your checked versions as the reference and finds alternatives for the same seasons and resolutions. It authorizes only the site thanks required to reveal matching articles' MediaInfo, potentially using site credits. Review the refreshed summary, apply improvements or adjust checks, then import the collection and finish the normal manual workflow in the same tab. Comparison starts no downloads or workflows. [Rules and stopping](global-search.md#comparing-the-sidebar-selection).
+
+## Remote TCS Follow
+
+This section supersedes the legacy local-log subtraction instructions. **Follow
+season** is available only when TCS Follow is configured, Autodownload is enabled,
+and the log folder is authorized. It works from both an article and Global Search;
+Global Search keeps each quality bound to its own article, version and landing.
+
+1. Select one 1080p release, or one 2160p plus one 1080p release. The qualities
+   must use distinct package names.
+2. Solve Keeplinks or Filecrypt once per version. JSpider stores only the first
+   resolved reusable landing in the outbox; article and landing are identical for
+   direct sites.
+3. Start Quick Workflow. JSpider performs Submission, Create and Start, and writes
+   two adjacent files: the ordinary `.json` log and its `.tcs.json` companion.
+4. JSpider registers the chain with TCS only after Start is confirmed. Later runs
+   are entirely remote: TCS rereads the landings, subtracts every previously
+   consumed RAR/REV URL, and creates one combined workflow containing the selected
+   quality packages.
+
+On failure use the action next to that exact outbox: **Retry Start** or **Retry TCS
+registration**. Recovery never repeats Submission or Create and does not use the
+TaskFlow WebUI. The TCS WebUI can pause or resume one chain with **Follow enabled**
+without changing **Notify daily**; **Remove Follow** deletes the chain. At the
+season finale TCS waits for Emby to confirm every episode in every selected quality
+before purging the chain.

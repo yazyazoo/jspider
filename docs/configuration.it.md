@@ -41,6 +41,9 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `amulePassword` | Password aMule in chiaro; gli spazi nella password vengono conservati |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |
+| `tcsFollowBaseUrl` | Origine HTTPS TCS che ospita `/follow-api/v1`, senza il suffisso API |
+| `tcsFollowToken` | Token Bearer dedicato alla registrazione Follow; mai scritto nei log |
+| `tcsFollowCollaborator` | Collaboratore TCS assegnato alla serie durante la prima registrazione |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
 
 I campi delle impostazioni, inclusi Emby, percorso log ed esecuzione protetta,
@@ -56,6 +59,15 @@ non viene mostrato un falso successo e Chromium non riceve i valori non salvati.
 Un JSON malformato viene segnalato; non viene sostituito con vecchi valori Chromium.
 Il browser può richiedere una nuova autorizzazione dopo una revoca o reinstallazione.
 
+La modalità Follow corrente è esclusivamente remota. Il salvataggio richiede il
+permesso host TCS soltanto quando viene fornito un nuovo token oppure quando cambia
+l'URL di una configurazione Follow già valida. Un salvataggio non correlato non
+richiede di nuovo il permesso per l'origine già configurata. Dopo il salvataggio
+JSpider ricarica immediatamente le capabilities: siti e tipi di landing non
+dichiarati da TCS restano disabilitati. Per abilitare **Segui stagione** servono
+anche Autodownload e una cartella log autorizzata, perché il companion `.tcs.json`
+è l'outbox durevole della registrazione.
+
 La ricerca Emby è in sola lettura, usa l’ID TMDB validato quando disponibile e
 passa a titolo/anno solo dopo la scelta esplicita del fallback.
 
@@ -69,7 +81,7 @@ passa a titolo/anno solo dopo la scelta esplicita del fallback.
 - I token TaskFlow ed Emby non vengono inseriti negli URL delle richieste né
   mostrati nel pannello di stato Emby. MDBList richiede la propria chiave nella
   query; JSpider la oscura nei messaggi di errore HTTP e di rete.
-- Usa endpoint HTTPS per TaskFlow ed Emby, così le credenziali sono cifrate
+- Usa endpoint HTTPS per TaskFlow, TCS Follow ed Emby, così le credenziali sono cifrate
   durante il transito.
 
 Non sostituire mai i segnaposto di `config.example.json` con credenziali reali.

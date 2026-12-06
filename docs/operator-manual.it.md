@@ -351,3 +351,30 @@ Gli stessi flag sono disponibili nello spoiler **Siti** della Ricerca globale, p
 
 ### Confrontare prima di creare il workflow
 Nella fase 2, **Confronta con altri siti** conserva le versioni spuntate come riferimento e cerca alternative per le stesse stagioni e risoluzioni. Autorizza solo i ringraziamenti necessari ai MediaInfo degli articoli corrispondenti, con eventuali crediti del sito. Valuta il riepilogo aggiornato, usa **Usa miglioramenti** oppure modifica i flag e premi **Importa nella raccolta**. Completa il workflow nella pagina JSpider della medesima scheda. Il confronto non avvia download o workflow. [Regole, limiti e interruzione](global-search.it.md#confrontare-le-versioni-della-sidebar).
+
+## Follow remoto TCS
+
+Questa sezione sostituisce le istruzioni legacy basate sulla sottrazione dei log
+locali. **Segui stagione** è disponibile soltanto con TCS Follow configurato,
+Autodownload attivo e cartella log autorizzata. Funziona sia dall'articolo sia
+dalla Ricerca globale; in quest'ultima ogni qualità conserva il proprio articolo,
+la propria versione e la propria landing.
+
+1. Seleziona una release 1080p oppure una coppia 2160p + 1080p. Le due qualità
+   devono avere nomi package distinti.
+2. Risolvi Keeplinks o Filecrypt una sola volta per versione. JSpider conserva
+   nell'outbox soltanto la prima landing risolta e riusabile; per i siti direct
+   articolo e landing coincidono.
+3. Avvia il Quick Workflow. JSpider esegue Submission, Create e Start e scrive
+   due file affiancati: il normale `.json` e il companion `.tcs.json`.
+4. Soltanto dopo lo Start confermato JSpider registra la catena in TCS. Da quel
+   momento i run successivi sono interamente remoti: TCS rilegge le landing,
+   sottrae tutti gli URL RAR/REV già consumati e crea un solo workflow combinato
+   con i package delle qualità selezionate.
+
+In caso di errore usa l'azione accanto allo specifico file outbox: **Riprova
+Start** o **Riprova registrazione TCS**. Il recupero non ripete mai Submission o
+Create e non richiede la WebUI TaskFlow. La WebUI TCS può sospendere o riattivare
+la singola catena con **Follow automatico** senza cambiare **Notifica giornalmente**;
+**Rimuovi Follow** elimina invece la catena. Al season finale TCS attende che Emby
+confermi tutti gli episodi in entrambe le qualità selezionate prima del purge.

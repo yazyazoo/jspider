@@ -39,6 +39,9 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
+| `tcsFollowBaseUrl` | HTTPS TCS origin hosting `/follow-api/v1`, without the API suffix |
+| `tcsFollowToken` | Dedicated Bearer token for Follow registration; never written to logs |
+| `tcsFollowCollaborator` | TCS collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
 
 All settings fields, including Emby, the log path and protected execution, read
@@ -53,6 +56,14 @@ A failed file write never reports success or mirrors unsaved values to Chromium.
 Malformed JSON is reported instead of reverting to stale Chromium values. The
 browser may require authorization again after revocation or reinstallation.
 
+The current Follow mode is remote-only. Saving requests the TCS host permission
+only when a new token is supplied or when the URL of an already valid Follow
+configuration changes. An unrelated settings save does not request the already
+configured origin again. JSpider refreshes capabilities immediately after a save;
+sites and delivery types not declared by TCS remain disabled. **Follow season**
+also requires Autodownload and an authorized log folder, because the `.tcs.json`
+companion is the durable registration outbox.
+
 Emby lookup is read-only, uses the validated TMDB ID when available, and falls
 back to title/year only after the explicit fallback choice.
 
@@ -66,7 +77,7 @@ back to title/year only after the explicit fallback choice.
 - TaskFlow and Emby tokens are not placed in request URLs or rendered in the
   Emby status panel. MDBList requires its key in the query string; JSpider
   redacts it from network and HTTP error messages.
-- Use HTTPS endpoints for TaskFlow and Emby so credentials are encrypted in
+- Use HTTPS endpoints for TaskFlow, TCS Follow and Emby so credentials are encrypted in
   transit.
 
 Never replace placeholders in `config.example.json` with real credentials.

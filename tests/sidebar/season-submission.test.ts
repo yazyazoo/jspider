@@ -7,6 +7,7 @@ let sent:Record<string,any>[]=[];
 let activeSnapshot:PageSnapshot;
 let pendingOutboxes:Record<string,any>[]=[];
 let releasePendingOutboxes:(()=>void)|null=null;
+let permissionRequest:ReturnType<typeof vi.fn>;
 beforeEach(async()=>{
  vi.resetModules();sent=[];pendingOutboxes=[];releasePendingOutboxes=null;document.documentElement.innerHTML=markup;
  const currentTestName=expect.getState().currentTestName??'';
@@ -25,7 +26,7 @@ beforeEach(async()=>{
  activeSnapshot=snapshot;
  const settings={taskflowBaseUrl:'https://taskflow.example',taskflowToken:'test',tmdbCredential:'test',omdbApiKey:'',mdblistApiKey:'',prowlarrBaseUrl:'',prowlarrApiKey:'',amuleBaseUrl:'',amulePassword:'',embyBaseUrl:'',embyToken:'',logDirectoryConfig:'',configFileLinked:true,protectedExecution:false,taskflowConfigured:true,tmdbConfigured:true,omdbConfigured:false,mdblistConfigured:false,embyConfigured:false,tcsFollowConfigured:true,tcsFollowBaseUrl:'https://tcs.example',tcsFollowCollaborator:''};
  vi.stubGlobal('chrome',{runtime:{getURL:(p:string)=>'chrome-extension://qa/'+p,sendMessage:vi.fn(async(m:Record<string,any>)=>{
-  sent.push(m);if(m.action==='settings.get')return {ok:true,data:settings};
+  sent.push(m);if(m.action==='settings.get'||m.action==='settings.save')return {ok:true,data:settings};
   if(m.action==='page.forward')return {ok:true,data:activeSnapshot};
   if(m.action==='taskflow.catalog')return {ok:true,data:{presets:[{code:'default-with-cleanup',name:'Default w/cleanup',tasks:['tmdb','unrar'],cleanupOnSuccess:true}]}};
   if(m.action==='tmdb.search')return {ok:true,data:{method:'imdb',candidates:[{id:1,title:'Series',year:'2025',mediaKind:'tv',overview:'Series overview',poster:'',voteAverage:null,voteCount:0,url:'https://www.themoviedb.org/tv/1',imdbUrl:''}]}};
@@ -40,7 +41,7 @@ beforeEach(async()=>{
   if(m.action==='taskflow.quickWorkflow'&&currentTestName.includes('never directs remote Follow recovery'))return {ok:true,data:{submissionOnly:false,submission:{outcomes:[]},createdWorkflow:{id:'wf-failed'},startedWorkflow:null,startError:{message:'timeout'},followOutbox:{fileName:'failed.tcs.json',document:{state:'start_uncertain'}}}};
   if(m.action==='taskflow.quickWorkflow'||m.action==='taskflow.loadPackages')return {ok:false,error:{message:'Captured workflow'}};
   return {ok:true,data:null};
- })},tabs:{create:vi.fn(async()=>({id:9}))},storage:{local:{get:async()=>({}),set:async()=>{}},onChanged:{addListener:vi.fn()}},permissions:{contains:async()=>true,request:async()=>true}});
+ })},tabs:{create:vi.fn(async()=>({id:9}))},storage:{local:{get:async()=>({}),set:async()=>{}},onChanged:{addListener:vi.fn()}},permissions:{contains:async()=>true,request:permissionRequest=vi.fn(async()=>true)}});
  if(currentTestName.includes('ignores a collector landing')){
   const {CollectorUnlockController}=await import('../../src/sidebar/collector-unlock');
   vi.spyOn(CollectorUnlockController.prototype,'resolvedDeliveryPath').mockImplementation((_identity,_key,submittedLinks)=>
@@ -153,9 +154,22 @@ it('renders every incomplete outbox and retries only the explicitly selected fil
  ]);
  const buttons=[...document.querySelectorAll<HTMLButtonElement>('[data-follow-outbox] button')];
  expect(buttons.map(button=>button.textContent)).toEqual(['Riprova Start','Riprova registrazione TCS']);
+ expect(buttons.map(button=>button.getAttribute('aria-label'))).toEqual([
+  expect.stringContaining('first.tcs.json'),expect.stringContaining('second.tcs.json'),
+ ]);
  buttons[1]!.click();
  await vi.waitFor(()=>expect(sent.find(message=>message.action==='taskflow.follow.retryRegistration')).toMatchObject({fileName:'second.tcs.json'}));
  expect(sent.some(message=>message.action==='taskflow.follow.retryStart')).toBe(false);
+});
+
+it('saves unrelated settings without requesting the already configured TCS origin and refreshes capabilities',async()=>{
+ const before=sent.filter(message=>message.action==='taskflow.follow.capabilities').length;
+ permissionRequest.mockClear();
+ const form=document.getElementById('settings-form') as HTMLFormElement;
+ form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+ await vi.waitFor(()=>expect(sent.filter(message=>message.action==='taskflow.follow.capabilities').length).toBeGreaterThan(before));
+ const requested=permissionRequest.mock.calls.flatMap(call=>call[0]?.origins??[]);
+ expect(requested).not.toContain('https://tcs.example/*');
 });
 
 it('never directs remote Follow recovery to the TaskFlow WebUI',async()=>{

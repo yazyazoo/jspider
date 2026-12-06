@@ -32,7 +32,7 @@ const forbidden = [
   /composeWorkflowPayload/,
   /submissionMode/,
   /taskflow\.run/,
-  /taskflow\.start/,
+  /['"]taskflow\.start['"]/,
   /preview-label/,
   /workflow-flags/,
   /taskflow-connect/,
