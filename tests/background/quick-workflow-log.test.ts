@@ -172,7 +172,7 @@ describe('QuickWorkflowLogStore', () => {
     const storage = memoryStorage();
     const written: QuickWorkflowLogDocument[] = [];
     const store = new QuickWorkflowLogStore(storage, () => '2026-12-05T12:00:00.000Z', undefined, {
-      async write(document) { written.push(structuredClone(document)); },
+      async write(document) { written.push(structuredClone(document)); return true; },
     });
     const registrationId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
     const runId = await store.start('Show', sourceUrl, undefined, undefined, undefined, registrationId);
@@ -184,6 +184,13 @@ describe('QuickWorkflowLogStore', () => {
     });
     const failedRun = await failing.start('Show', sourceUrl);
     await expect(failing.persistHistory(failedRun)).rejects.toThrow('disk full');
+
+    const unavailable = new QuickWorkflowLogStore(storage, undefined, undefined, {
+      async write() { return false; },
+    });
+    const unavailableRun = await unavailable.start('Show', sourceUrl);
+    await expect(unavailable.persistHistory(unavailableRun))
+      .rejects.toThrow('Persistenza del log TCS Follow non riuscita.');
   });
 
   it('does not block Quick Workflow when a filesystem write never settles', async () => {

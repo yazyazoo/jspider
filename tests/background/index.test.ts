@@ -389,13 +389,19 @@ describe('background Quick Workflow log actions', () => {
 
   it('blocks remote Follow before Submission when the paired log cannot be persisted', async () => {
     const { QuickWorkflowFileWriter } = await import('../../src/background/log-directory');
-    vi.spyOn(QuickWorkflowFileWriter.prototype, 'write').mockRejectedValue(new Error('disk full'));
+    vi.spyOn(QuickWorkflowFileWriter.prototype, 'write').mockResolvedValue(false);
     const { TaskFlowClient } = await import('../../src/background/taskflow-client');
     const submit = vi.spyOn(TaskFlowClient.prototype, 'submitPackages');
+    const create = vi.spyOn(TaskFlowClient.prototype, 'createWorkflow');
+    const start = vi.spyOn(TaskFlowClient.prototype, 'startWorkflow');
 
     await expect(send('taskflow.quickWorkflow', remoteQuickWorkflowData()))
-      .resolves.toMatchObject({ ok: false, error: { message: 'disk full' } });
+      .resolves.toMatchObject({
+        ok: false, error: { message: 'Persistenza del log TCS Follow non riuscita.' },
+      });
     expect(submit).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('loads episode one for a selected Emby season', async () => {
