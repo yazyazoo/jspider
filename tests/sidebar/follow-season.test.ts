@@ -65,6 +65,18 @@ describe('remote Follow preparation', () => {
       capabilities:{sites:[{siteId:'site-a',deliveryTypes:['direct']}]},
     })).rejects.toThrow('compatibile');
   });
+
+  it('rejects duplicate package names before the first workflow is created', async () => {
+    const duplicated = variant('four', 2160);
+    await expect(buildRemoteFollowPreparation({
+      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      variants:[duplicated,{...variant('full',1080),packageName:duplicated.packageName}],hosts:['terabytez.org'],
+      selections:[
+        {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'direct',entryUrl:'https://a.example/show',lastUnlockedUrl:'https://a.example/show'}},
+        {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
+      ],capabilities:{sites:[{siteId:'site-a',deliveryTypes:['direct']},{siteId:'site-b',deliveryTypes:['direct']}]},
+    })).rejects.toThrow(/package/i);
+  });
 });
 
 describe('remote Follow outbox actions', () => {

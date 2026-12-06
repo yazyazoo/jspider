@@ -106,12 +106,14 @@ export async function buildRemoteFollowPreparation(
       && candidate.articleUrl === new URL(selection.articleUrl).toString()
       && candidate.versions.some(version => version.sourceVariantKey === selection.sourceVariantKey));
     if (!source) throw new Error('Provenienza Follow non coerente.');
+    const packageName = variant.packageName.trim();
+    if (!packageName) throw new Error('Nome package Follow mancante.');
     return {
       key: variant.key,
       sourceId: source.sourceId,
       sourceVariantKey: selection.sourceVariantKey,
       quality: selection.quality,
-      packageName: variant.packageName,
+      packageName,
       technical: {
         resolution: variant.technical.resolution!,
         codec: variant.technical.codec,
@@ -119,6 +121,9 @@ export async function buildRemoteFollowPreparation(
       },
     };
   });
+  if (new Set(versions.map(version => version.packageName)).size !== versions.length) {
+    throw new Error('Le qualità Follow devono avere nomi package distinti.');
+  }
   return {
     registrationId: input.registrationId,
     sources,

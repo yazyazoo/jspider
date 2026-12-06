@@ -63,7 +63,7 @@ describe('TCS Follow transport', () => {
   it('replays the exact registration ID and only accepts a matching root', async () => {
     const api = client();
     for (const status of [201, 200]) {
-      const body = {rootWorkflowId: 'root-1', created: status === 201, followEnabled: true};
+      const body = {rootWorkflowId: 'root-1', created: status === 201, followEnabled: status === 201};
       send.mockResolvedValueOnce(Response.json({...body, debug: token}, {status}));
       expect(await api.register(request, id)).toEqual(body);
     }

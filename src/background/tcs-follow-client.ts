@@ -93,10 +93,11 @@ export class TcsFollowClient {
       method: 'POST', headers: {'Content-Type': 'application/json', 'Idempotency-Key': registrationId}, body: payload,
     });
     if (!isRecord(body) || body.rootWorkflowId !== request.workflowId ||
-        body.created !== (status === 201) || body.followEnabled !== true) {
+        body.created !== (status === 201) || typeof body.followEnabled !== 'boolean'
+        || (status === 201 && body.followEnabled !== true)) {
       throw new TcsFollowError('invalid_response', status);
     }
-    return {rootWorkflowId: request.workflowId, created: status === 201, followEnabled: true};
+    return {rootWorkflowId: request.workflowId, created: status === 201, followEnabled: body.followEnabled};
   }
 
   async #request(path: string, init: RequestInit = {}): Promise<{status: number; body: unknown}> {
