@@ -409,6 +409,123 @@ describe('background Quick Workflow log actions', () => {
     expect(paths.filter(path => path.endsWith('/follow-api/v1/follows'))).toHaveLength(2);
   });
 
+  it('checkpoints Follow after Create when outbox preparation fails and recovers without another Submission or Create', async () => {
+    const files = new Map<string, string>();
+    let rejectOutbox = true;
+    logDirectoryHandle = {
+      name: 'logs',
+      async queryPermission() { return 'granted' as PermissionState; },
+      async *entries() { for (const name of files.keys()) yield [name, { kind: 'file', name }]; },
+      async getFileHandle(name: string, options?: { create?: boolean }) {
+        if (rejectOutbox && name.includes('.tcs.json')) throw new Error('outbox unavailable');
+        if (!files.has(name) && !options?.create) throw new DOMException('missing', 'NotFoundError');
+        if (!files.has(name)) files.set(name, '');
+        return {
+          async getFile() { return { async text() { return files.get(name) ?? ''; } }; },
+          async createWritable() {
+            let next = '';
+            return { async write(value: string) { next = value; }, async close() { files.set(name, next); } };
+          },
+        };
+      },
+      async removeEntry(name: string) { files.delete(name); },
+    };
+    const paths: string[] = [];
+    vi.mocked(fetch).mockImplementation(async request => {
+      const outbound = request instanceof Request ? request : new Request(request);
+      const url = new URL(outbound.url); paths.push(`${outbound.method} ${url.pathname}`);
+      if (outbound.url === 'chrome-extension://jspider/config.local.json') return json({
+        taskflowBaseUrl: 'https://taskflow.example', taskflowToken: 'task-token',
+        tcsFollowBaseUrl: 'https://tcs.example', tcsFollowToken: 'tcs-token',
+      });
+      if (url.pathname.endsWith('/api/v1/integrations')) return json([{id:'jd',type:'jdownloader',enabled:true}]);
+      if (url.pathname.endsWith('/submission')) return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
+      if (url.pathname.endsWith('/api/v1/workflows')) return json({id:'workflow-checkpoint',status:'created'},201);
+      if (url.pathname.endsWith('/api/v1/workflows/workflow-checkpoint')) return json({id:'workflow-checkpoint',status:'created'});
+      if (url.pathname.endsWith('/api/v1/workflows/workflow-checkpoint/start')) return json({id:'workflow-checkpoint',status:'waiting_packages',started_at:'2026-12-05T12:00:00.000Z'});
+      if (url.pathname.endsWith('/follow-api/v1/follows')) return json({rootWorkflowId:'workflow-checkpoint',created:true,followEnabled:true},201);
+      return json({},404);
+    });
+
+    const first = await send('taskflow.quickWorkflow', remoteQuickWorkflowData());
+    expect(first).toMatchObject({ok:true,data:{
+      createdWorkflow:{id:'workflow-checkpoint'},startedWorkflow:null,
+      followCheckpoint:{state:'preparation_pending',registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa'},
+    }});
+    expect(paths.filter(path=>path.endsWith('/submission'))).toHaveLength(1);
+    expect(paths.filter(path=>path==='POST /api/v1/workflows')).toHaveLength(1);
+    expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(0);
+    const persisted = JSON.stringify(values['jspider.remoteFollowCheckpoints.v1']);
+    expect(persisted).not.toContain('task-token');
+    expect(persisted).not.toContain('tcs-token');
+    expect(persisted).not.toContain('Authorization');
+    const pending = await send('taskflow.follow.pending') as {ok:boolean;data:Array<Record<string,unknown>>};
+    expect(pending.data).toEqual([expect.objectContaining({
+      kind:'checkpoint',state:'preparation_pending',fileName:expect.stringMatching(/\.tcs\.json$/),
+      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',
+    })]);
+    expect(JSON.stringify(pending.data)).not.toContain('https://');
+
+    rejectOutbox = false;
+    const item = pending.data[0]!;
+    await expect(send('taskflow.follow.retryPreparation', {
+      registrationId:item.registrationId,fileName:item.fileName,
+    })).resolves.toMatchObject({ok:true,data:{state:'registered'}});
+    expect(paths.filter(path=>path.endsWith('/submission'))).toHaveLength(1);
+    expect(paths.filter(path=>path==='POST /api/v1/workflows')).toHaveLength(1);
+    expect(paths.filter(path=>path==='GET /api/v1/workflows/workflow-checkpoint')).toHaveLength(1);
+    expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(1);
+    expect(paths.filter(path=>path.endsWith('/follow-api/v1/follows'))).toHaveLength(1);
+    expect(JSON.stringify(values['jspider.remoteFollowCheckpoints.v1'])).not.toContain('8f29f506');
+  });
+
+  it('recovers a checkpoint whose TaskFlow workflow already started using only GET and TCS', async () => {
+    const registrationId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
+    const pairedLogFileName = '2026-12-05_follow_show.json';
+    const sourceId = 'a'.repeat(64);
+    values['jspider.remoteFollowCheckpoints.v1'] = {schemaVersion:1,entries:{[registrationId]:{
+      schemaVersion:1,kind:'remote-follow-preparation',registrationId,pairedLogFileName,
+      workflowId:'workflow-started',draft:{
+        show:{tmdbId:12345,title:'Show',season:2},tcs:{},
+        sources:[{sourceId,siteId:'titanhd',articleUrl:'https://titanhd.space/catalogo/11218',versions:[{sourceVariantKey:'1080p',deliveryPaths:[{type:'direct',entryUrl:'https://titanhd.space/catalogo/11218',lastUnlockedUrl:'https://titanhd.space/catalogo/11218'}]}]}],
+        selection:{hosts:['terabytez.org'],versions:[{key:'1080p',sourceId,sourceVariantKey:'1080p',quality:'1080p',packageName:'Show S02 1080p'}]},
+        submittedLinks:['https://terabytez.org/a/show.part1.rar'],
+      },
+    }}};
+    const files = new Map([[pairedLogFileName,JSON.stringify({fileName:pairedLogFileName,runId:registrationId})]]);
+    logDirectoryHandle = {
+      async queryPermission(){return 'granted';}, async *entries(){for(const name of files.keys())yield[name,{kind:'file',name}];},
+      async getFileHandle(name:string,options?:{create?:boolean}){if(!files.has(name)&&!options?.create)throw new DOMException('missing','NotFoundError');if(!files.has(name))files.set(name,'');return{async getFile(){return{async text(){return files.get(name)??'';}};},async createWritable(){let next='';return{async write(value:string){next=value;},async close(){files.set(name,next);}};}};},
+      async removeEntry(name:string){files.delete(name);},
+    };
+    const paths:string[]=[];
+    vi.mocked(fetch).mockImplementation(async request=>{const outbound=request instanceof Request?request:new Request(request);const url=new URL(outbound.url);paths.push(`${outbound.method} ${url.pathname}`);
+      if(outbound.url==='chrome-extension://jspider/config.local.json')return json({taskflowBaseUrl:'https://taskflow.example',taskflowToken:'task-token',tcsFollowBaseUrl:'https://tcs.example',tcsFollowToken:'tcs-token'});
+      if(url.pathname.endsWith('/api/v1/workflows/workflow-started'))return json({id:'workflow-started',status:'waiting_packages',started_at:'2026-12-05T12:00:00.000Z'});
+      if(url.pathname.endsWith('/follow-api/v1/follows'))return json({rootWorkflowId:'workflow-started',created:true,followEnabled:true},201);
+      return json({},404);
+    });
+    await expect(send('taskflow.follow.retryPreparation',{registrationId,fileName:'2026-12-05_follow_show.tcs.json'}))
+      .resolves.toMatchObject({ok:true,data:{state:'registered'}});
+    expect(paths).toEqual([
+      'GET /config.local.json','GET /api/v1/workflows/workflow-started','POST /follow-api/v1/follows',
+    ]);
+  });
+
+  it('lists malformed checkpoint data as manual action without reflecting secret fields', async () => {
+    values['jspider.remoteFollowCheckpoints.v1'] = {schemaVersion:1,entries:{
+      'not-a-safe-id':{token:'do-not-reflect',headers:{Authorization:'secret'},cookie:'secret'},
+    }};
+    logDirectoryHandle = {async queryPermission(){return 'granted';},async *entries(){}};
+    const pending = await send('taskflow.follow.pending') as {ok:boolean;data:unknown};
+    expect(pending).toEqual({ok:true,data:[{
+      kind:'checkpoint',checkpointId:'invalid-1',registrationId:null,fileName:null,
+      workflowId:null,state:'manual_action_required',chain:null,
+    }]});
+    expect(JSON.stringify(pending)).not.toContain('do-not-reflect');
+    expect(JSON.stringify(pending)).not.toContain('secret');
+  });
+
   it('blocks remote Follow before Submission when the paired log cannot be persisted', async () => {
     const { QuickWorkflowFileWriter } = await import('../../src/background/log-directory');
     vi.spyOn(QuickWorkflowFileWriter.prototype, 'write').mockResolvedValue(false);

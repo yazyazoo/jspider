@@ -140,7 +140,13 @@ type PendingFollowOutbox = {
     draft: {workflowId: string; show: {tmdbId: number; season: number}; sources:Array<{sourceId:string}>;selection: {hosts: Array<'filestore.me' | 'terabytez.org'>;versions:Array<{quality:string}>}};
   };
 };
-let pendingFollowOutboxes: PendingFollowOutbox[] = [];
+type PendingFollowCheckpoint = {
+  kind:'checkpoint';checkpointId:string;registrationId:string|null;fileName:string|null;
+  workflowId:string|null;state:'preparation_pending'|'manual_action_required';
+  chain:null|{tmdbId:number;season:number;hosts:Array<'filestore.me'|'terabytez.org'>;qualities:string[];sourceVersions:Array<{sourceId:string;sourceVariantKey:string}>};
+};
+type PendingFollowItem = PendingFollowOutbox | PendingFollowCheckpoint;
+let pendingFollowOutboxes: PendingFollowItem[] = [];
 let followOutboxesLoaded = false;
 let followOutboxBusy: string | null = null;
 const tmdbResultGate = new LatestResultGate();
@@ -154,6 +160,12 @@ type QuickResult = {
   startedWorkflow: { status?: string } | null;
   startError: { message?: string } | null;
   followOutbox?: { fileName: string; document: { state: string } };
+  followCheckpoint?: {
+    state: 'preparation_pending';
+    registrationId: string;
+    fileName: string;
+    workflowId: string;
+  };
 };
 const quickRetry = new QuickWorkflowRetry<QuickResult>(
   (request, failure) => executeWorkflow('taskflow.quickWorkflow', request, failure),
@@ -370,7 +382,9 @@ function currentFollowSignature(): string {
     tcsConfigured: settings?.tcsFollowConfigured,
     capabilities: followCapabilities,
     followOutboxesLoaded,
-    pending: pendingFollowOutboxes.map(outbox=>[outbox.fileName,outbox.document.state]),
+    pending: pendingFollowOutboxes.map(item=>'document' in item
+      ?[item.fileName,item.document.state]
+      :[item.fileName,item.registrationId,item.state]),
     title: input('title').value,
   });
 }
@@ -380,6 +394,20 @@ function invalidateFollowPreparation(): void {
   followPreparation = null;
   followPreparationPending = false;
   followPreparationError = null;
+}
+
+function pendingMatchesRemoteFollow(
+  item: PendingFollowItem,
+  chain: {tmdbId:number;season:number;hosts:readonly ('filestore.me'|'terabytez.org')[];qualities:string[];sourceVersions:Array<{sourceId:string;sourceVariantKey:string}>},
+): boolean {
+  if ('document' in item) return sameRemoteFollowChain(item.document, chain);
+  if (!item.chain) return false;
+  return sameRemoteFollowChain({draft:{
+    show:{tmdbId:item.chain.tmdbId,season:item.chain.season},
+    selection:{hosts:item.chain.hosts,versions:item.chain.sourceVersions.map((version,index)=>({
+      ...version,quality:item.chain!.qualities[index]??'',
+    }))},
+  }},chain);
 }
 
 function syncFollowDependencies(): void {
@@ -477,13 +505,14 @@ async function refreshFollowPreparation(): Promise<RemoteFollowPreparation | nul
       season:availability.season,variants,hosts:selectedHosts(),
       selections:await followSourceSelections(variants),capabilities:followCapabilities,
     });
-    if(pendingFollowOutboxes.some(outbox=>sameRemoteFollowChain(outbox.document,{
+    const chain={
       tmdbId:result.show.tmdbId,season:result.show.season,hosts:result.selection.hosts,
       qualities:result.selection.versions.map(version=>version.quality),
       sourceVersions:result.selection.versions.map(version=>({
         sourceId:version.sourceId,sourceVariantKey:version.sourceVariantKey,
       })),
-    })))throw new Error('Esiste già un’outbox incompleta per questa catena Follow.');
+    };
+    if(pendingFollowOutboxes.some(item=>pendingMatchesRemoteFollow(item,chain)))throw new Error('Esiste già un’outbox incompleta per questa catena Follow.');
     if(revision!==followPreparationRevision)return null;
     followPreparation=result;return result;
   } catch(reason) {
@@ -500,6 +529,33 @@ function renderFollowOutboxes(): void {
   container.replaceChildren();
   container.hidden=pendingFollowOutboxes.length===0;
   for(const item of pendingFollowOutboxes){
+    if(!('document' in item)){
+      const row=document.createElement('article');row.className='follow-outbox';row.dataset.followCheckpoint=item.checkpointId;
+      const summary=document.createElement('p');
+      summary.textContent=item.state==='preparation_pending'
+        ?`${item.fileName} · workflow ${item.workflowId} · preparazione_incompleta`
+        :'Checkpoint Follow non valido · intervento manuale richiesto';
+      row.append(summary);
+      if(item.state==='preparation_pending'&&item.registrationId&&item.fileName){
+        const button=document.createElement('button');button.type='button';button.className='secondary';
+        button.textContent='Riprova preparazione Follow';
+        button.setAttribute('aria-label',`${button.textContent}: ${item.fileName} · ${item.registrationId}`);
+        button.disabled=followOutboxBusy!==null;
+        button.addEventListener('click',()=>{
+          if(followOutboxBusy)return;
+          followOutboxBusy=item.registrationId!;renderFollowOutboxes();
+          void background('taskflow.follow.retryPreparation',{fileName:item.fileName,registrationId:item.registrationId})
+            .then(()=>refreshFollowOutboxes())
+            .catch(()=>status('Recupero preparazione TCS Follow non riuscito.',true))
+            .finally(()=>{followOutboxBusy=null;renderFollowOutboxes();});
+        });
+        row.append(button);
+      }else{
+        const note=document.createElement('p');note.className='muted small';
+        note.textContent='Il checkpoint non è utilizzabile automaticamente.';row.append(note);
+      }
+      container.append(row);continue;
+    }
     const row=document.createElement('article');row.className='follow-outbox';row.dataset.followOutbox=item.fileName;
     const summary=document.createElement('p');
     summary.textContent=`${item.fileName} · workflow ${item.document.draft.workflowId} · ${item.document.state}`;
@@ -529,7 +585,7 @@ function renderFollowOutboxes(): void {
 }
 
 async function refreshFollowOutboxes(): Promise<void> {
-  const outboxes=await background<PendingFollowOutbox[]>('taskflow.follow.pending');
+  const outboxes=await background<PendingFollowItem[]>('taskflow.follow.pending');
   pendingFollowOutboxes=outboxes;
   followOutboxesLoaded=true;
   renderFollowOutboxes();
@@ -1095,13 +1151,15 @@ function reportQuickResult(result: QuickResult): void {
   }
   if (!result.createdWorkflow) throw new Error('TaskFlow non ha restituito il workflow creato.');
   if (result.startError) {
-    status(result.followOutbox
-      ? `Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito. Usa Riprova Start nell’outbox Follow.`
-      : `Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito: ${result.startError.message ?? 'errore'}. Aprilo nella WebUI e riprova soltanto Start, senza reinviare i package.`, true);
+    status(result.followCheckpoint
+      ? `Workflow ${result.createdWorkflow.id} creato. Preparazione Follow incompleta: usa Riprova preparazione Follow.`
+      : result.followOutbox
+        ? `Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito. Usa Riprova Start nell’outbox Follow.`
+        : `Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito: ${result.startError.message ?? 'errore'}. Aprilo nella WebUI e riprova soltanto Start, senza reinviare i package.`, true);
   } else {
     status(`Workflow ${result.createdWorkflow.id} creato e avviato · stato ${result.startedWorkflow?.status ?? 'accettato'}.`);
   }
-  if (result.followOutbox) void refreshFollowOutboxes();
+  if (result.followOutbox || result.followCheckpoint) void refreshFollowOutboxes();
 }
 
 element('quick-workflow-resume').addEventListener('click', () => {

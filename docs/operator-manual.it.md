@@ -372,8 +372,8 @@ la propria versione e la propria landing.
    sottrae tutti gli URL RAR/REV già consumati e crea un solo workflow combinato
    con i package delle qualità selezionate.
 
-In caso di errore usa l'azione accanto allo specifico file outbox: **Riprova
-Start** o **Riprova registrazione TCS**. Il recupero non ripete mai Submission o
+In caso di errore usa l'azione accanto allo specifico file: **Riprova
+preparazione Follow**, **Riprova Start** o **Riprova registrazione TCS**. Il recupero non ripete mai Submission o
 Create e non richiede la WebUI TaskFlow. La WebUI TCS può sospendere o riattivare
 la singola catena con **Follow automatico** senza cambiare **Notifica giornalmente**;
 **Rimuovi Follow** elimina invece la catena. Al season finale TCS attende che Emby

@@ -18,6 +18,10 @@ beforeEach(async()=>{
   {fileName:'second.tcs.json',document:{state:'pending',draft:{workflowId:'wf-2',show:{tmdbId:1,season:3},selection:{hosts:['terabytez.org']}}}},
   {fileName:'third.tcs.json',document:{state:'conflict',draft:{workflowId:'wf-3',show:{tmdbId:1,season:4},selection:{hosts:['terabytez.org']}}}},
  ];
+ if(currentTestName.includes('renders checkpoint recovery'))pendingOutboxes=[
+  {kind:'checkpoint',checkpointId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',fileName:'failed.tcs.json',workflowId:'wf-created',state:'preparation_pending',chain:{tmdbId:1,season:2,hosts:['terabytez.org'],qualities:['1080p'],sourceVersions:[{sourceId:'a'.repeat(64),sourceVariantKey:'1080p'}]}},
+  {kind:'checkpoint',checkpointId:'f3331e7a-18d2-48bd-a6fe-ad3a4d4ab901',registrationId:'f3331e7a-18d2-48bd-a6fe-ad3a4d4ab901',fileName:'other.tcs.json',workflowId:'wf-other',state:'preparation_pending',chain:{tmdbId:2,season:3,hosts:['terabytez.org'],qualities:['1080p'],sourceVersions:[{sourceId:'b'.repeat(64),sourceVariantKey:'1080p'}]}},
+ ];
  const variants=[1,2].flatMap(season=>[2160,1080].map(resolution=>({season,key:'s'+season+'-'+resolution,packageName:'Series S0'+season+' '+resolution,password:'',links:[
   'https://terabytez.org/abcdefghijkl/SeriesS0'+season+'-'+resolution+'.rar',
   ...(currentTestName.includes('ignores a collector landing')?['https://filestore.me/abcdefghijkl/SeriesS0'+season+'-'+resolution+'.rar']:[]),
@@ -37,7 +41,7 @@ beforeEach(async()=>{
    releasePendingOutboxes=()=>resolve({ok:true,data:pendingOutboxes});
   });
   if(m.action==='taskflow.follow.pending')return {ok:true,data:pendingOutboxes};
-  if(m.action==='taskflow.follow.retryStart'||m.action==='taskflow.follow.retryRegistration')return {ok:true,data:{state:'registered'}};
+  if(m.action==='taskflow.follow.retryStart'||m.action==='taskflow.follow.retryRegistration'||m.action==='taskflow.follow.retryPreparation')return {ok:true,data:{state:'registered'}};
   if(m.action==='taskflow.quickWorkflow'&&currentTestName.includes('never directs remote Follow recovery'))return {ok:true,data:{submissionOnly:false,submission:{outcomes:[]},createdWorkflow:{id:'wf-failed'},startedWorkflow:null,startError:{message:'timeout'},followOutbox:{fileName:'failed.tcs.json',document:{state:'start_uncertain'}}}};
   if(m.action==='taskflow.quickWorkflow'||m.action==='taskflow.loadPackages')return {ok:false,error:{message:'Captured workflow'}};
   return {ok:true,data:null};
@@ -180,6 +184,27 @@ it('never directs remote Follow recovery to the TaskFlow WebUI',async()=>{
  const state=document.getElementById('status')!;
  await vi.waitFor(()=>expect(state.textContent).toContain('Riprova Start'));
  expect(state.textContent).not.toContain('WebUI');
+});
+
+it('renders checkpoint recovery without exposing URLs or directing the operator to TaskFlow WebUI',async()=>{
+ const rows=()=>[...document.querySelectorAll<HTMLElement>('[data-follow-checkpoint]')];
+ await vi.waitFor(()=>expect(rows()).toHaveLength(2));
+ const row=rows()[0]!;
+ expect(row.textContent).toContain('failed.tcs.json');
+ expect(row.textContent).toContain('wf-created');
+ expect(row.textContent).not.toContain('http');
+ expect(row.textContent).not.toContain('WebUI');
+ const buttons=rows().map(item=>item.querySelector<HTMLButtonElement>('button')!);
+ const button=buttons[0]!;
+ expect(button.textContent).toBe('Riprova preparazione Follow');
+ expect(button.getAttribute('aria-label')).toContain('8f29f506-e4a1-4f85-bf30-7ad68994cafa');
+ button.click();
+ await vi.waitFor(()=>expect(sent.find(message=>message.action==='taskflow.follow.retryPreparation')).toMatchObject({
+  fileName:'failed.tcs.json',registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',
+ }));
+ expect(sent.some(message=>message.action==='taskflow.follow.retryStart')).toBe(false);
+ expect(sent.some(message=>message.action==='taskflow.follow.retryRegistration')).toBe(false);
+ expect(sent.filter(message=>message.action==='taskflow.follow.retryPreparation')).toHaveLength(1);
 });
 
 it('keeps 2160p and 1080p from different articles as two sources in one global Follow',async()=>{

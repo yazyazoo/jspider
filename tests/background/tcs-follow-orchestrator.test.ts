@@ -47,6 +47,7 @@ class MemoryStore implements FollowOutboxStore {
   async write(document: TcsFollowOutbox): Promise<void> {
     this.documents.set(fileName, structuredClone(document));
   }
+  async read(name: string) { return structuredClone(this.documents.get(name) ?? null); }
   async update(name: string, change: (current: TcsFollowOutbox) => TcsFollowOutbox | Promise<TcsFollowOutbox>) {
     const current = this.documents.get(name);
     if (!current) throw new Error('missing');
@@ -83,6 +84,26 @@ describe('TCS Follow recovery orchestrator', () => {
     expect(store.documents.get(fileName)).toMatchObject({
       state: 'awaiting_start', draft: { startAttempt: { status: 'requested', requestedAt: '2026-12-05T12:00:01.000Z' } },
     });
+  });
+
+  it('recovers checkpoint/outbox overlap by GETting and reusing the existing outbox', async () => {
+    const { store, taskflow, tcs, orchestrator } = setup();
+    const write = vi.spyOn(store, 'write');
+    await expect(orchestrator.retryPreparation(initial())).resolves.toMatchObject({state:'registered'});
+    expect(taskflow.getWorkflow).toHaveBeenCalledTimes(1);
+    expect(taskflow.startWorkflow).toHaveBeenCalledTimes(1);
+    expect(tcs.register).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('recovers an already-started checkpoint/outbox overlap with GET and TCS only', async () => {
+    const { taskflow, tcs, orchestrator } = setup({
+      id:'4469927',status:'waiting_packages',started_at:'2026-12-05T11:59:00.000Z',
+    });
+    await expect(orchestrator.retryPreparation(initial())).resolves.toMatchObject({state:'registered'});
+    expect(taskflow.getWorkflow).toHaveBeenCalledTimes(1);
+    expect(taskflow.startWorkflow).not.toHaveBeenCalled();
+    expect(tcs.register).toHaveBeenCalledTimes(1);
   });
 
   it.each(['awaiting_start', 'start_failed', 'start_uncertain'] as const)(

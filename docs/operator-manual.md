@@ -362,8 +362,8 @@ Global Search keeps each quality bound to its own article, version and landing.
    consumed RAR/REV URL, and creates one combined workflow containing the selected
    quality packages.
 
-On failure use the action next to that exact outbox: **Retry Start** or **Retry TCS
-registration**. Recovery never repeats Submission or Create and does not use the
+On failure use the action next to that exact file: **Retry Follow preparation**,
+**Retry Start** or **Retry TCS registration**. Recovery never repeats Submission or Create and does not use the
 TaskFlow WebUI. The TCS WebUI can pause or resume one chain with **Follow enabled**
 without changing **Notify daily**; **Remove Follow** deletes the chain. At the
 season finale TCS waits for Emby to confirm every episode in every selected quality

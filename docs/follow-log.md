@@ -17,6 +17,15 @@ The first is the ordinary Quick Workflow log. The second is the durable TCS outb
 
 The `.tcs.json` file is written after Create and before Start. `startAttempt: requested` is persisted immediately before the Start request; a failed write blocks Start. TCS registration begins only after confirmed Start.
 
+Before writing the outbox, JSpider also saves a versioned checkpoint in
+`chrome.storage.local`. It contains only the registration identity, the already
+persisted log filename, the created workflow and the validated Follow draft; it
+contains no tokens, headers, cookies or sessions. If outbox preparation fails
+after Create, Start remains blocked and the sidebar offers **Retry Follow
+preparation**. Recovery always GETs the workflow and may only write/recover the
+outbox, call Start when still required, and register with TCS. Submission and
+Create are never repeated.
+
 ## States and recovery
 
 | State | Action |
@@ -30,6 +39,10 @@ The `.tcs.json` file is written after Create and before Start. `startAttempt: re
 | `registered` | Follow chain registered |
 
 Recovery never repeats Submission or Create. Each incomplete outbox is listed separately and its filename is passed explicitly. The TaskFlow WebUI is not part of Follow recovery.
+Multiple incomplete checkpoints are also listed independently by file and
+`registrationId`. A malformed checkpoint requires manual action and never
+reflects its stored content. The checkpoint is removed once the outbox is
+authoritative or registration completes.
 
 ## Remote delta
 

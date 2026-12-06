@@ -26,6 +26,11 @@ import { TcsFollowClient } from './tcs-follow-client';
 import { TcsFollowOutboxStore } from './tcs-follow-outbox';
 import { TcsFollowOrchestrator } from './tcs-follow-orchestrator';
 import {
+  checkpointOutbox,
+  createRemoteFollowCheckpoint,
+  RemoteFollowCheckpointStore,
+} from './remote-follow-checkpoint';
+import {
   createTcsFollowOutbox,
   createTcsFollowOutboxFilename,
   type TcsFollowRegistrationDraft,
@@ -69,6 +74,10 @@ let filecrypt: FilecryptSessions | undefined;
 const logDirectory = new LogDirectoryRepository();
 const followLogHistory = new FollowLogHistoryReader(logDirectory);
 const followOutbox = new TcsFollowOutboxStore(logDirectory);
+const followCheckpoint = new RemoteFollowCheckpointStore({
+  get: (key) => chrome.storage.local.get(key),
+  set: (items) => chrome.storage.local.set(items),
+});
 const quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items),
@@ -274,7 +283,31 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     }
     return collectionFollowSelections(await getCollection(message.collectionId), message.variants as ReleaseVariant[], resolved);
   }
-  if (message.action === 'taskflow.follow.pending') return followOutbox.listPending();
+  if (message.action === 'taskflow.follow.pending') {
+    const checkpoints = await followCheckpoint.listPending();
+    let outboxes: Awaited<ReturnType<typeof followOutbox.listPending>> = [];
+    try { outboxes = await followOutbox.listPending(); }
+    catch (reason) { if (checkpoints.length === 0) throw reason; }
+    const outboxRegistrations = new Set(outboxes.map(entry => entry.document.registrationId));
+    const unmatchedCheckpoints = checkpoints
+      .filter(entry => entry.registrationId === null || !outboxRegistrations.has(entry.registrationId));
+    return [...outboxes, ...unmatchedCheckpoints];
+  }
+  if (message.action === 'taskflow.follow.retryPreparation') {
+    if (typeof message.registrationId !== 'string' || typeof message.fileName !== 'string') {
+      throw new Error('Seleziona un checkpoint TCS Follow valido.');
+    }
+    const settings = await loadSettings();
+    const checkpoint = await followCheckpoint.read(message.registrationId, message.fileName);
+    const orchestrator = new TcsFollowOrchestrator(
+      followOutbox,
+      new TaskFlowClient(settings.taskflowBaseUrl, settings.taskflowToken),
+      new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
+    );
+    const document = await orchestrator.retryPreparation(checkpointOutbox(checkpoint));
+    await followCheckpoint.remove(checkpoint.registrationId);
+    return document;
+  }
   if (message.action === 'taskflow.follow.retryStart'
     || message.action === 'taskflow.follow.retryRegistration'
     || message.action === 'taskflow.follow.register') {
@@ -414,6 +447,9 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       pipelineStarted = true;
       let outboxFileName: string | null = null;
       let outboxPrepared = false;
+      let checkpointMarker: {
+        state: 'preparation_pending'; registrationId: string; fileName: string; workflowId: string;
+      } | null = null;
       const result = await runQuickWorkflow({
         api: taskflow, integrationId,
         variants: message.variants as SubmissionVariant[],
@@ -439,21 +475,37 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
               },
             });
             outboxFileName = createTcsFollowOutboxFilename(log.fileName);
-            await orchestrator.prepareForStart(document);
-            outboxPrepared = true;
+            const checkpoint = createRemoteFollowCheckpoint(document);
+            await followCheckpoint.save(checkpoint);
+            checkpointMarker = {
+              state: 'preparation_pending', registrationId: checkpoint.registrationId,
+              fileName: outboxFileName, workflowId,
+            };
+            try {
+              await orchestrator.prepareForStart(document);
+              outboxPrepared = true;
+              try { await followCheckpoint.remove(checkpoint.registrationId); }
+              catch { /* The complete outbox is now authoritative and retry cleanup is idempotent. */ }
+            } catch {
+              throw new Error('Preparazione TCS Follow incompleta. Usa Riprova preparazione Follow.');
+            }
           },
         } : {}),
       });
       if (!remoteFollow || !orchestrator) return result;
-      if (!outboxFileName || !outboxPrepared) return result;
+      if (!outboxFileName || !outboxPrepared) {
+        return checkpointMarker ? { ...result, followCheckpoint: checkpointMarker } : result;
+      }
       if (result.startError) {
         const document = await orchestrator.recordStartFailure(outboxFileName, result.startError);
+        try { await followCheckpoint.remove(document.registrationId); } catch { /* Outbox is durable. */ }
         return { ...result, followOutbox: { fileName: outboxFileName, document } };
       }
       await quickWorkflowLog.persistHistory(logRunId!);
       const startedAt = typeof result.startedWorkflow?.started_at === 'string'
         ? result.startedWorkflow.started_at : new Date().toISOString();
       const document = await orchestrator.registerStarted(outboxFileName, startedAt);
+      try { await followCheckpoint.remove(document.registrationId); } catch { /* Registered outbox is durable. */ }
       return { ...result, followOutbox: { fileName: outboxFileName, document } };
     } catch (reason) {
       if (!pipelineStarted) {

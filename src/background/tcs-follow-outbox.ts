@@ -144,6 +144,11 @@ export class TcsFollowOutboxStore {
     return updated;
   }
 
+  async read(fileName: string): Promise<TcsFollowOutbox | null> {
+    const directory = await this.directory();
+    return recoverableDocument(directory, safeOutboxFileName(fileName), true);
+  }
+
   async listPending(): Promise<PendingTcsFollowOutbox[]> {
     const directory = await this.directory();
     const pending: PendingTcsFollowOutbox[] = [];

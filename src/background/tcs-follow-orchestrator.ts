@@ -18,6 +18,7 @@ import type { WorkflowRecord } from '../domain/taskflow-pipeline';
 
 export interface FollowOutboxStore {
   write(document: TcsFollowOutbox): Promise<void>;
+  read(fileName: string): Promise<TcsFollowOutbox | null>;
   update(
     fileName: string,
     change: (current: TcsFollowOutbox) => TcsFollowOutbox | Promise<TcsFollowOutbox>,
@@ -95,6 +96,45 @@ export class TcsFollowOrchestrator {
       const updated = await this.store.update(fileName, current =>
         markTcsFollowStartRequested(current, this.now()));
       return { fileName, document: updated };
+    });
+  }
+
+  async retryPreparation(document: TcsFollowOutbox): Promise<TcsFollowOutbox> {
+    const fileName = createTcsFollowOutboxFilename(document.pairedLogFileName);
+    return this.locked(fileName, async () => {
+      const workflow = await this.taskflow.getWorkflow(document.draft.workflowId);
+      let current = await this.store.read(fileName);
+      if (current) {
+        if (current.registrationId !== document.registrationId
+          || current.draft.workflowId !== document.draft.workflowId) {
+          throw new Error('Checkpoint e outbox TCS Follow non coerenti.');
+        }
+      } else {
+        await this.store.write(document);
+        current = await this.store.update(fileName, value =>
+          markTcsFollowStartRequested(value, this.now()));
+      }
+      if (current.state === 'registered' || current.state === 'conflict') return current;
+      if (['pending', 'manual_action_required'].includes(current.state)) {
+        if (!taskFlowWorkflowStarted(workflow)) {
+          throw new Error('Workflow TaskFlow non avviato ma outbox già pronta per TCS.');
+        }
+        return this.registerRequestUnlocked(fileName, current);
+      }
+      if (!START_RECOVERY_STATES.has(current.state)) {
+        throw new Error(`Lo stato ${current.state} non consente il recupero preparazione.`);
+      }
+      if (taskFlowWorkflowStarted(workflow)) {
+        return this.registerStartedUnlocked(fileName, workflowStartedAt(workflow, this.now()));
+      }
+      await this.store.update(fileName, value => markTcsFollowStartRequested(value, this.now()));
+      let started: WorkflowRecord;
+      try { started = await this.taskflow.startWorkflow(current.draft.workflowId); }
+      catch (reason) { return this.recordStartFailureUnlocked(fileName, reason); }
+      if (!taskFlowWorkflowStarted(started)) {
+        return this.recordStartFailureUnlocked(fileName, new Error('Risposta Start non conclusiva.'));
+      }
+      return this.registerStartedUnlocked(fileName, workflowStartedAt(started, this.now()));
     });
   }
 
