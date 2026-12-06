@@ -45,6 +45,12 @@ export type QuickWorkflowLogListener = (
 export interface QuickWorkflowInput extends SubmissionInput {
   autodownload: boolean;
   workflow?: Omit<QuickWorkflowPayloadInput, 'packageIds'>;
+  beforeStart?: (context: QuickWorkflowBeforeStartContext) => void | Promise<void>;
+}
+
+export interface QuickWorkflowBeforeStartContext {
+  workflowId: string;
+  submission: SubmissionAnalysis;
 }
 
 export interface QuickWorkflowResult {
@@ -146,11 +152,12 @@ export async function runQuickWorkflow(
     await emitLog(input.onLogEvent, { phase: 'create', kind: 'error', payload: errorPayload(reason) });
     throw reason;
   }
-  await emitLog(input.onLogEvent, {
-    phase: 'start', kind: 'request', payload: null,
-    metadata: { workflowId: createdWorkflow.id },
-  });
   try {
+    await input.beforeStart?.({ workflowId: createdWorkflow.id, submission });
+    await emitLog(input.onLogEvent, {
+      phase: 'start', kind: 'request', payload: null,
+      metadata: { workflowId: createdWorkflow.id },
+    });
     const startedWorkflow = await input.api.startWorkflow(createdWorkflow.id);
     await emitLog(input.onLogEvent, { phase: 'start', kind: 'response', payload: startedWorkflow });
     return { submission, submissionOnly: false, createdWorkflow, startedWorkflow, startError: null };

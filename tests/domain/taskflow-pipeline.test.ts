@@ -221,6 +221,50 @@ describe('runQuickWorkflow', () => {
     expect(result.startError?.message).toBe('queue offline');
     expect(submissionCalls).toBe(1);
   });
+
+  it('awaits the blocking Follow hook after Create and before Start', async () => {
+    const calls: string[] = [];
+    const api = {
+      async submitPackages() {
+        calls.push('submission');
+        return [{ name: 'Film — 4K', jd_id: 'opaque', taskflow_id: '1234567' }];
+      },
+      async createWorkflow() { calls.push('create'); return { id: '7654321' }; },
+      async startWorkflow() { calls.push('start'); return { id: '7654321', status: 'waiting_packages' }; },
+    };
+
+    await runQuickWorkflow({
+      api, integrationId: '2510505', variants: selected,
+      hosts: ['terabytez.org'], autodownload: true, workflow: draft,
+      async beforeStart(context) {
+        calls.push('beforeStart');
+        expect(context).toMatchObject({ workflowId: '7654321', submission: { taskflowIds: ['1234567'] } });
+      },
+    });
+
+    expect(calls).toEqual(['submission', 'create', 'beforeStart', 'start']);
+  });
+
+  it('does not call Start when durable Follow preparation fails', async () => {
+    let startCalls = 0;
+    const api = {
+      async submitPackages() {
+        return [{ name: 'Film — 4K', jd_id: 'opaque', taskflow_id: '1234567' }];
+      },
+      async createWorkflow() { return { id: '7654321' }; },
+      async startWorkflow() { startCalls += 1; return { id: 'never' }; },
+    };
+
+    const result = await runQuickWorkflow({
+      api, integrationId: '2510505', variants: selected,
+      hosts: ['terabytez.org'], autodownload: true, workflow: draft,
+      async beforeStart() { throw new Error('outbox unavailable'); },
+    });
+
+    expect(startCalls).toBe(0);
+    expect(result.createdWorkflow).toEqual({ id: '7654321' });
+    expect(result.startError?.message).toBe('outbox unavailable');
+  });
 });
 
 describe('loadTaskFlowPackages', () => {
