@@ -41,7 +41,7 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `amulePassword` | Password aMule in chiaro; gli spazi nella password vengono conservati |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |
-| `tcsFollowBaseUrl` | Origine HTTPS TCS che ospita `/follow-api/v1`, senza il suffisso API |
+| `tcsFollowBaseUrl` | Origine HTTPS TCS che ospita `/api/follow`, senza il suffisso API |
 | `tcsFollowToken` | Token Bearer dedicato alla registrazione Follow; mai scritto nei log |
 | `tcsFollowCollaborator` | Collaboratore TCS assegnato alla serie durante la prima registrazione |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
@@ -62,11 +62,10 @@ Il browser può richiedere una nuova autorizzazione dopo una revoca o reinstalla
 La modalità Follow corrente è esclusivamente remota. Il salvataggio richiede il
 permesso host TCS soltanto quando viene fornito un nuovo token oppure quando cambia
 l'URL di una configurazione Follow già valida. Un salvataggio non correlato non
-richiede di nuovo il permesso per l'origine già configurata. Dopo il salvataggio
-JSpider ricarica immediatamente le capabilities: siti e tipi di landing non
-dichiarati da TCS restano disabilitati. Per abilitare **Segui stagione** servono
-anche Autodownload e una cartella log autorizzata, perché il companion `.tcs.json`
-è l'outbox durevole della registrazione.
+richiede di nuovo il permesso per l'origine già configurata. Per abilitare
+**Segui stagione** servono anche Autodownload e una cartella log autorizzata.
+Dopo uno Start TaskFlow confermato JSpider invia un solo documento di
+registrazione a TCS, che gestisce tutti i run successivi.
 
 La ricerca Emby è in sola lettura, usa l’ID TMDB validato quando disponibile e
 passa a titolo/anno solo dopo la scelta esplicita del fallback.

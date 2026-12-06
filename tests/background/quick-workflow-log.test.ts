@@ -174,10 +174,10 @@ describe('QuickWorkflowLogStore', () => {
     const store = new QuickWorkflowLogStore(storage, () => '2026-12-05T12:00:00.000Z', undefined, {
       async write(document) { written.push(structuredClone(document)); return true; },
     });
-    const registrationId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
-    const runId = await store.start('Show', sourceUrl, undefined, undefined, undefined, registrationId);
-    await expect(store.persistHistory(runId)).resolves.toMatchObject({ runId: registrationId });
-    expect(written.at(-1)).toMatchObject({ runId: registrationId });
+    const requestedRunId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
+    const runId = await store.start('Show', sourceUrl, undefined, undefined, undefined, requestedRunId);
+    await expect(store.persistHistory(runId)).resolves.toMatchObject({ runId: requestedRunId });
+    expect(written.at(-1)).toMatchObject({ runId: requestedRunId });
 
     const failing = new QuickWorkflowLogStore(storage, undefined, undefined, {
       async write() { throw new Error('disk full'); },

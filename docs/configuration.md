@@ -39,7 +39,7 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
-| `tcsFollowBaseUrl` | HTTPS TCS origin hosting `/follow-api/v1`, without the API suffix |
+| `tcsFollowBaseUrl` | HTTPS TCS origin hosting `/api/follow`, without the API suffix |
 | `tcsFollowToken` | Dedicated Bearer token for Follow registration; never written to logs |
 | `tcsFollowCollaborator` | TCS collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
@@ -59,10 +59,9 @@ browser may require authorization again after revocation or reinstallation.
 The current Follow mode is remote-only. Saving requests the TCS host permission
 only when a new token is supplied or when the URL of an already valid Follow
 configuration changes. An unrelated settings save does not request the already
-configured origin again. JSpider refreshes capabilities immediately after a save;
-sites and delivery types not declared by TCS remain disabled. **Follow season**
-also requires Autodownload and an authorized log folder, because the `.tcs.json`
-companion is the durable registration outbox.
+configured origin again. **Follow season** also requires Autodownload and an
+authorized log folder. After a confirmed TaskFlow Start, JSpider sends one
+registration document to TCS and leaves every later run to TCS.
 
 Emby lookup is read-only, uses the validated TMDB ID when available, and falls
 back to title/year only after the explicit fallback choice.

@@ -352,19 +352,18 @@ Global Search keeps each quality bound to its own article, version and landing.
 
 1. Select one 1080p release, or one 2160p plus one 1080p release. The qualities
    must use distinct package names.
-2. Solve Keeplinks or Filecrypt once per version. JSpider stores only the first
-   resolved reusable landing in the outbox; article and landing are identical for
-   direct sites.
-3. Start Quick Workflow. JSpider performs Submission, Create and Start, and writes
-   two adjacent files: the ordinary `.json` log and its `.tcs.json` companion.
+2. Solve Keeplinks or Filecrypt once per version. JSpider includes the resolved
+   reusable landing in the registration document; article and landing are
+   identical for direct sites.
+3. Start Quick Workflow. JSpider performs Submission, Create and Start.
 4. JSpider registers the chain with TCS only after Start is confirmed. Later runs
    are entirely remote: TCS rereads the landings, subtracts every previously
    consumed RAR/REV URL, and creates one combined workflow containing the selected
    quality packages.
 
-On failure use the action next to that exact file: **Retry Follow preparation**,
-**Retry Start** or **Retry TCS registration**. Recovery never repeats Submission or Create and does not use the
-TaskFlow WebUI. The TCS WebUI can pause or resume one chain with **Follow enabled**
+On failure JSpider or TCS reports the failing phase and detail. No Follow action
+is retried automatically: inspect the systems and intervene manually. The TCS
+WebUI can pause or resume one chain with **Follow enabled**
 without changing **Notify daily**; **Remove Follow** deletes the chain. At the
 season finale TCS waits for Emby to confirm every episode in every selected quality
 before purging the chain.

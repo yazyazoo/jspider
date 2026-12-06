@@ -362,19 +362,18 @@ la propria versione e la propria landing.
 
 1. Seleziona una release 1080p oppure una coppia 2160p + 1080p. Le due qualità
    devono avere nomi package distinti.
-2. Risolvi Keeplinks o Filecrypt una sola volta per versione. JSpider conserva
-   nell'outbox soltanto la prima landing risolta e riusabile; per i siti direct
-   articolo e landing coincidono.
-3. Avvia il Quick Workflow. JSpider esegue Submission, Create e Start e scrive
-   due file affiancati: il normale `.json` e il companion `.tcs.json`.
+2. Risolvi Keeplinks o Filecrypt una sola volta per versione. JSpider include
+   nel documento di registrazione la landing risolta e riusabile; per i siti
+   direct articolo e landing coincidono.
+3. Avvia il Quick Workflow. JSpider esegue Submission, Create e Start.
 4. Soltanto dopo lo Start confermato JSpider registra la catena in TCS. Da quel
    momento i run successivi sono interamente remoti: TCS rilegge le landing,
    sottrae tutti gli URL RAR/REV già consumati e crea un solo workflow combinato
    con i package delle qualità selezionate.
 
-In caso di errore usa l'azione accanto allo specifico file: **Riprova
-preparazione Follow**, **Riprova Start** o **Riprova registrazione TCS**. Il recupero non ripete mai Submission o
-Create e non richiede la WebUI TaskFlow. La WebUI TCS può sospendere o riattivare
+In caso di errore JSpider o TCS mostrano fase e dettaglio del fallimento. Nessuna
+azione Follow viene ripetuta automaticamente: verifica i sistemi e intervieni
+manualmente. La WebUI TCS può sospendere o riattivare
 la singola catena con **Follow automatico** senza cambiare **Notifica giornalmente**;
 **Rimuovi Follow** elimina invece la catena. Al season finale TCS attende che Emby
 confermi tutti gli episodi in entrambe le qualità selezionate prima del purge.
