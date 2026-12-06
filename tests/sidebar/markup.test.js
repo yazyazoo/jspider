@@ -138,7 +138,10 @@ describe('sidebar fallback action', () => {
     const info = document.querySelector('[aria-describedby="tip-follow-season"]');
     expect(info?.hasAttribute('data-tooltip')).toBe(true);
     expect(document.querySelector('#tip-follow-season')?.textContent)
-      .toContain('URL esatti');
+      .toContain('TCS Follow');
+    expect(document.querySelector('#tip-follow-season')?.textContent)
+      .toContain('senza usare lo storico locale');
+    expect(document.querySelector('#follow-outboxes')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it('requires an explicit preset and replaces the old footer with a WebUI button', () => {

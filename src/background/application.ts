@@ -2,7 +2,7 @@ import {handleComparison} from '../search/comparison/background';
 import { unlockSearchArticle } from '../search/article-unlock';
 import { receiveSearchProgress } from '../search/browser-transport';
 import { startGlobalSearch, getGlobalSearch, cancelGlobalSearch } from '../search/background';
-import { importSearchSelection, handleCollectionPage, validateCollectionSubmission } from '../search/collection-background';
+import { collectionFollowSelections, getCollection, importSearchSelection, handleCollectionPage, validateCollectionSubmission } from '../search/collection-background';
 import { collectionSources } from '../search/collection';
 import { createFollowRunLog, type FollowLogSelection, type FollowLogVariant } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
@@ -58,6 +58,7 @@ import {
 import type { ReleaseVariant } from '../domain/models';
 import type { ArchiveHost } from '../domain/archive-links';
 import { SubmissionRetryTracker } from '../domain/submission-retry';
+import type { FollowDeliveryPath } from '../domain/tcs-follow-sources';
 
 type Message = { target?: string; action?: string; [key: string]: unknown };
 
@@ -261,6 +262,18 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     return handleQuickWorkflowLogAction(message.action, quickWorkflowLog);
   }
   if (message.action === 'taskflow.logDirectory.status') return logDirectory.status();
+  if (message.action === 'taskflow.follow.sources') {
+    if (typeof message.collectionId !== 'string' || !Array.isArray(message.variants)
+      || !isRecord(message.resolvedPaths)) throw new Error('Provenienza globale Follow non valida.');
+    const resolved = new Map<string, FollowDeliveryPath>();
+    for (const [key, value] of Object.entries(message.resolvedPaths)) {
+      if (isRecord(value) && ['direct','keeplinks','filecrypt'].includes(String(value.type))
+        && typeof value.entryUrl === 'string' && typeof value.lastUnlockedUrl === 'string') {
+        resolved.set(key, value as unknown as FollowDeliveryPath);
+      }
+    }
+    return collectionFollowSelections(await getCollection(message.collectionId), message.variants as ReleaseVariant[], resolved);
+  }
   if (message.action === 'taskflow.follow.pending') return followOutbox.listPending();
   if (message.action === 'taskflow.follow.retryStart'
     || message.action === 'taskflow.follow.retryRegistration'

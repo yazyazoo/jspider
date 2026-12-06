@@ -1,144 +1,87 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FollowSeasonPreparationController,
-  describeFollowSeasonState,
-  historicalHostsToAdopt,
+  buildRemoteFollowPreparation,
+  followOutboxAction,
   resolveFollowSeasonAvailability,
-  type FollowPreparationResponse,
+  sameRemoteFollowChain,
 } from '../../src/sidebar/follow-season';
 
+const technical = (resolution: number | null) => ({
+  resolution, codec: 'HEVC', bitDepth: 10, videoBitrate: 1, overallBitrate: 2,
+  videoBytes: 3, totalBytes: 4, duration: 5, width: resolution === 2160 ? 3840 : 1920,
+  height: resolution, fps: 24, hdr: '', bitrateEstimated: false,
+});
+const variant = (key: string, resolution: number, season = 2) => ({
+  key, packageName: `Series ${resolution}`, password: '', links: [`https://terabytez.org/abcdefghijkl/${key}.rar`],
+  linksLoaded: true, season, technical: technical(resolution),
+});
 const available = {
   metadata: { mode: 'validated' as const, id: 12345, mediaKind: 'tv' as const },
-  variants: [{ season: 10 }],
-  hosts: ['terabytez.org' as const],
-  createMode: 'quick' as const,
-  autodownload: true,
+  variants: [variant('1080', 1080)], hosts: ['terabytez.org' as const],
+  createMode: 'quick' as const, autodownload: true,
   logStatus: { configured: true, name: 'log', permission: 'granted' as const },
+  tcsConfigured: true,
 };
 
-describe('Follow season availability', () => {
-  it('requires validated TV metadata, one season, Quick mode, Autodownload and log access', () => {
-    expect(resolveFollowSeasonAvailability(available)).toEqual({ available: true, season: 10 });
-    expect(resolveFollowSeasonAvailability({
-      ...available, metadata: { mode: 'fallback', title: 'Show', year: '2026', mediaKind: 'tv' },
-    })).toMatchObject({ available: false, reason: expect.stringContaining('TMDB') });
-    expect(resolveFollowSeasonAvailability({
-      ...available, variants: [{ season: 9 }, { season: 10 }],
-    })).toMatchObject({ available: false, reason: expect.stringContaining('una sola stagione') });
-    expect(resolveFollowSeasonAvailability({
-      ...available, createMode: 'taskflow',
-    })).toMatchObject({ available: false, reason: expect.stringContaining('Quick Workflow') });
-    expect(resolveFollowSeasonAvailability({
-      ...available, autodownload: false,
-    })).toMatchObject({ available: false, reason: expect.stringContaining('Autodownload') });
-    expect(resolveFollowSeasonAvailability({
-      ...available, logStatus: { configured: false, name: null, permission: 'missing' },
-    })).toMatchObject({ available: false, reason: expect.stringContaining('cartella log') });
+describe('remote Follow availability', () => {
+  it('allows only one 1080p or one 2160p plus one 1080p release', () => {
+    expect(resolveFollowSeasonAvailability(available)).toEqual({available:true,season:2});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('4k',2160),variant('1080',1080)]})).toEqual({available:true,season:2});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('4k',2160)]})).toMatchObject({available:false,reason:expect.stringContaining('1080p')});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('a',1080),variant('b',1080)]})).toMatchObject({available:false,reason:expect.stringContaining('una release')});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('720',720)]})).toMatchObject({available:false,reason:expect.stringContaining('1080p')});
+  });
+
+  it('requires configured TCS, a positive single season, Quick Autodownload and log access', () => {
+    expect(resolveFollowSeasonAvailability({...available,tcsConfigured:false})).toMatchObject({available:false,reason:expect.stringContaining('TCS Follow')});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('s0',1080,0)]})).toMatchObject({available:false,reason:expect.stringContaining('speciali')});
+    expect(resolveFollowSeasonAvailability({...available,variants:[variant('s2',1080,2),variant('s3',2160,3)]})).toMatchObject({available:false,reason:expect.stringContaining('una sola stagione')});
+    expect(resolveFollowSeasonAvailability({...available,createMode:'taskflow'})).toMatchObject({available:false,reason:expect.stringContaining('Quick Workflow')});
+    expect(resolveFollowSeasonAvailability({...available,autodownload:false})).toMatchObject({available:false,reason:expect.stringContaining('Autodownload')});
+    expect(resolveFollowSeasonAvailability({...available,logStatus:{configured:false,name:null,permission:'missing'}})).toMatchObject({available:false,reason:expect.stringContaining('cartella log')});
   });
 });
 
-describe('Follow season preparation controller', () => {
-  const response: FollowPreparationResponse = {
-    variants: [], currentCount: 24, processedCount: 16, newCount: 8,
-    matchedFiles: 2, historicalHosts: ['terabytez.org'],
-  };
-
-  it('stores the latest successful preparation for Quick Workflow', async () => {
-    const controller = new FollowSeasonPreparationController();
-
-    await expect(controller.prepare(async () => response)).resolves.toEqual(response);
-    expect(controller.state()).toEqual({ pending: false, result: response, error: null });
-  });
-
-  it('rejects a stale asynchronous result after inputs are invalidated', async () => {
-    let resolve!: (value: FollowPreparationResponse) => void;
-    const controller = new FollowSeasonPreparationController();
-    const pending = controller.prepare(() => new Promise((done) => { resolve = done; }));
-
-    expect(controller.state().pending).toBe(true);
-    controller.invalidate();
-    resolve(response);
-
-    await expect(pending).resolves.toBeNull();
-    expect(controller.state()).toEqual({ pending: false, result: null, error: null });
-  });
-
-  it('exposes preparation errors and never reuses the previous result', async () => {
-    const controller = new FollowSeasonPreparationController();
-    await controller.prepare(async () => response);
-
-    await expect(controller.prepare(async () => { throw new Error('Log rotto'); }))
-      .rejects.toThrow('Log rotto');
-    expect(controller.state()).toEqual({
-      pending: false, result: null, error: 'Log rotto',
+describe('remote Follow preparation', () => {
+  it('builds one canonical payload from two article sources and preserves their delivery paths', async () => {
+    const result = await buildRemoteFollowPreparation({
+      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      variants:[variant('four',2160),variant('full',1080)], hosts:['terabytez.org'],
+      selections:[
+        {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'keeplinks',entryUrl:'https://keeplinks.org/p/one',lastUnlockedUrl:'https://keeplinks.org/p/unlocked'}},
+        {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
+      ], capabilities:{sites:[{siteId:'site-a',deliveryTypes:['keeplinks']},{siteId:'site-b',deliveryTypes:['direct']}]},
     });
+    expect(result.sources).toHaveLength(2);
+    expect(result.selection.versions.map(item=>[item.quality,item.sourceVariantKey])).toEqual([['2160p','a-4k'],['1080p','b-1080']]);
+    expect(result).not.toHaveProperty('follow');
+  });
+
+  it('fails closed when one source capability is missing', async () => {
+    await expect(buildRemoteFollowPreparation({
+      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',season:2,
+      variants:[variant('full',1080)],hosts:['terabytez.org'],
+      selections:[{key:'full',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'full',quality:'1080p',deliveryPath:{type:'filecrypt',entryUrl:'https://filecrypt.cc/Container/A.html',lastUnlockedUrl:'https://filecrypt.cc/Container/B.html'}}],
+      capabilities:{sites:[{siteId:'site-a',deliveryTypes:['direct']}]},
+    })).rejects.toThrow('compatibile');
   });
 });
 
-describe('Follow season presentation', () => {
-  it('reports the weekly delta and keeps Quick Workflow enabled when links are new', () => {
-    expect(describeFollowSeasonState({
-      enabled: true,
-      availability: { available: true, season: 10 },
-      preparation: {
-        pending: false, error: null,
-        result: {
-          variants: [], currentCount: 24, processedCount: 16, newCount: 8,
-          matchedFiles: 2, historicalHosts: ['terabytez.org'],
-        },
-      },
-      hosts: ['terabytez.org'],
-    })).toEqual({
-      text: 'Segui S10 attivo su Terabytez · 16 link già elaborati · 8 nuovi.',
-      blocking: false, tone: 'active',
-    });
+describe('remote Follow outbox actions', () => {
+  it.each([
+    ['awaiting_start','retryStart'],['start_failed','retryStart'],['start_uncertain','retryStart'],
+    ['pending','retryRegistration'],['manual_action_required','retryRegistration'],['conflict',null],
+  ] as const)('maps %s to %s', (state, action) => expect(followOutboxAction(state)).toBe(action));
+
+  it('matches only the same TMDB season and host chain', () => {
+    const current={tmdbId:12345,season:2,hosts:['terabytez.org'] as const};
+    expect(sameRemoteFollowChain({draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org']}}},current)).toBe(true);
+    expect(sameRemoteFollowChain({draft:{show:{tmdbId:12345,season:3},selection:{hosts:['terabytez.org']}}},current)).toBe(false);
   });
 
-  it('blocks submission when no new exact links remain', () => {
-    expect(describeFollowSeasonState({
-      enabled: true,
-      availability: { available: true, season: 10 },
-      preparation: {
-        pending: false, error: null,
-        result: {
-          variants: [], currentCount: 16, processedCount: 16, newCount: 0,
-          matchedFiles: 2, historicalHosts: ['terabytez.org'],
-        },
-      },
-      hosts: ['terabytez.org'],
-    })).toMatchObject({
-      text: 'Nessun nuovo link da elaborare per questa stagione e questo host.',
-      blocking: true,
-    });
-  });
-
-  it('warns without blocking when the selected host opens a new chain', () => {
-    expect(describeFollowSeasonState({
-      enabled: true,
-      availability: { available: true, season: 10 },
-      preparation: {
-        pending: false, error: null,
-        result: {
-          variants: [], currentCount: 8, processedCount: 0, newCount: 8,
-          matchedFiles: 0, historicalHosts: ['terabytez.org'],
-        },
-      },
-      hosts: ['filestore.me'],
-    })).toMatchObject({
-      text: expect.stringContaining('catena host separata'),
-      blocking: false,
-    });
-  });
-
-  it('adopts the first successful historical host only during initial activation', () => {
-    const result: FollowPreparationResponse = {
-      variants: [], currentCount: 8, processedCount: 0, newCount: 8,
-      matchedFiles: 0, historicalHosts: ['filestore.me'],
-    };
-    expect(historicalHostsToAdopt(result, ['terabytez.org'], true))
-      .toEqual(['filestore.me']);
-    expect(historicalHostsToAdopt(result, ['terabytez.org'], false)).toBeNull();
-    expect(historicalHostsToAdopt({ ...result, matchedFiles: 1 }, ['terabytez.org'], true))
-      .toBeNull();
+  it('distinguishes source and quality identities when they are available',()=>{
+    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[{quality:'1080p'}]},sources:[{sourceId:'source-a'}]}};
+    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],sourceIds:['source-a']})).toBe(true);
+    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['2160p','1080p'],sourceIds:['source-b']})).toBe(false);
   });
 });

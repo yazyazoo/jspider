@@ -3,14 +3,20 @@ import type { ArchiveHost } from '../domain/archive-links';
 import type { CreateMode } from '../domain/create-mode';
 import type { ReleaseVariant } from '../domain/models';
 import type { WorkflowMetadata } from '../domain/taskflow-contract';
+import {
+  createFollowSources,
+  type FollowSourceCapabilities,
+  type FollowSourceSelection,
+} from '../domain/tcs-follow-sources';
 
 export interface FollowAvailabilityInput {
   metadata: WorkflowMetadata | null;
-  variants: readonly Pick<ReleaseVariant, 'season'>[];
+  variants: readonly Pick<ReleaseVariant, 'key' | 'packageName' | 'season' | 'technical'>[];
   hosts: readonly ArchiveHost[];
   createMode: CreateMode;
   autodownload: boolean;
   logStatus: LogDirectoryStatus;
+  tcsConfigured: boolean;
 }
 
 export type FollowAvailability = {
@@ -21,95 +27,28 @@ export type FollowAvailability = {
   reason: string;
 };
 
-export interface FollowPreparationResponse {
-  variants: ReleaseVariant[];
-  currentCount: number;
-  processedCount: number;
-  newCount: number;
-  matchedFiles: number;
-  historicalHosts: ArchiveHost[] | null;
-}
-
-export interface FollowPreparationState {
-  pending: boolean;
-  result: FollowPreparationResponse | null;
-  error: string | null;
-}
-
-export interface FollowPresentationInput {
-  enabled: boolean;
-  availability: FollowAvailability;
-  preparation: FollowPreparationState;
-  hosts: readonly ArchiveHost[];
-}
-
-export interface FollowPresentation {
-  text: string;
-  blocking: boolean;
-  tone: 'idle' | 'active' | 'error';
-}
-
-function hostLabel(hosts: readonly ArchiveHost[]): string {
-  return hosts.map((host) => host === 'filestore.me' ? 'Filestore' : 'Terabytez').join(' + ');
-}
-
-function sameHosts(left: readonly ArchiveHost[], right: readonly ArchiveHost[]): boolean {
-  return [...left].sort().join('|') === [...right].sort().join('|');
-}
-
-export function historicalHostsToAdopt(
-  result: FollowPreparationResponse,
-  currentHosts: readonly ArchiveHost[],
-  allowAdoption: boolean,
-): ArchiveHost[] | null {
-  if (!allowAdoption || result.matchedFiles !== 0 || !result.historicalHosts
-    || sameHosts(result.historicalHosts, currentHosts)) return null;
-  return [...result.historicalHosts];
-}
-
-export function describeFollowSeasonState(input: FollowPresentationInput): FollowPresentation {
-  if (!input.enabled) return { text: 'Disattivato.', blocking: false, tone: 'idle' };
-  if (!input.availability.available) {
-    return { text: input.availability.reason, blocking: true, tone: 'error' };
-  }
-  if (input.preparation.pending) {
-    return { text: 'Confronto con lo storico Segui…', blocking: true, tone: 'active' };
-  }
-  if (input.preparation.error) {
-    return { text: input.preparation.error, blocking: true, tone: 'error' };
-  }
-  const result = input.preparation.result;
-  if (!result) {
-    return { text: 'Storico Segui da verificare.', blocking: true, tone: 'idle' };
-  }
-  if (!result.newCount) {
-    return {
-      text: 'Nessun nuovo link da elaborare per questa stagione e questo host.',
-      blocking: true,
-      tone: 'active',
-    };
-  }
-  const summary = `Segui S${input.availability.season} attivo su ${hostLabel(input.hosts)} · ${result.processedCount} link già elaborati · ${result.newCount} nuovi.`;
-  const changedHost = result.matchedFiles === 0 && result.historicalHosts
-    && !sameHosts(result.historicalHosts, input.hosts);
-  return {
-    text: changedHost
-      ? `${summary} Host diverso dallo storico: viene usata una catena host separata.`
-      : summary,
-    blocking: false,
-    tone: 'active',
-  };
-}
-
 export function resolveFollowSeasonAvailability(
   input: FollowAvailabilityInput,
 ): FollowAvailability {
+  if (!input.tcsConfigured) {
+    return { available: false, reason: 'Configura TCS Follow per seguire la stagione.' };
+  }
   if (input.metadata?.mode !== 'validated' || input.metadata.mediaKind !== 'tv') {
     return { available: false, reason: 'Valida una serie con ID TMDB per usare Segui stagione.' };
   }
   const seasons = [...new Set(input.variants.map((variant) => variant.season))];
   if (!input.variants.length || seasons.length !== 1 || !Number.isSafeInteger(seasons[0])) {
     return { available: false, reason: 'Segui stagione richiede versioni di una sola stagione.' };
+  }
+  if (Number(seasons[0]) <= 0) {
+    return { available: false, reason: 'Gli speciali non sono supportati da TCS Follow.' };
+  }
+  const qualities = input.variants.map(variant => variant.technical.resolution);
+  const allowed = qualities.length === 1 && qualities[0] === 1080
+    || qualities.length === 2 && qualities.includes(1080) && qualities.includes(2160)
+      && new Set(qualities).size === 2;
+  if (!allowed) {
+    return { available: false, reason: 'Seleziona una release 1080p oppure una 2160p e una 1080p.' };
   }
   if (!input.hosts.length) {
     return { available: false, reason: 'Seleziona almeno un host per usare Segui stagione.' };
@@ -127,34 +66,95 @@ export function resolveFollowSeasonAvailability(
   return { available: true, season: seasons[0]! };
 }
 
-export class FollowSeasonPreparationController {
-  private revision = 0;
-  private current: FollowPreparationState = { pending: false, result: null, error: null };
+export interface BuildRemoteFollowPreparationInput {
+  registrationId: string;
+  metadata: Extract<WorkflowMetadata, {mode: 'validated'}>;
+  title: string;
+  season: number;
+  variants: readonly ReleaseVariant[];
+  hosts: readonly ArchiveHost[];
+  selections: readonly FollowSourceSelection[];
+  capabilities: FollowSourceCapabilities;
+}
 
-  state(): FollowPreparationState {
-    return this.current;
-  }
+export interface RemoteFollowPreparation {
+  registrationId: string;
+  sources: Awaited<ReturnType<typeof createFollowSources>>;
+  selection: {
+    hosts: ArchiveHost[];
+    versions: Array<{
+      key: string;
+      sourceId: string;
+      sourceVariantKey: string;
+      quality: '1080p' | '2160p';
+      packageName: string;
+      technical: {resolution: number; codec: string; hdr: string};
+    }>;
+  };
+  show: {tmdbId: number; title: string; season: number};
+}
 
-  invalidate(): void {
-    this.revision += 1;
-    this.current = { pending: false, result: null, error: null };
-  }
+export async function buildRemoteFollowPreparation(
+  input: BuildRemoteFollowPreparationInput,
+): Promise<RemoteFollowPreparation> {
+  const sources = await createFollowSources(input.selections, input.capabilities);
+  const selections = new Map(input.selections.map(selection => [selection.key, selection]));
+  const versions = input.variants.map(variant => {
+    const selection = selections.get(variant.key);
+    if (!selection) throw new Error('Provenienza Follow mancante per una versione selezionata.');
+    const source = sources.find(candidate => candidate.siteId === selection.siteId
+      && candidate.articleUrl === new URL(selection.articleUrl).toString()
+      && candidate.versions.some(version => version.sourceVariantKey === selection.sourceVariantKey));
+    if (!source) throw new Error('Provenienza Follow non coerente.');
+    return {
+      key: variant.key,
+      sourceId: source.sourceId,
+      sourceVariantKey: selection.sourceVariantKey,
+      quality: selection.quality,
+      packageName: variant.packageName,
+      technical: {
+        resolution: variant.technical.resolution!,
+        codec: variant.technical.codec,
+        hdr: variant.technical.hdr,
+      },
+    };
+  });
+  return {
+    registrationId: input.registrationId,
+    sources,
+    selection: {hosts: [...input.hosts], versions},
+    show: {tmdbId: input.metadata.id, title: input.title.trim(), season: input.season},
+  };
+}
 
-  async prepare(
-    load: () => Promise<FollowPreparationResponse>,
-  ): Promise<FollowPreparationResponse | null> {
-    const revision = ++this.revision;
-    this.current = { pending: true, result: null, error: null };
-    try {
-      const result = await load();
-      if (revision !== this.revision) return null;
-      this.current = { pending: false, result, error: null };
-      return result;
-    } catch (reason) {
-      if (revision !== this.revision) return null;
-      const message = reason instanceof Error ? reason.message : 'Preparazione Segui non riuscita.';
-      this.current = { pending: false, result: null, error: message };
-      throw reason;
-    }
+export type RemoteFollowOutboxAction = 'retryStart' | 'retryRegistration' | null;
+
+export function followOutboxAction(state: string): RemoteFollowOutboxAction {
+  if (['awaiting_start', 'start_failed', 'start_uncertain'].includes(state)) return 'retryStart';
+  if (['pending', 'manual_action_required'].includes(state)) return 'retryRegistration';
+  return null;
+}
+
+export function sameRemoteFollowChain(
+  outbox: {draft?: {show?: {tmdbId?: unknown; season?: unknown}; selection?: {hosts?: unknown; versions?: unknown}; sources?: unknown}},
+  current: {tmdbId: number; season: number; hosts: readonly ArchiveHost[]; qualities?: readonly string[]; sourceIds?: readonly string[]},
+): boolean {
+  const hosts = outbox.draft?.selection?.hosts;
+  if (!(outbox.draft?.show?.tmdbId === current.tmdbId
+    && outbox.draft?.show?.season === current.season
+    && Array.isArray(hosts)
+    && [...hosts].sort().join('|') === [...current.hosts].sort().join('|'))) return false;
+  if (current.qualities) {
+    const versions=outbox.draft?.selection?.versions;
+    if (!Array.isArray(versions) || versions.some(value=>value===null||typeof value!=='object')) return false;
+    const qualities=versions.map(value=>(value as {quality?:unknown}).quality).filter((value):value is string=>typeof value==='string');
+    if([...qualities].sort().join('|')!==[...current.qualities].sort().join('|'))return false;
   }
+  if(current.sourceIds){
+    const sources=outbox.draft?.sources;
+    if(!Array.isArray(sources)||sources.some(value=>value===null||typeof value!=='object'))return false;
+    const sourceIds=sources.map(value=>(value as {sourceId?:unknown}).sourceId).filter((value):value is string=>typeof value==='string');
+    if([...sourceIds].sort().join('|')!==[...current.sourceIds].sort().join('|'))return false;
+  }
+  return true;
 }
