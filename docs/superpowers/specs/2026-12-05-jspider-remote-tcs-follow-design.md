@@ -36,7 +36,7 @@ con API; non accedono mai direttamente alle tabelle.
 - riparare o riprogettare ora il Follow locale;
 - sincronizzare sul PC i run automatici eseguiti da TCS;
 - implementare in JSpider il worker remoto, il browser headless, il controllo
-  Emby o la clonazione dei workflow successivi;
+  Emby o la creazione dei workflow successivi dal template TaskFlow root;
 - cambiare il significato generale di `notify_daily` per le serie non Follow;
 - permettere Follow nella modalità TaskFlow manuale della sidebar.
 
