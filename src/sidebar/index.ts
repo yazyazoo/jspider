@@ -60,6 +60,7 @@ import {
   type SettingsFields,
 } from './settings-form';
 import type { SettingsSummary } from '../background/settings';
+import { tcsFollowOriginPattern } from '../domain/tcs-follow-url';
 import { renderResolutionAmbiguity, renderTechnicalSummary } from './technical-summary';
 import { initializeFullWebUiToggle, type FullWebUiRuntime } from './full-webui';
 import {
@@ -286,6 +287,8 @@ function status(message: string, error = false): void {
 
 function settingsFields(): SettingsFields {
   return {
+    tcsFollowBaseUrl: input('tcs-follow-url'),
+    tcsFollowCollaborator: input('tcs-follow-collaborator'),
     taskflowBaseUrl: input('taskflow-url'),
     taskflowToken: input('taskflow-token'),
     tmdbCredential: input('tmdb-token'),
@@ -755,7 +758,14 @@ function settingsFeedback(message: string, error = false): void {
 }
 
 function applySettingsSummary(summary: SettingsSummary): void {
-  fillSettingsFields(summary, settingsFields());
+  fillSettingsFields({
+    ...summary,
+    tcsFollowBaseUrl: summary.tcsFollowBaseUrl ?? '',
+    tcsFollowCollaborator: summary.tcsFollowCollaborator ?? '',
+  }, settingsFields());
+  const followToken = input('tcs-follow-token');
+  followToken.value = '';
+  followToken.placeholder = summary.tcsFollowConfigured ? 'Token salvato · digita per sostituire' : '';
   settings = summary;
   input('protected-execution').checked = settings.protectedExecution;
   input('emby-url').value = settings.embyBaseUrl;
@@ -926,11 +936,14 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
     const baseUrl = normalizeTaskFlowBaseUrl(visibleSettings.taskflowBaseUrl.trim());
     const url = new URL(baseUrl);
     const originPattern = `${url.protocol}//${url.hostname}/*`;
-    if (visibleSettings.taskflowToken.trim() && !await chrome.permissions.contains({ origins: [originPattern] })) {
-      const granted = await chrome.permissions.request({ origins: [originPattern] });
-      if (!granted) throw new Error('Permesso di collegamento a TaskFlow non concesso.');
+    const origins = visibleSettings.taskflowToken.trim() ? [originPattern] : [];
+    if (visibleSettings.tcsFollowBaseUrl.trim()) origins.push(tcsFollowOriginPattern(visibleSettings.tcsFollowBaseUrl));
+    if (origins.length && !await chrome.permissions.request({origins: [...new Set(origins)]})) {
+      throw new Error('Permesso di collegamento al servizio non concesso.');
     }
+    const followToken = input('tcs-follow-token').value.trim();
     const patch: Record<string, unknown> = {
+      ...(followToken ? {tcsFollowToken: followToken} : {}),
       ...visibleSettings, taskflowBaseUrl: baseUrl,
       protectedExecution: input('protected-execution').checked,
       embyBaseUrl: input('emby-url').value,

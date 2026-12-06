@@ -21,6 +21,7 @@ import { forwardPageMessage } from './page-bridge';
 import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
 import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
 import { TaskFlowClient } from './taskflow-client';
+import { TcsFollowClient } from './tcs-follow-client';
 import { TmdbClient } from './tmdb-client';
 import { TmdbGenreCatalog, withTmdbGenres } from './tmdb-genres';
 import { EmbyClient } from './emby-client';
@@ -294,6 +295,9 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     }
   }
   const settings = await loadSettings();
+  if (message.action === 'taskflow.follow.capabilities') {
+    return new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken).capabilities();
+  }
   if (message.action === 'tmdb.search') {
     const client = new TmdbClient(settings.tmdbCredential);
     const input = message.input as TmdbSearchInput;

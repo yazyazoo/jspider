@@ -41,7 +41,9 @@ describe('full-size settings panel', () => {
     expect(panel.querySelector<HTMLInputElement>('#amule-password')?.type).toBe('text');
     expect(panel.querySelector<HTMLInputElement>('#amule-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#prowlarr-url')?.type).toBe('url');
-    expect(panel.querySelectorAll('input[type="password"]')).toHaveLength(0);
+    expect(panel.querySelector<HTMLInputElement>('#tcs-follow-token')?.type).toBe('password');
+    expect(panel.querySelector<HTMLInputElement>('#tcs-follow-url')?.type).toBe('url');
+    expect(panel.querySelector<HTMLInputElement>('#tcs-follow-collaborator')).not.toBeNull();
     expect(panel.querySelector<HTMLButtonElement>('#settings-save')?.getAttribute('form')).toBe('settings-form');
   });
   it('covers the home without rebuilding it, closes with Back/Escape and restores focus', () => {

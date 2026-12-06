@@ -11,6 +11,8 @@ function fields(): SettingsFields {
   document.body.innerHTML = `
     <input id="url">
     <input id="taskflow">
+    <input id="follow-url">
+    <input id="collaborator">
     <input id="tmdb">
     <input id="omdb">
     <input id="mdblist">
@@ -22,6 +24,8 @@ function fields(): SettingsFields {
   return {
     taskflowBaseUrl: document.querySelector<HTMLInputElement>('#url')!,
     taskflowToken: document.querySelector<HTMLInputElement>('#taskflow')!,
+    tcsFollowBaseUrl: document.querySelector<HTMLInputElement>('#follow-url')!,
+    tcsFollowCollaborator: document.querySelector<HTMLInputElement>('#collaborator')!,
     tmdbCredential: document.querySelector<HTMLInputElement>('#tmdb')!,
     omdbApiKey: document.querySelector<HTMLInputElement>('#omdb')!,
     mdblistApiKey: document.querySelector<HTMLInputElement>('#mdblist')!,
@@ -58,6 +62,8 @@ describe('visible settings form', () => {
     fillSettingsFields({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
+      tcsFollowBaseUrl: 'https://tcs.example',
+      tcsFollowCollaborator: '@test',
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
@@ -70,6 +76,8 @@ describe('visible settings form', () => {
     expect(readSettingsFields(view)).toEqual({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
+      tcsFollowBaseUrl: 'https://tcs.example',
+      tcsFollowCollaborator: '@test',
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
@@ -91,6 +99,8 @@ describe('visible settings form', () => {
     expect(readSettingsFields(view)).toEqual({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',
+      tcsFollowBaseUrl: '',
+      tcsFollowCollaborator: '',
       tmdbCredential: '',
       omdbApiKey: '',
       mdblistApiKey: '',

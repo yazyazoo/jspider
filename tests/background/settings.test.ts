@@ -67,6 +67,28 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('visible extension settings', () => {
+  it('saves normalized Follow settings and keeps the Bearer out of summaries and Chromium mirrors', async () => {
+    const saved = await updateSettings({ tcsFollowBaseUrl: ' https://TCS.example/ ',
+      tcsFollowToken: ' test-follow-token ', tcsFollowCollaborator: '  @operator  ' });
+    expect(await loadSettings()).toMatchObject({tcsFollowBaseUrl: 'https://tcs.example',
+      tcsFollowToken: 'test-follow-token', tcsFollowCollaborator: '@operator'});
+    expect(saved).toMatchObject({tcsFollowBaseUrl: 'https://tcs.example', tcsFollowConfigured: true,
+      tcsFollowCollaborator: '@operator'});
+    expect(JSON.stringify(saved)).not.toContain('test-follow-token');
+    expect(JSON.stringify(storage)).not.toContain('test-follow-token');
+    await updateSettings({tcsFollowCollaborator: ''});
+    expect(localConfig).toMatchObject({tcsFollowToken: 'test-follow-token', tcsFollowCollaborator: ''});
+    await updateSettings({tcsFollowBaseUrl: 'https://different.example'});
+    expect(localConfig).toMatchObject({tcsFollowToken: ''});
+  });
+
+  it('rejects invalid Follow settings before editing the file and disables invalid external settings', async () => {
+    await expect(updateSettings({tcsFollowBaseUrl: 'http://remote.example'})).rejects.toThrow('HTTPS');
+    await expect(updateSettings({tcsFollowCollaborator: 'x'.repeat(257)})).rejects.toThrow();
+    expect(localConfig).toEqual({});
+    localConfig = { tcsFollowBaseUrl: 'http://remote.example', tcsFollowToken: 'synthetic-key' };
+    expect(await settingsSummary()).toMatchObject({ tcsFollowConfigured: false, tcsFollowBaseUrl: '' });
+  });
   it('mirrors aMule from the file, saves UI edits and preserves password whitespace', async () => {
     localConfig = { amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password', custom: 'keep' };
     storage[STORAGE_KEY] = { amuleBaseUrl: 'https://stale.example', amulePassword: 'stale' };
@@ -164,6 +186,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
+      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -196,6 +219,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
+      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -208,6 +232,7 @@ describe('visible extension settings', () => {
       mdblistApiKey: 'local-mdblist',
     });
     expect(storage[STORAGE_KEY]).toEqual({
+      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -254,6 +279,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
+      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -287,6 +313,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(settingsSummary()).resolves.toEqual({
+      tcsFollowBaseUrl: '', tcsFollowConfigured: false, tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -343,6 +370,7 @@ describe('visible extension settings', () => {
     });
 
     expect(storage[STORAGE_KEY]).toEqual({
+      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -355,6 +383,7 @@ describe('visible extension settings', () => {
       mdblistApiKey: 'new-mdblist',
     });
     expect(result).toEqual({
+      tcsFollowBaseUrl: '', tcsFollowConfigured: false, tcsFollowCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
