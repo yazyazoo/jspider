@@ -3688,6 +3688,31 @@ async function getCollection(id) {
   if (!stored || stored.id !== id || !Array.isArray(stored.offers)) throw new Error("Raccolta non pi\xF9 disponibile: ripeti la ricerca globale.");
   return stored;
 }
+function collectionFollowSelections(collection, variants, resolvedPaths) {
+  return variants.map((variant) => {
+    const offer = collection.offers.find((candidate2) => candidate2.id === variant.key);
+    if (!offer) throw new Error("Provenienza della versione non disponibile: ripeti la ricerca.");
+    const resolution = variant.technical.resolution;
+    if (resolution !== 1080 && resolution !== 2160) throw new Error("Qualit\xE0 Follow non valida.");
+    const articleUrl = offer.articleUrl;
+    const resolvedPath = resolvedPaths.get(variant.key);
+    if (!resolvedPath && offer.host !== "available") {
+      throw new Error("Percorso di consegna Follow non risolto: sblocca il contenitore selezionato.");
+    }
+    return {
+      key: variant.key,
+      siteId: offer.siteId,
+      articleUrl,
+      sourceVariantKey: offer.sourceKey,
+      quality: `${resolution}p`,
+      deliveryPath: resolvedPath ?? {
+        type: "direct",
+        entryUrl: articleUrl,
+        lastUnlockedUrl: articleUrl
+      }
+    };
+  });
+}
 async function importSearchSelection(id, ids) {
   const state2 = await getGlobalSearch(id);
   if (!state2) throw new Error("Ricerca non pi\xF9 disponibile.");
@@ -4164,13 +4189,14 @@ async function runQuickWorkflow(input) {
     await emitLog(input.onLogEvent, { phase: "create", kind: "error", payload: errorPayload(reason) });
     throw reason;
   }
-  await emitLog(input.onLogEvent, {
-    phase: "start",
-    kind: "request",
-    payload: null,
-    metadata: { workflowId: createdWorkflow.id }
-  });
   try {
+    await input.beforeStart?.({ workflowId: createdWorkflow.id, submission });
+    await emitLog(input.onLogEvent, {
+      phase: "start",
+      kind: "request",
+      payload: null,
+      metadata: { workflowId: createdWorkflow.id }
+    });
     const startedWorkflow = await input.api.startWorkflow(createdWorkflow.id);
     await emitLog(input.onLogEvent, { phase: "start", kind: "response", payload: startedWorkflow });
     return { submission, submissionOnly: false, createdWorkflow, startedWorkflow, startError: null };
@@ -4344,6 +4370,22 @@ function normalizeTaskFlowBaseUrl(value) {
   return url.origin;
 }
 
+// src/domain/tcs-follow-url.ts
+function normalizeTcsFollowBaseUrl(value) {
+  const origin = value.trim();
+  try {
+    if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
+      return normalizeTaskFlowBaseUrl(origin);
+    }
+  } catch {
+  }
+  throw new Error("L\u2019URL TCS Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
+}
+function tcsFollowOriginPattern(baseUrl) {
+  const { protocol, hostname } = new URL(normalizeTcsFollowBaseUrl(baseUrl));
+  return `${protocol}//${hostname}/*`;
+}
+
 // src/background/config-file.ts
 function result(request2) {
   return new Promise((resolve, reject) => {
@@ -4402,6 +4444,9 @@ var STORAGE_KEY = "jspider.settings";
 var DEFAULT_BASE_URL = "https://taskflow.redprimrose.mov";
 var LOCAL_CONFIG_FILE = "config.local.json";
 var SETTINGS_KEYS = [
+  "tcsFollowBaseUrl",
+  "tcsFollowToken",
+  "tcsFollowCollaborator",
   "protectedExecution",
   "taskflowBaseUrl",
   "taskflowToken",
@@ -4435,9 +4480,7 @@ async function loadLocalConfig() {
   const response = await fetch(chrome.runtime.getURL(LOCAL_CONFIG_FILE), { cache: "no-store" });
   if (response.status === 404) return {};
   if (!response.ok) throw new Error(`Lettura config.local.json: HTTP ${response.status}.`);
-  const value = await response.json();
-  if (!isRecord3(value)) throw new Error("config.local.json deve contenere un oggetto JSON.");
-  return value;
+  return parseLocalConfig(await response.text());
 }
 function normalizeStoredBaseUrl(value) {
   if (typeof value !== "string" || !value.trim()) return DEFAULT_BASE_URL;
@@ -4449,7 +4492,18 @@ function normalizeStoredBaseUrl(value) {
 }
 function normalizeStored(value) {
   const raw = isRecord3(value) ? value : {};
+  let tcsFollowBaseUrl = "";
+  if (typeof raw.tcsFollowBaseUrl === "string" && raw.tcsFollowBaseUrl.trim()) {
+    try {
+      tcsFollowBaseUrl = normalizeTcsFollowBaseUrl(raw.tcsFollowBaseUrl);
+    } catch {
+    }
+  }
+  const collaborator = typeof raw.tcsFollowCollaborator === "string" ? raw.tcsFollowCollaborator.trim() : "";
   return {
+    tcsFollowBaseUrl,
+    tcsFollowToken: tcsFollowBaseUrl && typeof raw.tcsFollowToken === "string" ? raw.tcsFollowToken.trim() : "",
+    tcsFollowCollaborator: collaborator.length <= 256 ? collaborator : "",
     protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
     taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
@@ -4465,7 +4519,7 @@ function normalizeStored(value) {
 async function loadSettings() {
   const local = await loadLocalConfig();
   const settings = normalizeStored(selectSettings(local));
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings } });
+  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
   return settings;
 }
 async function loadEmbySettings() {
@@ -4482,8 +4536,11 @@ async function settingsSummary() {
     baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
     token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings } });
+  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
   return {
+    tcsFollowBaseUrl: settings.tcsFollowBaseUrl,
+    tcsFollowConfigured: Boolean(settings.tcsFollowBaseUrl && settings.tcsFollowToken),
+    tcsFollowCollaborator: settings.tcsFollowCollaborator,
     protectedExecution: settings.protectedExecution,
     configFileLinked: Boolean(await new ConfigFileRepository().load()),
     taskflowBaseUrl: settings.taskflowBaseUrl,
@@ -4510,7 +4567,15 @@ async function saveSettingsFile(patch) {
   if (!handle2) throw new Error("Collega config.local.json nelle impostazioni prima di salvare. Nessun valore \xE8 stato modificato.");
   const local = parseLocalConfig(await (await handle2.getFile()).text());
   const current = normalizeStored(local);
+  const base = typeof patch.tcsFollowBaseUrl === "string" ? patch.tcsFollowBaseUrl.trim() : current.tcsFollowBaseUrl;
+  const tcsFollowBaseUrl = base ? normalizeTcsFollowBaseUrl(base) : "";
+  const tcsFollowCollaborator = typeof patch.tcsFollowCollaborator === "string" ? patch.tcsFollowCollaborator.trim() : current.tcsFollowCollaborator;
+  if (tcsFollowCollaborator.length > 256) throw new Error("Il collaboratore TCS Follow supera i 256 caratteri.");
+  const token = typeof patch.tcsFollowToken === "string" ? patch.tcsFollowToken.trim() : tcsFollowBaseUrl === current.tcsFollowBaseUrl ? current.tcsFollowToken : "";
   const next = {
+    tcsFollowBaseUrl,
+    tcsFollowCollaborator,
+    tcsFollowToken: tcsFollowBaseUrl ? token : "",
     protectedExecution: typeof patch.protectedExecution === "boolean" ? patch.protectedExecution : current.protectedExecution,
     taskflowBaseUrl: typeof patch.taskflowBaseUrl === "string" && patch.taskflowBaseUrl.trim() ? normalizeTaskFlowBaseUrl(patch.taskflowBaseUrl.trim()) : current.taskflowBaseUrl,
     taskflowToken: typeof patch.taskflowToken === "string" ? patch.taskflowToken.trim() : current.taskflowToken,
@@ -4648,7 +4713,11 @@ var KeeplinksSessions = class {
     }
     const response = await this.ports.send(session.tabId, { target: "keeplinks", action, code });
     if (!response?.ok || !response.data) throw new Error(response?.error?.message ?? "Sblocco Keeplinks non riuscito.");
-    if (response.data.state === "ready") await close();
+    if (response.data.state === "ready") {
+      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: url };
+      await close();
+      return ready;
+    }
     return response.data;
   }
 };
@@ -4748,8 +4817,10 @@ var FilecryptSessions = class {
     }
     if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura Filecrypt non riuscita.");
     if (response.data.state === "ready") {
+      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: tab.url ?? url };
       await close();
       if (tab.active) await this.ports.focusTab(ownerId).catch(() => void 0);
+      return ready;
     }
     return response.data;
   }
@@ -4768,12 +4839,35 @@ var TaskFlowHttpError = class extends Error {
     this.response = response;
   }
 };
+var TaskFlowNetworkError = class extends Error {
+  code = "network_error";
+  constructor() {
+    super("Connessione a TaskFlow non riuscita.");
+    this.name = "TaskFlowNetworkError";
+  }
+};
 function isRecord4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function safeNetworkError(reason, token) {
-  const message = reason instanceof Error ? reason.message : "Connessione a TaskFlow non riuscita.";
-  return new Error(token ? message.split(token).join("[redacted]") : message);
+function taskFlowWorkflowStarted(workflow) {
+  const startedAt = workflow.started_at ?? workflow.startedAt;
+  if (typeof startedAt === "string" && Number.isFinite(Date.parse(startedAt))) return true;
+  const status = workflow.status;
+  if (status === "created" || status === "draft") return false;
+  if (typeof status === "string" && [
+    "waiting_packages",
+    "queued",
+    "waiting",
+    "running",
+    "paused",
+    "succeeded",
+    "completed",
+    "failed",
+    "cancelled",
+    "canceled",
+    "purged"
+  ].includes(status)) return true;
+  throw new Error("Stato workflow TaskFlow sconosciuto.");
 }
 var TaskFlowClient = class {
   baseUrl;
@@ -4798,8 +4892,8 @@ var TaskFlowClient = class {
     let response;
     try {
       response = await this.#fetcher(request2);
-    } catch (reason) {
-      throw safeNetworkError(reason, this.#token);
+    } catch {
+      throw new TaskFlowNetworkError();
     }
     let body = null;
     try {
@@ -4854,6 +4948,946 @@ var TaskFlowClient = class {
       throw Object.assign(new Error("Risposta Start di TaskFlow non valida."), { response: raw });
     }
     return raw;
+  }
+  async getWorkflow(workflowId) {
+    const raw = await this.#request(`/api/v1/workflows/${encodeURIComponent(workflowId)}`);
+    if (!isRecord4(raw) || typeof raw.id !== "string" || raw.id !== workflowId) {
+      throw Object.assign(new Error("Risposta workflow TaskFlow non valida."), { response: raw });
+    }
+    return raw;
+  }
+};
+
+// src/background/tcs-follow-client.ts
+init_catalog2();
+var BYTE_LIMIT = 256 * 1024;
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+var DELIVERY_TYPES = ["direct", "keeplinks", "filecrypt"];
+var TcsFollowError = class extends Error {
+  constructor(code, status) {
+    super(code);
+    this.code = code;
+    this.status = status;
+  }
+  code;
+  status;
+};
+function isRecord5(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+async function boundedBody(response) {
+  if (Number(response.headers.get("content-length")) > BYTE_LIMIT) {
+    throw new TcsFollowError("response_too_large", response.status);
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let bytes2 = 0;
+  let text = "";
+  try {
+    for (; ; ) {
+      const { value, done } = await reader.read();
+      if (done) return text + decoder.decode();
+      bytes2 += value.byteLength;
+      if (bytes2 > BYTE_LIMIT) throw new TcsFollowError("response_too_large", response.status);
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+function classify(status, body) {
+  switch (status) {
+    case 400:
+      return "invalid_request";
+    case 401:
+    case 403:
+      return "unauthorized";
+    case 409:
+      return "registration_conflict";
+    case 413:
+      return "payload_too_large";
+    case 429:
+      return "rate_limited";
+    case 503:
+      return isRecord5(body) && body.error === "follow_api_not_configured" ? "follow_api_not_configured" : "unavailable";
+    default:
+      return status >= 500 ? "unavailable" : "unexpected_status";
+  }
+}
+var TcsFollowClient = class {
+  #baseUrl;
+  #token;
+  #fetch;
+  constructor(baseUrl, token, fetcher = (request2) => fetch(request2)) {
+    this.#baseUrl = normalizeTcsFollowBaseUrl(baseUrl);
+    this.#token = token.trim();
+    if (!this.#token) throw new TcsFollowError("missing_token");
+    this.#fetch = fetcher;
+  }
+  async capabilities() {
+    const { body } = await this.#request("/capabilities");
+    if (!isRecord5(body) || !Array.isArray(body.sites)) throw new TcsFollowError("invalid_response");
+    const sites = [];
+    for (const entry of body.sites) {
+      if (!isRecord5(entry) || typeof entry.siteId !== "string" || !Array.isArray(entry.deliveryTypes)) {
+        throw new TcsFollowError("invalid_response");
+      }
+      if (!siteDefinitions.some((site) => site.siteId === entry.siteId)) continue;
+      const deliveryTypes = DELIVERY_TYPES.filter((type) => entry.deliveryTypes.includes(type));
+      sites.push({ siteId: entry.siteId, deliveryTypes });
+    }
+    return { sites };
+  }
+  async supports(siteId, type) {
+    const { sites } = await this.capabilities();
+    return sites.some((site) => site.siteId === siteId && site.deliveryTypes.includes(type));
+  }
+  async register(request2, registrationId) {
+    if (!UUID.test(registrationId) || request2.registrationId !== registrationId) {
+      throw new TcsFollowError("invalid_request");
+    }
+    let payload;
+    try {
+      payload = JSON.stringify(request2);
+    } catch {
+      throw new TcsFollowError("invalid_request");
+    }
+    if (new TextEncoder().encode(payload).byteLength > BYTE_LIMIT) throw new TcsFollowError("payload_too_large");
+    const { status, body } = await this.#request("/follows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": registrationId },
+      body: payload
+    });
+    if (!isRecord5(body) || body.rootWorkflowId !== request2.workflowId || body.created !== (status === 201) || typeof body.followEnabled !== "boolean" || status === 201 && body.followEnabled !== true) {
+      throw new TcsFollowError("invalid_response", status);
+    }
+    return { rootWorkflowId: request2.workflowId, created: status === 201, followEnabled: body.followEnabled };
+  }
+  async #request(path, init = {}) {
+    let granted;
+    try {
+      granted = await chrome.permissions.contains({ origins: [tcsFollowOriginPattern(this.#baseUrl)] });
+    } catch {
+      throw new TcsFollowError("permission_denied");
+    }
+    if (!granted) throw new TcsFollowError("permission_denied");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1e4);
+    try {
+      const headers = new Headers(init.headers);
+      headers.set("Authorization", "Bearer " + this.#token);
+      headers.set("Accept", "application/json");
+      const response = await this.#fetch(new Request(this.#baseUrl + "/follow-api/v1" + path, {
+        ...init,
+        headers,
+        signal: controller.signal,
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store"
+      }));
+      const text = await boundedBody(response);
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+      }
+      const { status } = response;
+      if (status !== 200 && !(init.method === "POST" && status === 201)) {
+        throw new TcsFollowError(classify(status, body), status);
+      }
+      return { status, body };
+    } catch (reason) {
+      if (controller.signal.aborted) throw new TcsFollowError("timeout");
+      if (reason instanceof TcsFollowError) throw reason;
+      throw new TcsFollowError("network_error");
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
+    }
+  }
+};
+
+// src/domain/tcs-follow-sources.ts
+function normalizeFollowSourceUrl(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 8192) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  url.hash = "";
+  return url.toString();
+}
+
+// src/domain/tcs-follow-registration.ts
+var UUID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+var HASH = /^[0-9a-f]{64}$/;
+var OUTBOX_STATES = [
+  "awaiting_start",
+  "start_uncertain",
+  "start_failed",
+  "pending",
+  "registered",
+  "conflict",
+  "manual_action_required"
+];
+function isRecord6(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function isIsoTimestamp(value) {
+  return typeof value === "string" && value.length <= 64 && Number.isFinite(Date.parse(value));
+}
+function opaqueId(value) {
+  return typeof value === "string" && value.trim() === value && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+function validatePath(value, articleUrl) {
+  if (!isRecord6(value) || Object.keys(value).sort().join(",") !== "entryUrl,lastUnlockedUrl,type" || !["direct", "keeplinks", "filecrypt"].includes(String(value.type))) return false;
+  let entryUrl;
+  let landingUrl;
+  try {
+    entryUrl = normalizeFollowSourceUrl(value.entryUrl);
+    landingUrl = normalizeFollowSourceUrl(value.lastUnlockedUrl);
+  } catch {
+    return false;
+  }
+  return value.type === "direct" ? entryUrl === articleUrl && landingUrl === articleUrl : landingUrl !== articleUrl;
+}
+function validateSources(value) {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  return value.every((source) => {
+    if (!isRecord6(source) || Object.keys(source).sort().join(",") !== "articleUrl,siteId,sourceId,versions" || typeof source.sourceId !== "string" || !HASH.test(source.sourceId) || !opaqueId(source.siteId) || !Array.isArray(source.versions) || source.versions.length === 0) return false;
+    let articleUrl;
+    try {
+      articleUrl = normalizeFollowSourceUrl(source.articleUrl);
+    } catch {
+      return false;
+    }
+    return source.versions.every((version) => isRecord6(version) && Object.keys(version).sort().join(",") === "deliveryPaths,sourceVariantKey" && opaqueId(version.sourceVariantKey) && Array.isArray(version.deliveryPaths) && version.deliveryPaths.length === 1 && validatePath(version.deliveryPaths[0], articleUrl));
+  });
+}
+function validateSelection(value) {
+  return isRecord6(value) && Object.keys(value).sort().join(",") === "hosts,versions" && Array.isArray(value.hosts) && value.hosts.length > 0 && value.hosts.every((host) => opaqueId(host)) && Array.isArray(value.versions) && value.versions.length > 0 && value.versions.every((version) => {
+    if (!isRecord6(version)) return false;
+    const allowed = /* @__PURE__ */ new Set(["key", "sourceId", "sourceVariantKey", "quality", "packageName", "technical"]);
+    if (Object.keys(version).some((key) => !allowed.has(key)) || !opaqueId(version.key) || typeof version.sourceId !== "string" || !HASH.test(version.sourceId) || !opaqueId(version.sourceVariantKey) || !["1080p", "2160p"].includes(String(version.quality)) || !opaqueId(version.packageName)) return false;
+    if (version.technical === void 0) return true;
+    if (!isRecord6(version.technical)) return false;
+    const technical = version.technical;
+    const technicalKeys = /* @__PURE__ */ new Set(["resolution", "codec", "sourceFamily", "hdr"]);
+    return Object.keys(technical).every((key) => technicalKeys.has(key)) && (technical.resolution === void 0 || technical.resolution === null || Number.isFinite(technical.resolution)) && ["codec", "sourceFamily", "hdr"].every((key) => technical[key] === void 0 || technical[key] === null || typeof technical[key] === "string");
+  });
+}
+function validateShow(value) {
+  if (!isRecord6(value)) return false;
+  const allowed = /* @__PURE__ */ new Set(["tmdbId", "traktId", "title", "season"]);
+  return Object.keys(value).every((key) => allowed.has(key)) && Number.isInteger(value.tmdbId) && Number(value.tmdbId) > 0 && (value.traktId === void 0 || Number.isInteger(value.traktId) && Number(value.traktId) > 0) && opaqueId(value.title) && Number.isInteger(value.season) && Number(value.season) > 0;
+}
+function validateService(value) {
+  return isRecord6(value) && Object.keys(value).every((key) => key === "collaborator") && (value.collaborator === void 0 || typeof value.collaborator === "string" && value.collaborator.trim() === value.collaborator && value.collaborator.length <= 256);
+}
+function validateSubmittedLinks(value) {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  return value.every((link) => {
+    if (typeof link !== "string") return false;
+    try {
+      const url = new URL(link);
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  });
+}
+function validateStartAttempt(value) {
+  if (value === null) return true;
+  return isRecord6(value) && Object.keys(value).sort().join(",") === "requestedAt,status" && value.status === "requested" && isIsoTimestamp(value.requestedAt);
+}
+function validateAttempt(value) {
+  if (!isRecord6(value)) return false;
+  const allowed = /* @__PURE__ */ new Set(["timestamp", "outcome", "httpStatus", "errorCode"]);
+  if (Object.keys(value).some((key) => !allowed.has(key))) return false;
+  return isIsoTimestamp(value.timestamp) && opaqueId(value.outcome) && (value.httpStatus === void 0 || Number.isInteger(value.httpStatus) && Number(value.httpStatus) >= 100 && Number(value.httpStatus) <= 599) && (value.errorCode === void 0 || opaqueId(value.errorCode));
+}
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (isRecord6(value)) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+function validateRequest(value, registrationId, pairedLogFileName, draft) {
+  if (!isRecord6(value)) return false;
+  const allowed = /* @__PURE__ */ new Set([
+    "schemaVersion",
+    "registrationId",
+    "pairedLogFileName",
+    "show",
+    "tcs",
+    "sources",
+    "selection",
+    "workflowId",
+    "rarLinks",
+    "startedAt"
+  ]);
+  return Object.keys(value).every((key) => allowed.has(key)) && value.schemaVersion === 2 && value.registrationId === registrationId && value.pairedLogFileName === pairedLogFileName && value.workflowId === draft.workflowId && validateShow(value.show) && validateService(value.tcs) && validateSources(value.sources) && validateSelection(value.selection) && validateSubmittedLinks(value.rarLinks) && isIsoTimestamp(value.startedAt) && canonicalJson(value.show) === canonicalJson(draft.show) && canonicalJson(value.tcs) === canonicalJson(draft.tcs) && canonicalJson(value.sources) === canonicalJson(draft.sources) && canonicalJson(value.selection) === canonicalJson(draft.selection) && canonicalJson(value.rarLinks) === canonicalJson(draft.submittedLinks);
+}
+function validateDraft(value) {
+  if (!isRecord6(value)) return false;
+  const allowed = /* @__PURE__ */ new Set(["workflowId", "sources", "selection", "submittedLinks", "startAttempt", "show", "tcs"]);
+  return Object.keys(value).every((key) => allowed.has(key)) && opaqueId(value.workflowId) && validateSources(value.sources) && validateSelection(value.selection) && validateSubmittedLinks(value.submittedLinks) && validateStartAttempt(value.startAttempt) && validateShow(value.show) && validateService(value.tcs);
+}
+function createTcsFollowOutboxFilename(pairedLogFileName) {
+  if (typeof pairedLogFileName !== "string" || pairedLogFileName.length > 255 || pairedLogFileName.includes("/") || pairedLogFileName.includes("\\") || !pairedLogFileName.endsWith(".json") || pairedLogFileName.endsWith(".tcs.json") || pairedLogFileName === ".json" || pairedLogFileName === "..json") {
+    throw new Error("Il nome del log associato non \xE8 valido.");
+  }
+  return `${pairedLogFileName.slice(0, -5)}.tcs.json`;
+}
+function parseTcsFollowOutbox(value) {
+  const allowed = /* @__PURE__ */ new Set([
+    "schemaVersion",
+    "kind",
+    "registrationId",
+    "pairedLogFileName",
+    "state",
+    "draft",
+    "attempts",
+    "request"
+  ]);
+  if (!isRecord6(value) || Object.keys(value).some((key) => !allowed.has(key)) || value.schemaVersion !== 1 || value.kind !== "tcs-follow-registration" || typeof value.registrationId !== "string" || !UUID2.test(value.registrationId) || typeof value.pairedLogFileName !== "string") {
+    throw new Error("Outbox TCS non valida.");
+  }
+  createTcsFollowOutboxFilename(value.pairedLogFileName);
+  if (!OUTBOX_STATES.includes(value.state)) {
+    throw new Error("Stato outbox TCS non valido.");
+  }
+  if (!validateDraft(value.draft)) throw new Error("Draft outbox TCS non valido.");
+  if (!Array.isArray(value.attempts) || !value.attempts.every(validateAttempt)) {
+    throw new Error("Tentativo outbox TCS non valido.");
+  }
+  const state2 = value.state;
+  const draft = value.draft;
+  const beforeRegistration = ["awaiting_start", "start_uncertain", "start_failed"].includes(state2);
+  if (beforeRegistration && value.request !== null) {
+    throw new Error("Richiesta outbox TCS incoerente con lo stato.");
+  }
+  if (!beforeRegistration && !validateRequest(
+    value.request,
+    value.registrationId,
+    value.pairedLogFileName,
+    draft
+  )) {
+    throw new Error("Richiesta outbox TCS non valida o incoerente con il draft.");
+  }
+  if (state2 !== "awaiting_start" && draft.startAttempt === null) {
+    throw new Error("Stato outbox TCS incoerente con il tentativo Start.");
+  }
+  return value;
+}
+function createTcsFollowOutbox(input) {
+  const document2 = {
+    schemaVersion: 1,
+    kind: "tcs-follow-registration",
+    registrationId: input.registrationId,
+    pairedLogFileName: input.pairedLogFileName,
+    state: "awaiting_start",
+    draft: { ...input.draft, startAttempt: null },
+    attempts: [],
+    request: null
+  };
+  return parseTcsFollowOutbox(document2);
+}
+function markTcsFollowStartRequested(document2, requestedAt) {
+  return parseTcsFollowOutbox({
+    ...document2,
+    draft: { ...document2.draft, startAttempt: { status: "requested", requestedAt } }
+  });
+}
+function markTcsFollowRegistrationPending(document2, startedAt) {
+  const withAttempt = document2.draft.startAttempt === null ? markTcsFollowStartRequested(document2, startedAt) : document2;
+  const request2 = {
+    schemaVersion: 2,
+    registrationId: withAttempt.registrationId,
+    pairedLogFileName: withAttempt.pairedLogFileName,
+    show: withAttempt.draft.show,
+    tcs: withAttempt.draft.tcs,
+    sources: withAttempt.draft.sources,
+    selection: withAttempt.draft.selection,
+    workflowId: withAttempt.draft.workflowId,
+    rarLinks: withAttempt.draft.submittedLinks,
+    startedAt
+  };
+  return parseTcsFollowOutbox({ ...withAttempt, state: "pending", request: request2 });
+}
+
+// src/domain/follow-season.ts
+init_archive_links();
+var HOST_TOKENS = {
+  "filestore.me": "filestore",
+  "terabytez.org": "terabytez"
+};
+var TOKEN_HOSTS = Object.fromEntries(
+  Object.entries(HOST_TOKENS).map(([host, token]) => [token, host])
+);
+function normalizeFollowHosts(hosts) {
+  return ARCHIVE_HOSTS.filter((host) => hosts.includes(host));
+}
+function pad(value, length = 2) {
+  return String(value).padStart(length, "0");
+}
+function timestamp(startedAt) {
+  const date = new Date(startedAt);
+  if (Number.isNaN(date.getTime())) throw new Error("Data log Segui non valida.");
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-") + "_" + [pad(date.getHours()), pad(date.getMinutes()), pad(date.getSeconds()), pad(date.getMilliseconds(), 3)].join("-");
+}
+function safeFilenamePart(value, fallback) {
+  return value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/\s+/g, "_").replace(/_+/g, "_").replace(/^[_.]+|[_.]+$/g, "").slice(0, 100) || fallback;
+}
+function requireKey(key) {
+  const hosts = normalizeFollowHosts(key.hosts);
+  if (key.mediaKind !== "tv" || !Number.isSafeInteger(key.tmdbId) || key.tmdbId <= 0 || !Number.isSafeInteger(key.season) || key.season < 0 || !hosts.length) {
+    throw new Error("Identit\xE0 Segui stagione non valida.");
+  }
+  return { ...key, hosts };
+}
+function createFollowLogFilename(context, startedAt) {
+  const key = requireKey(context);
+  const hosts = key.hosts.map((host) => HOST_TOKENS[host]).join("+");
+  const title = safeFilenamePart(context.title, "Serie");
+  const season = `S${pad(key.season)}`;
+  return `${timestamp(startedAt)}_follow_tmdb-tv-${key.tmdbId}_host-${hosts}_${title}_${season}.json`;
+}
+function parseFollowLogFilename(filename) {
+  const match = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}_follow_tmdb-tv-(\d+)_host-([a-z]+(?:\+[a-z]+)*)_.+_S(\d+)\.json$/i.exec(filename);
+  if (!match) return null;
+  const hosts = match[2].toLowerCase().split("+").map((token) => TOKEN_HOSTS[token]);
+  if (hosts.some((host) => host === void 0)) return null;
+  try {
+    return requireKey({
+      mediaKind: "tv",
+      tmdbId: Number(match[1]),
+      season: Number(match[3]),
+      hosts
+    });
+  } catch {
+    return null;
+  }
+}
+function sameFollowChain(left, right) {
+  return left.mediaKind === right.mediaKind && left.tmdbId === right.tmdbId && left.season === right.season && normalizeFollowHosts(left.hosts).join("|") === normalizeFollowHosts(right.hosts).join("|");
+}
+function isRecord7(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function requireLogEntries(document2) {
+  if (!isRecord7(document2) || typeof document2.runId !== "string" || typeof document2.workflowName !== "string" || typeof document2.fileName !== "string" || typeof document2.startedAt !== "string" || typeof document2.updatedAt !== "string" || !Array.isArray(document2.entries) || document2.entries.some((entry) => !isRecord7(entry) || typeof entry.phase !== "string" || typeof entry.kind !== "string")) {
+    throw new Error("Log Segui non valido.");
+  }
+  return document2.entries;
+}
+function hasSuccessfulFollowStart(document2) {
+  return requireLogEntries(document2).some((entry) => entry.phase === "start" && entry.kind === "response");
+}
+function readProcessedFollowLinks(documents) {
+  const processed = /* @__PURE__ */ new Set();
+  for (const document2 of documents) {
+    const entries2 = requireLogEntries(document2);
+    const started = hasSuccessfulFollowStart(document2);
+    if (!started) continue;
+    const submission = entries2.find((entry) => entry.phase === "submission" && entry.kind === "request");
+    if (!submission || !isRecord7(submission.payload) || !Array.isArray(submission.payload.packages)) {
+      throw new Error("Submission mancante nel log Segui riuscito.");
+    }
+    for (const item2 of submission.payload.packages) {
+      if (!isRecord7(item2) || !Array.isArray(item2.links)) {
+        throw new Error("Submission non valida nel log Segui riuscito.");
+      }
+      for (const rawLink of item2.links) {
+        const link = normalizeArchiveUrl(rawLink);
+        if (!link) throw new Error("Link archivio non valido nel log Segui riuscito.");
+        processed.add(link);
+      }
+    }
+  }
+  return processed;
+}
+function prepareFollowVariants(variants, hosts, processedLinks) {
+  const currentLinks = new Set(variants.flatMap((variant) => selectArchiveLinks(variant.links, hosts)));
+  const processedCount = [...currentLinks].filter((link) => processedLinks.has(link)).length;
+  const emitted = /* @__PURE__ */ new Set();
+  const prepared = variants.flatMap((variant) => {
+    const links = selectArchiveLinks(variant.links, hosts).filter((link) => {
+      if (processedLinks.has(link) || emitted.has(link)) return false;
+      emitted.add(link);
+      return true;
+    });
+    return links.length ? [{ ...variant, links }] : [];
+  });
+  const newLinks = new Set(prepared.flatMap((variant) => variant.links));
+  return {
+    variants: prepared,
+    currentCount: currentLinks.size,
+    processedCount,
+    newCount: newLinks.size
+  };
+}
+
+// src/background/log-directory.ts
+var DATABASE_NAME = "jspider-local-files";
+var DATABASE_VERSION = 1;
+var STORE_NAME = "handles";
+var DIRECTORY_KEY = "quick-workflow-log-directory";
+async function readDirectoryPermission(handle2) {
+  try {
+    return await handle2.queryPermission({ mode: "readwrite" });
+  } catch {
+    return "unknown";
+  }
+}
+function request(operation) {
+  return new Promise((resolve, reject) => {
+    operation.onsuccess = () => resolve(operation.result);
+    operation.onerror = () => reject(operation.error ?? new Error("IndexedDB non disponibile."));
+  });
+}
+function waitForTransaction(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    const failed = () => reject(transaction.error ?? new Error("Salvataggio IndexedDB non riuscito."));
+    transaction.onerror = failed;
+    transaction.onabort = failed;
+  });
+}
+var LogDirectoryRepository = class {
+  constructor(suppliedFactory) {
+    this.suppliedFactory = suppliedFactory;
+  }
+  suppliedFactory;
+  open() {
+    return new Promise((resolve, reject) => {
+      const operation = (this.suppliedFactory ?? indexedDB).open(DATABASE_NAME, DATABASE_VERSION);
+      operation.onupgradeneeded = () => {
+        if (!operation.result.objectStoreNames.contains(STORE_NAME)) {
+          operation.result.createObjectStore(STORE_NAME);
+        }
+      };
+      operation.onsuccess = () => resolve(operation.result);
+      operation.onerror = () => reject(operation.error ?? new Error("IndexedDB non disponibile."));
+    });
+  }
+  async load() {
+    const database = await this.open();
+    try {
+      const value = await request(database.transaction(STORE_NAME).objectStore(STORE_NAME).get(DIRECTORY_KEY));
+      return value && typeof value === "object" && "getFileHandle" in value ? value : null;
+    } finally {
+      database.close();
+    }
+  }
+  async save(handle2) {
+    const database = await this.open();
+    try {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const committed = waitForTransaction(transaction);
+      await request(transaction.objectStore(STORE_NAME).put(handle2, DIRECTORY_KEY));
+      await committed;
+    } finally {
+      database.close();
+    }
+  }
+  async status() {
+    const handle2 = await this.load();
+    if (!handle2) return { configured: false, name: null, permission: "missing" };
+    return {
+      configured: true,
+      name: handle2.name,
+      permission: await readDirectoryPermission(handle2)
+    };
+  }
+};
+function pad2(value, length = 2) {
+  return String(value).padStart(length, "0");
+}
+function createWorkflowLogFilename(workflowName, startedAt) {
+  const safeName = workflowName.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/\s+/g, "_").replace(/_+/g, "_").replace(/^[_.]+|[_.]+$/g, "").slice(0, 100) || "Quick_Workflow";
+  const date = new Date(startedAt);
+  const timestamp2 = [
+    date.getFullYear(),
+    pad2(date.getMonth() + 1),
+    pad2(date.getDate())
+  ].join("-") + "_" + [
+    pad2(date.getHours()),
+    pad2(date.getMinutes()),
+    pad2(date.getSeconds()),
+    pad2(date.getMilliseconds(), 3)
+  ].join("-");
+  return `${timestamp2}_${safeName}.json`;
+}
+var QuickWorkflowFileWriter = class {
+  constructor(repository) {
+    this.repository = repository;
+  }
+  repository;
+  async write(document2) {
+    const directory = await this.repository.load();
+    if (!directory) return false;
+    const permission = await readDirectoryPermission(directory);
+    if (permission !== "granted" && permission !== "unknown") {
+      return false;
+    }
+    const file = await directory.getFileHandle(document2.fileName, { create: true });
+    const writable = await file.createWritable();
+    await writable.write(`${JSON.stringify(document2, null, 2)}
+`);
+    await writable.close();
+    return true;
+  }
+};
+var FollowLogHistoryReader = class {
+  constructor(repository) {
+    this.repository = repository;
+  }
+  repository;
+  async read(key) {
+    const sourceUrl2 = requireArticleSourceUrl(key.sourceUrl);
+    const directory = await this.repository.load();
+    if (!directory) throw new Error("Configura la cartella log per usare Segui stagione.");
+    const permission = await readDirectoryPermission(directory);
+    if (permission !== "granted" && permission !== "unknown") {
+      throw new Error("Permesso alla cartella log non disponibile.");
+    }
+    if (typeof directory.entries !== "function") {
+      throw new Error("Il browser non consente di leggere la cartella log configurata.");
+    }
+    const indexed = [];
+    for await (const [name, handle2] of directory.entries()) {
+      if (handle2.kind !== "file") continue;
+      const parsed = parseFollowLogFilename(name);
+      if (parsed && parsed.mediaKind === key.mediaKind && parsed.tmdbId === key.tmdbId && parsed.season === key.season) {
+        indexed.push({ name, key: parsed });
+      }
+    }
+    indexed.sort((left, right) => left.name.localeCompare(right.name));
+    const cache = /* @__PURE__ */ new Map();
+    const read = async (name, required) => {
+      if (cache.has(name)) return cache.get(name);
+      try {
+        const handle2 = await directory.getFileHandle(name);
+        const file = await handle2.getFile();
+        const document2 = JSON.parse(await file.text());
+        if (document2 === null || typeof document2 !== "object" || Array.isArray(document2) || document2.fileName !== name) {
+          throw new Error("filename mismatch");
+        }
+        cache.set(name, document2);
+        return document2;
+      } catch {
+        if (required) throw new Error(`Log Segui illeggibile: ${name}`);
+        return null;
+      }
+    };
+    let historicalHosts = null;
+    const documents = [];
+    for (const candidate2 of indexed) {
+      const sameHosts = sameFollowChain(candidate2.key, key);
+      const document2 = await read(candidate2.name, sameHosts);
+      if (!document2) continue;
+      let started;
+      try {
+        started = hasSuccessfulFollowStart(document2);
+      } catch {
+        if (sameHosts) throw new Error(`Log Segui illeggibile: ${candidate2.name}`);
+        continue;
+      }
+      let articleUrl;
+      try {
+        articleUrl = requireArticleSourceUrl(document2.sourceUrl);
+      } catch {
+        if (started || sameHosts) {
+          throw new Error(`Link articolo mancante o non valido nel log Segui: ${candidate2.name}`);
+        }
+        continue;
+      }
+      if (started && articleUrl !== sourceUrl2) {
+        throw new Error(`Segui stagione appartiene a un altro articolo. Apri l\u2019articolo originale: ${articleUrl}`);
+      }
+      if (started && historicalHosts === null) historicalHosts = candidate2.key.hosts;
+      if (sameHosts && articleUrl === sourceUrl2) documents.push(document2);
+    }
+    return { documents, matchedFiles: documents.length, historicalHosts };
+  }
+};
+
+// src/background/tcs-follow-outbox.ts
+function safeOutboxFileName(value) {
+  if (!value.endsWith(".tcs.json") || value.includes("/") || value.includes("\\") || value.length > 259) {
+    throw new Error("Nome outbox TCS non valido.");
+  }
+  return value;
+}
+async function requirePairedLog(directory, document2) {
+  let value;
+  try {
+    const handle2 = await directory.getFileHandle(document2.pairedLogFileName);
+    value = JSON.parse(await (await handle2.getFile()).text());
+  } catch {
+    throw new Error("Log associato TCS Follow mancante o illeggibile.");
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value) || value.fileName !== document2.pairedLogFileName || value.runId !== document2.registrationId) {
+    throw new Error("Il registrationId del log associato non coincide con l\u2019outbox TCS.");
+  }
+}
+function journalFileName(fileName) {
+  return `.${safeOutboxFileName(fileName)}.journal.tmp`;
+}
+function finalNameFromJournal(fileName) {
+  if (!fileName.startsWith(".") || !fileName.endsWith(".tcs.json.journal.tmp")) return null;
+  return safeOutboxFileName(fileName.slice(1, -".journal.tmp".length));
+}
+async function readCandidate(directory, fileName) {
+  try {
+    const handle2 = await directory.getFileHandle(fileName);
+    const text = await (await handle2.getFile()).text();
+    return { kind: "valid", document: parseTcsFollowOutbox(JSON.parse(text)) };
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === "NotFoundError") return { kind: "missing" };
+    return { kind: "invalid" };
+  }
+}
+async function recoverableDocument(directory, fileName, optional = false) {
+  const safeName = safeOutboxFileName(fileName);
+  const journal = await readCandidate(directory, journalFileName(safeName));
+  if (journal.kind === "valid") {
+    if (createTcsFollowOutboxFilename(journal.document.pairedLogFileName) !== safeName) {
+      throw new Error(`Outbox TCS illeggibile: ${safeName}`);
+    }
+    return journal.document;
+  }
+  const final = await readCandidate(directory, safeName);
+  if (final.kind === "valid") return final.document;
+  if (optional && journal.kind === "missing" && final.kind === "missing") return null;
+  throw new Error(`Outbox TCS illeggibile: ${safeName}`);
+}
+var TcsFollowOutboxStore = class {
+  constructor(repository) {
+    this.repository = repository;
+  }
+  repository;
+  async directory() {
+    const directory = await this.repository.load();
+    if (!directory) throw new Error("Configura la cartella log per usare TCS Follow.");
+    const permission = await readDirectoryPermission(directory);
+    if (permission !== "granted" && permission !== "unknown") {
+      throw new Error("Permesso alla cartella log richiesto per TCS Follow.");
+    }
+    return directory;
+  }
+  async atomicWrite(directory, fileName, document2) {
+    const safeName = safeOutboxFileName(fileName);
+    const temporaryName = journalFileName(safeName);
+    const serialized = `${JSON.stringify(parseTcsFollowOutbox(document2), null, 2)}
+`;
+    const temporary = await directory.getFileHandle(temporaryName, { create: true });
+    const temporaryWriter = await temporary.createWritable();
+    await temporaryWriter.write(serialized);
+    await temporaryWriter.close();
+    const committedText = await (await temporary.getFile()).text();
+    const destination = await directory.getFileHandle(safeName, { create: true });
+    const destinationWriter = await destination.createWritable();
+    await destinationWriter.write(committedText);
+    await destinationWriter.close();
+    try {
+      await directory.removeEntry?.(temporaryName);
+    } catch {
+    }
+  }
+  async write(document2) {
+    const valid = parseTcsFollowOutbox(document2);
+    const fileName = createTcsFollowOutboxFilename(valid.pairedLogFileName);
+    const directory = await this.directory();
+    await requirePairedLog(directory, valid);
+    const existing = await recoverableDocument(directory, fileName, true);
+    if (existing) {
+      if (JSON.stringify(existing) === JSON.stringify(valid)) return;
+      throw new Error("Outbox TCS gi\xE0 esistente.");
+    }
+    await this.atomicWrite(directory, fileName, valid);
+  }
+  async update(fileName, change) {
+    const safeName = safeOutboxFileName(fileName);
+    const directory = await this.directory();
+    const current = await recoverableDocument(directory, safeName);
+    if (!current) throw new Error(`Outbox TCS illeggibile: ${safeName}`);
+    const updated = parseTcsFollowOutbox(await change(current));
+    if (updated.registrationId !== current.registrationId || updated.pairedLogFileName !== current.pairedLogFileName) {
+      throw new Error("Identit\xE0 outbox TCS non modificabile.");
+    }
+    await requirePairedLog(directory, updated);
+    await this.atomicWrite(directory, safeName, updated);
+    return updated;
+  }
+  async listPending() {
+    const directory = await this.directory();
+    const pending3 = [];
+    const fileNames = /* @__PURE__ */ new Set();
+    for await (const [name, handle2] of directory.entries()) {
+      if (handle2.kind !== "file") continue;
+      if (name.endsWith(".tcs.json")) fileNames.add(safeOutboxFileName(name));
+      else {
+        const recoveredName = finalNameFromJournal(name);
+        if (recoveredName) fileNames.add(recoveredName);
+      }
+    }
+    for (const name of [...fileNames].sort()) {
+      const document2 = await recoverableDocument(directory, name);
+      if (!document2) throw new Error(`Outbox TCS illeggibile: ${name}`);
+      if (document2.state !== "registered") pending3.push({ fileName: name, document: document2 });
+    }
+    return pending3;
+  }
+};
+
+// src/background/tcs-follow-orchestrator.ts
+var START_RECOVERY_STATES = /* @__PURE__ */ new Set([
+  "awaiting_start",
+  "start_failed",
+  "start_uncertain"
+]);
+var MANUAL_TCS_CODES = /* @__PURE__ */ new Set([
+  "invalid_request",
+  "unauthorized",
+  "payload_too_large",
+  "follow_api_not_configured",
+  "permission_denied",
+  "missing_token",
+  "invalid_response",
+  "response_too_large",
+  "unexpected_status"
+]);
+function transition(document2, state2, attempt) {
+  return parseTcsFollowOutbox({
+    ...document2,
+    state: state2,
+    attempts: attempt ? [...document2.attempts, attempt] : document2.attempts
+  });
+}
+function workflowStartedAt(workflow, fallback) {
+  const value = workflow.started_at ?? workflow.startedAt;
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : fallback;
+}
+var TcsFollowOrchestrator = class {
+  constructor(store, taskflow, tcs, now = () => (/* @__PURE__ */ new Date()).toISOString()) {
+    this.store = store;
+    this.taskflow = taskflow;
+    this.tcs = tcs;
+    this.now = now;
+  }
+  store;
+  taskflow;
+  tcs;
+  now;
+  operations = /* @__PURE__ */ new Map();
+  locked(fileName, operation) {
+    const previous = this.operations.get(fileName) ?? Promise.resolve();
+    const result2 = previous.then(operation, operation);
+    const settled = result2.then(() => void 0, () => void 0);
+    this.operations.set(fileName, settled);
+    void settled.finally(() => {
+      if (this.operations.get(fileName) === settled) this.operations.delete(fileName);
+    });
+    return result2;
+  }
+  pending() {
+    return this.store.listPending();
+  }
+  async prepareForStart(document2) {
+    const fileName = createTcsFollowOutboxFilename(document2.pairedLogFileName);
+    return this.locked(fileName, async () => {
+      await this.store.write(document2);
+      const updated = await this.store.update(fileName, (current) => markTcsFollowStartRequested(current, this.now()));
+      return { fileName, document: updated };
+    });
+  }
+  async document(fileName) {
+    const match = (await this.store.listPending()).find((entry) => entry.fileName === fileName);
+    if (!match) throw new Error(`Outbox TCS non trovata: ${fileName}`);
+    return match.document;
+  }
+  async recordStartFailureUnlocked(fileName, reason) {
+    const certainHttpFailure = reason instanceof TaskFlowHttpError && reason.status >= 400;
+    return this.store.update(fileName, (current) => transition(
+      current,
+      certainHttpFailure ? "start_failed" : "start_uncertain"
+    ));
+  }
+  recordStartFailure(fileName, reason) {
+    return this.locked(fileName, () => this.recordStartFailureUnlocked(fileName, reason));
+  }
+  async registerRequestUnlocked(fileName, document2) {
+    if (!document2.request) throw new Error("Richiesta TCS Follow mancante.");
+    try {
+      await this.tcs.register(document2.request, document2.registrationId);
+      return this.store.update(fileName, (current) => transition(current, "registered", {
+        timestamp: this.now(),
+        outcome: "registered"
+      }));
+    } catch (reason) {
+      const failure = reason instanceof TcsFollowError ? reason : new TcsFollowError("network_error");
+      const state2 = failure.code === "registration_conflict" ? "conflict" : MANUAL_TCS_CODES.has(failure.code) ? "manual_action_required" : "pending";
+      return this.store.update(fileName, (current) => transition(current, state2, {
+        timestamp: this.now(),
+        outcome: "registration_failed",
+        ...failure.status === void 0 ? {} : { httpStatus: failure.status },
+        errorCode: failure.code
+      }));
+    }
+  }
+  async registerStartedUnlocked(fileName, startedAt) {
+    const pending3 = await this.store.update(fileName, (current) => {
+      if (!START_RECOVERY_STATES.has(current.state)) {
+        throw new Error(`Lo stato ${current.state} non consente la conferma Start.`);
+      }
+      return markTcsFollowRegistrationPending(current, startedAt);
+    });
+    return this.registerRequestUnlocked(fileName, pending3);
+  }
+  registerStarted(fileName, startedAt = this.now()) {
+    return this.locked(fileName, () => this.registerStartedUnlocked(fileName, startedAt));
+  }
+  retryStart(fileName) {
+    return this.locked(fileName, async () => {
+      const current = await this.document(fileName);
+      if (!START_RECOVERY_STATES.has(current.state)) {
+        throw new Error(`Lo stato ${current.state} non consente Riprova Start.`);
+      }
+      const workflow = await this.taskflow.getWorkflow(current.draft.workflowId);
+      if (taskFlowWorkflowStarted(workflow)) {
+        return this.registerStartedUnlocked(fileName, workflowStartedAt(workflow, this.now()));
+      }
+      await this.store.update(fileName, (document2) => markTcsFollowStartRequested(document2, this.now()));
+      let started;
+      try {
+        started = await this.taskflow.startWorkflow(current.draft.workflowId);
+      } catch (reason) {
+        return this.recordStartFailureUnlocked(fileName, reason);
+      }
+      if (!taskFlowWorkflowStarted(started)) {
+        return this.recordStartFailureUnlocked(fileName, new Error("Risposta Start non conclusiva."));
+      }
+      return this.registerStartedUnlocked(fileName, workflowStartedAt(started, this.now()));
+    });
+  }
+  retryRegistration(fileName) {
+    return this.locked(fileName, async () => {
+      const current = await this.document(fileName);
+      if (!["pending", "manual_action_required"].includes(current.state)) {
+        throw new Error(`Lo stato ${current.state} non consente il retry TCS.`);
+      }
+      const pending3 = current.state === "pending" ? current : await this.store.update(fileName, (document2) => transition(document2, "pending"));
+      return this.registerRequestUnlocked(fileName, pending3);
+    });
   }
 };
 
@@ -4992,7 +6026,7 @@ function resolveEmbyPresence(items, input) {
 }
 
 // src/background/emby-client.ts
-function isRecord5(value) {
+function isRecord8(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function normalizeBaseUrl(value) {
@@ -5001,9 +6035,9 @@ function normalizeBaseUrl(value) {
   return url.toString().replace(/\/$/, "");
 }
 function item(value) {
-  if (!isRecord5(value)) return null;
-  const providerIds = isRecord5(value.ProviderIds) ? Object.fromEntries(Object.entries(value.ProviderIds).filter((entry) => typeof entry[1] === "string")) : {};
-  const mediaSources = Array.isArray(value.MediaSources) ? value.MediaSources.flatMap((source) => isRecord5(source) && typeof source.Path === "string" ? [{ path: source.Path }] : []) : [];
+  if (!isRecord8(value)) return null;
+  const providerIds = isRecord8(value.ProviderIds) ? Object.fromEntries(Object.entries(value.ProviderIds).filter((entry) => typeof entry[1] === "string")) : {};
+  const mediaSources = Array.isArray(value.MediaSources) ? value.MediaSources.flatMap((source) => isRecord8(source) && typeof source.Path === "string" ? [{ path: source.Path }] : []) : [];
   return {
     id: typeof value.Id === "string" ? value.Id : "",
     name: typeof value.Name === "string" ? value.Name : "",
@@ -5066,7 +6100,7 @@ var EmbyClient = class {
     } catch {
       throw new Error("Risposta Emby non valida.");
     }
-    if (!isRecord5(value) || !Array.isArray(value.Items) || typeof value.TotalRecordCount !== "number") {
+    if (!isRecord8(value) || !Array.isArray(value.Items) || typeof value.TotalRecordCount !== "number") {
       throw new Error("Risposta Emby non valida.");
     }
     const items = value.Items.map(item).filter((entry) => entry !== null);
@@ -5429,303 +6463,6 @@ var OmdbClient = class {
   }
 };
 
-// src/domain/follow-season.ts
-init_archive_links();
-var HOST_TOKENS = {
-  "filestore.me": "filestore",
-  "terabytez.org": "terabytez"
-};
-var TOKEN_HOSTS = Object.fromEntries(
-  Object.entries(HOST_TOKENS).map(([host, token]) => [token, host])
-);
-function normalizeFollowHosts(hosts) {
-  return ARCHIVE_HOSTS.filter((host) => hosts.includes(host));
-}
-function pad(value, length = 2) {
-  return String(value).padStart(length, "0");
-}
-function timestamp(startedAt) {
-  const date = new Date(startedAt);
-  if (Number.isNaN(date.getTime())) throw new Error("Data log Segui non valida.");
-  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-") + "_" + [pad(date.getHours()), pad(date.getMinutes()), pad(date.getSeconds()), pad(date.getMilliseconds(), 3)].join("-");
-}
-function safeFilenamePart(value, fallback) {
-  return value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/\s+/g, "_").replace(/_+/g, "_").replace(/^[_.]+|[_.]+$/g, "").slice(0, 100) || fallback;
-}
-function requireKey(key) {
-  const hosts = normalizeFollowHosts(key.hosts);
-  if (key.mediaKind !== "tv" || !Number.isSafeInteger(key.tmdbId) || key.tmdbId <= 0 || !Number.isSafeInteger(key.season) || key.season < 0 || !hosts.length) {
-    throw new Error("Identit\xE0 Segui stagione non valida.");
-  }
-  return { ...key, hosts };
-}
-function createFollowLogFilename(context, startedAt) {
-  const key = requireKey(context);
-  const hosts = key.hosts.map((host) => HOST_TOKENS[host]).join("+");
-  const title = safeFilenamePart(context.title, "Serie");
-  const season = `S${pad(key.season)}`;
-  return `${timestamp(startedAt)}_follow_tmdb-tv-${key.tmdbId}_host-${hosts}_${title}_${season}.json`;
-}
-function parseFollowLogFilename(filename) {
-  const match = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}_follow_tmdb-tv-(\d+)_host-([a-z]+(?:\+[a-z]+)*)_.+_S(\d+)\.json$/i.exec(filename);
-  if (!match) return null;
-  const hosts = match[2].toLowerCase().split("+").map((token) => TOKEN_HOSTS[token]);
-  if (hosts.some((host) => host === void 0)) return null;
-  try {
-    return requireKey({
-      mediaKind: "tv",
-      tmdbId: Number(match[1]),
-      season: Number(match[3]),
-      hosts
-    });
-  } catch {
-    return null;
-  }
-}
-function sameFollowChain(left, right) {
-  return left.mediaKind === right.mediaKind && left.tmdbId === right.tmdbId && left.season === right.season && normalizeFollowHosts(left.hosts).join("|") === normalizeFollowHosts(right.hosts).join("|");
-}
-function isRecord6(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function requireLogEntries(document2) {
-  if (!isRecord6(document2) || typeof document2.runId !== "string" || typeof document2.workflowName !== "string" || typeof document2.fileName !== "string" || typeof document2.startedAt !== "string" || typeof document2.updatedAt !== "string" || !Array.isArray(document2.entries) || document2.entries.some((entry) => !isRecord6(entry) || typeof entry.phase !== "string" || typeof entry.kind !== "string")) {
-    throw new Error("Log Segui non valido.");
-  }
-  return document2.entries;
-}
-function hasSuccessfulFollowStart(document2) {
-  return requireLogEntries(document2).some((entry) => entry.phase === "start" && entry.kind === "response");
-}
-function readProcessedFollowLinks(documents) {
-  const processed = /* @__PURE__ */ new Set();
-  for (const document2 of documents) {
-    const entries2 = requireLogEntries(document2);
-    const started = hasSuccessfulFollowStart(document2);
-    if (!started) continue;
-    const submission = entries2.find((entry) => entry.phase === "submission" && entry.kind === "request");
-    if (!submission || !isRecord6(submission.payload) || !Array.isArray(submission.payload.packages)) {
-      throw new Error("Submission mancante nel log Segui riuscito.");
-    }
-    for (const item2 of submission.payload.packages) {
-      if (!isRecord6(item2) || !Array.isArray(item2.links)) {
-        throw new Error("Submission non valida nel log Segui riuscito.");
-      }
-      for (const rawLink of item2.links) {
-        const link = normalizeArchiveUrl(rawLink);
-        if (!link) throw new Error("Link archivio non valido nel log Segui riuscito.");
-        processed.add(link);
-      }
-    }
-  }
-  return processed;
-}
-function prepareFollowVariants(variants, hosts, processedLinks) {
-  const currentLinks = new Set(variants.flatMap((variant) => selectArchiveLinks(variant.links, hosts)));
-  const processedCount = [...currentLinks].filter((link) => processedLinks.has(link)).length;
-  const emitted = /* @__PURE__ */ new Set();
-  const prepared = variants.flatMap((variant) => {
-    const links = selectArchiveLinks(variant.links, hosts).filter((link) => {
-      if (processedLinks.has(link) || emitted.has(link)) return false;
-      emitted.add(link);
-      return true;
-    });
-    return links.length ? [{ ...variant, links }] : [];
-  });
-  const newLinks = new Set(prepared.flatMap((variant) => variant.links));
-  return {
-    variants: prepared,
-    currentCount: currentLinks.size,
-    processedCount,
-    newCount: newLinks.size
-  };
-}
-
-// src/background/log-directory.ts
-var DATABASE_NAME = "jspider-local-files";
-var DATABASE_VERSION = 1;
-var STORE_NAME = "handles";
-var DIRECTORY_KEY = "quick-workflow-log-directory";
-async function readDirectoryPermission(handle2) {
-  try {
-    return await handle2.queryPermission({ mode: "readwrite" });
-  } catch {
-    return "unknown";
-  }
-}
-function request(operation) {
-  return new Promise((resolve, reject) => {
-    operation.onsuccess = () => resolve(operation.result);
-    operation.onerror = () => reject(operation.error ?? new Error("IndexedDB non disponibile."));
-  });
-}
-function waitForTransaction(transaction) {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    const failed = () => reject(transaction.error ?? new Error("Salvataggio IndexedDB non riuscito."));
-    transaction.onerror = failed;
-    transaction.onabort = failed;
-  });
-}
-var LogDirectoryRepository = class {
-  constructor(suppliedFactory) {
-    this.suppliedFactory = suppliedFactory;
-  }
-  suppliedFactory;
-  open() {
-    return new Promise((resolve, reject) => {
-      const operation = (this.suppliedFactory ?? indexedDB).open(DATABASE_NAME, DATABASE_VERSION);
-      operation.onupgradeneeded = () => {
-        if (!operation.result.objectStoreNames.contains(STORE_NAME)) {
-          operation.result.createObjectStore(STORE_NAME);
-        }
-      };
-      operation.onsuccess = () => resolve(operation.result);
-      operation.onerror = () => reject(operation.error ?? new Error("IndexedDB non disponibile."));
-    });
-  }
-  async load() {
-    const database = await this.open();
-    try {
-      const value = await request(database.transaction(STORE_NAME).objectStore(STORE_NAME).get(DIRECTORY_KEY));
-      return value && typeof value === "object" && "getFileHandle" in value ? value : null;
-    } finally {
-      database.close();
-    }
-  }
-  async save(handle2) {
-    const database = await this.open();
-    try {
-      const transaction = database.transaction(STORE_NAME, "readwrite");
-      const committed = waitForTransaction(transaction);
-      await request(transaction.objectStore(STORE_NAME).put(handle2, DIRECTORY_KEY));
-      await committed;
-    } finally {
-      database.close();
-    }
-  }
-  async status() {
-    const handle2 = await this.load();
-    if (!handle2) return { configured: false, name: null, permission: "missing" };
-    return {
-      configured: true,
-      name: handle2.name,
-      permission: await readDirectoryPermission(handle2)
-    };
-  }
-};
-function pad2(value, length = 2) {
-  return String(value).padStart(length, "0");
-}
-function createWorkflowLogFilename(workflowName, startedAt) {
-  const safeName = workflowName.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/\s+/g, "_").replace(/_+/g, "_").replace(/^[_.]+|[_.]+$/g, "").slice(0, 100) || "Quick_Workflow";
-  const date = new Date(startedAt);
-  const timestamp2 = [
-    date.getFullYear(),
-    pad2(date.getMonth() + 1),
-    pad2(date.getDate())
-  ].join("-") + "_" + [
-    pad2(date.getHours()),
-    pad2(date.getMinutes()),
-    pad2(date.getSeconds()),
-    pad2(date.getMilliseconds(), 3)
-  ].join("-");
-  return `${timestamp2}_${safeName}.json`;
-}
-var QuickWorkflowFileWriter = class {
-  constructor(repository) {
-    this.repository = repository;
-  }
-  repository;
-  async write(document2) {
-    const directory = await this.repository.load();
-    if (!directory) return false;
-    const permission = await readDirectoryPermission(directory);
-    if (permission !== "granted" && permission !== "unknown") {
-      return false;
-    }
-    const file = await directory.getFileHandle(document2.fileName, { create: true });
-    const writable = await file.createWritable();
-    await writable.write(`${JSON.stringify(document2, null, 2)}
-`);
-    await writable.close();
-    return true;
-  }
-};
-var FollowLogHistoryReader = class {
-  constructor(repository) {
-    this.repository = repository;
-  }
-  repository;
-  async read(key) {
-    const sourceUrl2 = requireArticleSourceUrl(key.sourceUrl);
-    const directory = await this.repository.load();
-    if (!directory) throw new Error("Configura la cartella log per usare Segui stagione.");
-    const permission = await readDirectoryPermission(directory);
-    if (permission !== "granted" && permission !== "unknown") {
-      throw new Error("Permesso alla cartella log non disponibile.");
-    }
-    if (typeof directory.entries !== "function") {
-      throw new Error("Il browser non consente di leggere la cartella log configurata.");
-    }
-    const indexed = [];
-    for await (const [name, handle2] of directory.entries()) {
-      if (handle2.kind !== "file") continue;
-      const parsed = parseFollowLogFilename(name);
-      if (parsed && parsed.mediaKind === key.mediaKind && parsed.tmdbId === key.tmdbId && parsed.season === key.season) {
-        indexed.push({ name, key: parsed });
-      }
-    }
-    indexed.sort((left, right) => left.name.localeCompare(right.name));
-    const cache = /* @__PURE__ */ new Map();
-    const read = async (name, required) => {
-      if (cache.has(name)) return cache.get(name);
-      try {
-        const handle2 = await directory.getFileHandle(name);
-        const file = await handle2.getFile();
-        const document2 = JSON.parse(await file.text());
-        if (document2 === null || typeof document2 !== "object" || Array.isArray(document2) || document2.fileName !== name) {
-          throw new Error("filename mismatch");
-        }
-        cache.set(name, document2);
-        return document2;
-      } catch {
-        if (required) throw new Error(`Log Segui illeggibile: ${name}`);
-        return null;
-      }
-    };
-    let historicalHosts = null;
-    const documents = [];
-    for (const candidate2 of indexed) {
-      const sameHosts = sameFollowChain(candidate2.key, key);
-      const document2 = await read(candidate2.name, sameHosts);
-      if (!document2) continue;
-      let started;
-      try {
-        started = hasSuccessfulFollowStart(document2);
-      } catch {
-        if (sameHosts) throw new Error(`Log Segui illeggibile: ${candidate2.name}`);
-        continue;
-      }
-      let articleUrl;
-      try {
-        articleUrl = requireArticleSourceUrl(document2.sourceUrl);
-      } catch {
-        if (started || sameHosts) {
-          throw new Error(`Link articolo mancante o non valido nel log Segui: ${candidate2.name}`);
-        }
-        continue;
-      }
-      if (started && articleUrl !== sourceUrl2) {
-        throw new Error(`Segui stagione appartiene a un altro articolo. Apri l\u2019articolo originale: ${articleUrl}`);
-      }
-      if (started && historicalHosts === null) historicalHosts = candidate2.key.hosts;
-      if (sameHosts && articleUrl === sourceUrl2) documents.push(document2);
-    }
-    return { documents, matchedFiles: documents.length, historicalHosts };
-  }
-};
-
 // src/background/quick-workflow-log.ts
 var STORAGE_KEY2 = "jspider.quickWorkflowLog";
 function serializable(value) {
@@ -5786,12 +6523,15 @@ var QuickWorkflowLogStore = class {
     if (document2 !== void 0) await this.storage.remove(STORAGE_KEY2);
     return null;
   }
-  start(workflowName, articleUrl, follow, followRun, sources) {
+  start(workflowName, articleUrl, follow, followRun, sources, suppliedRunId) {
     const sourceUrl2 = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl2) {
       throw new Error("L\u2019articolo Segui non corrisponde all\u2019articolo Quick Workflow.");
     }
-    const runId = this.createRunId();
+    const runId = suppliedRunId ?? this.createRunId();
+    if (!runId || runId.trim() !== runId || /[\u0000-\u001f\u007f]/.test(runId)) {
+      throw new Error("Identificatore log Quick Workflow non valido.");
+    }
     return this.serialize(async () => {
       const timestamp2 = this.now();
       const document2 = {
@@ -5815,6 +6555,17 @@ var QuickWorkflowLogStore = class {
       this.mirror(document2);
       return runId;
     });
+  }
+  async persistHistory(runId) {
+    await this.operations;
+    const document2 = this.runs.get(runId);
+    if (!document2) throw new Error("Log Quick Workflow non trovato.");
+    if (!this.history) throw new Error("Configura la cartella log per usare TCS Follow.");
+    const persisted = await this.history.write(document2);
+    if (persisted !== true) {
+      throw new Error("Persistenza del log TCS Follow non riuscita.");
+    }
+    return document2;
   }
   append(event, runId) {
     return this.serialize(async () => {
@@ -5872,6 +6623,7 @@ var keeplinks;
 var filecrypt;
 var logDirectory = new LogDirectoryRepository();
 var followLogHistory = new FollowLogHistoryReader(logDirectory);
+var followOutbox = new TcsFollowOutboxStore(logDirectory);
 var quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items),
@@ -5891,11 +6643,11 @@ function serializeError(reason) {
   if (reason instanceof SubmissionBatchError) serialized.analysis = reason.analysis;
   return serialized;
 }
-function isRecord7(value) {
+function isRecord9(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function requireFollowContext(value) {
-  if (!isRecord7(value) || value.mediaKind !== "tv" || !Number.isSafeInteger(value.tmdbId) || Number(value.tmdbId) <= 0 || !Number.isSafeInteger(value.season) || Number(value.season) < 0 || typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.hosts)) {
+  if (!isRecord9(value) || value.mediaKind !== "tv" || !Number.isSafeInteger(value.tmdbId) || Number(value.tmdbId) <= 0 || !Number.isSafeInteger(value.season) || Number(value.season) < 0 || typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.hosts)) {
     throw new Error("Dati Segui stagione non validi.");
   }
   const rawHosts = value.hosts;
@@ -5913,7 +6665,7 @@ function requireFollowContext(value) {
   };
 }
 function requireFollowVariants(value, season) {
-  if (!Array.isArray(value) || !value.length || value.some((variant) => !isRecord7(variant) || variant.season !== season)) {
+  if (!Array.isArray(value) || !value.length || value.some((variant) => !isRecord9(variant) || variant.season !== season)) {
     throw new Error("Le versioni Segui devono appartenere a una sola stagione.");
   }
   return value;
@@ -5932,12 +6684,66 @@ function requireQuickWorkflowFollow(message) {
   if (!Array.isArray(message.hosts) || quickHosts.length !== message.hosts.length || !sameFollowChain(follow, { ...follow, hosts: quickHosts })) {
     throw new Error("Gli host Segui non corrispondono agli host Quick Workflow.");
   }
-  const workflow = isRecord7(message.workflow) ? message.workflow : null;
-  const metadata = workflow && isRecord7(workflow.metadata) ? workflow.metadata : null;
+  const workflow = isRecord9(message.workflow) ? message.workflow : null;
+  const metadata = workflow && isRecord9(workflow.metadata) ? workflow.metadata : null;
   if (!metadata || metadata.mode !== "validated" || metadata.mediaKind !== "tv" || metadata.id !== follow.tmdbId || !variants.length) {
     throw new Error("Segui stagione richiede una serie TMDB validata.");
   }
   return follow;
+}
+function requireRemoteFollow(value, sourceUrl2, variants, hosts) {
+  if (value === void 0) return void 0;
+  if (!isRecord9(value) || typeof value.registrationId !== "string" || !Array.isArray(variants) || !Array.isArray(hosts)) {
+    throw new Error("Dati TCS Follow remoto non validi.");
+  }
+  const selectedHosts = normalizeFollowHosts(hosts);
+  if (!selectedHosts.length || selectedHosts.length !== hosts.length) {
+    throw new Error("Host TCS Follow remoto non validi.");
+  }
+  const submission = buildSubmissionBatch(variants, selectedHosts, true);
+  const candidate2 = createTcsFollowOutbox({
+    registrationId: value.registrationId,
+    pairedLogFileName: "remote-follow.json",
+    draft: {
+      workflowId: "pending-workflow",
+      sources: value.sources,
+      selection: value.selection,
+      submittedLinks: submission.packages.flatMap((entry) => entry.links),
+      show: value.show,
+      tcs: {}
+    }
+  });
+  if (candidate2.draft.show.season <= 0) throw new Error("TCS Follow remoto esclude gli speciali.");
+  const selectionHosts = normalizeFollowHosts(candidate2.draft.selection.hosts);
+  if (selectionHosts.length !== selectedHosts.length || selectionHosts.some((host, index) => host !== selectedHosts[index])) {
+    throw new Error("Gli host TCS Follow non corrispondono al Quick Workflow.");
+  }
+  const packages = new Map(variants.map((variant) => [variant.key, variant.packageName.trim()]));
+  if (candidate2.draft.selection.versions.length !== packages.size || candidate2.draft.selection.versions.some((version) => packages.get(version.key) !== version.packageName)) {
+    throw new Error("Le versioni TCS Follow non corrispondono al Quick Workflow.");
+  }
+  const qualities = new Set(candidate2.draft.selection.versions.map((version) => version.quality));
+  const sourceVersions = new Set(candidate2.draft.sources.flatMap((source) => source.versions.map((version) => `${source.sourceId}:${version.sourceVariantKey}`)));
+  if (qualities.size !== candidate2.draft.selection.versions.length || candidate2.draft.selection.versions.some((version) => !sourceVersions.has(`${version.sourceId}:${version.sourceVariantKey}`)) || variants.some((variant) => variant.season !== candidate2.draft.show.season)) {
+    throw new Error("Provenienza o qualit\xE0 TCS Follow non coerente.");
+  }
+  return {
+    registrationId: candidate2.registrationId,
+    draft: {
+      sources: candidate2.draft.sources,
+      selection: candidate2.draft.selection,
+      submittedLinks: candidate2.draft.submittedLinks,
+      show: candidate2.draft.show
+    },
+    context: {
+      mediaKind: "tv",
+      tmdbId: candidate2.draft.show.tmdbId,
+      season: candidate2.draft.show.season,
+      hosts: selectedHosts,
+      title: candidate2.draft.show.title,
+      sourceUrl: sourceUrl2
+    }
+  };
 }
 async function handle(message, sender) {
   if (message.target !== "background") throw new Error("Destinazione messaggio non valida.");
@@ -5983,6 +6789,38 @@ async function handle(message, sender) {
     return handleQuickWorkflowLogAction(message.action, quickWorkflowLog);
   }
   if (message.action === "taskflow.logDirectory.status") return logDirectory.status();
+  if (message.action === "taskflow.follow.sources") {
+    if (typeof message.collectionId !== "string" || !Array.isArray(message.variants) || !isRecord9(message.resolvedPaths)) throw new Error("Provenienza globale Follow non valida.");
+    const resolved = /* @__PURE__ */ new Map();
+    for (const [key, value] of Object.entries(message.resolvedPaths)) {
+      if (isRecord9(value) && ["direct", "keeplinks", "filecrypt"].includes(String(value.type)) && typeof value.entryUrl === "string" && typeof value.lastUnlockedUrl === "string") {
+        resolved.set(key, value);
+      }
+    }
+    return collectionFollowSelections(await getCollection(message.collectionId), message.variants, resolved);
+  }
+  if (message.action === "taskflow.follow.pending") return followOutbox.listPending();
+  if (message.action === "taskflow.follow.retryStart" || message.action === "taskflow.follow.retryRegistration" || message.action === "taskflow.follow.register") {
+    if (typeof message.fileName !== "string" || !message.fileName.endsWith(".tcs.json")) {
+      throw new Error("Seleziona un\u2019outbox TCS Follow valida.");
+    }
+    const settings2 = await loadSettings();
+    const orchestrator = new TcsFollowOrchestrator(
+      followOutbox,
+      new TaskFlowClient(settings2.taskflowBaseUrl, settings2.taskflowToken),
+      new TcsFollowClient(settings2.tcsFollowBaseUrl, settings2.tcsFollowToken)
+    );
+    if (message.action === "taskflow.follow.retryStart") {
+      return orchestrator.retryStart(message.fileName);
+    }
+    if (message.action === "taskflow.follow.retryRegistration") {
+      return orchestrator.retryRegistration(message.fileName);
+    }
+    return orchestrator.registerStarted(
+      message.fileName,
+      typeof message.startedAt === "string" ? message.startedAt : void 0
+    );
+  }
   if (message.action === "taskflow.followSeason.prepare") {
     const follow = requireFollowContext(message.follow);
     const variants = requireFollowVariants(message.variants, follow.season);
@@ -6025,14 +6863,27 @@ async function handle(message, sender) {
   }
   if (message.action === "taskflow.quickWorkflow") {
     const sourceUrl2 = requireArticleSourceUrl(message.sourceUrl);
-    const follow = requireQuickWorkflowFollow(message);
+    const remoteFollow = requireRemoteFollow(
+      message.remoteFollow,
+      sourceUrl2,
+      message.variants,
+      message.hosts
+    );
+    if (remoteFollow) {
+      const workflow = isRecord9(message.workflow) ? message.workflow : null;
+      const metadata = workflow && isRecord9(workflow.metadata) ? workflow.metadata : null;
+      if (message.autodownload !== true || !metadata || metadata.mode !== "validated" || metadata.mediaKind !== "tv" || metadata.id !== remoteFollow.draft.show.tmdbId) {
+        throw new Error("TCS Follow remoto richiede Autodownload e la serie TMDB validata.");
+      }
+    }
+    const follow = remoteFollow?.context ?? requireQuickWorkflowFollow(message);
     let sources;
     if (typeof message.collectionId === "string") {
-      if (follow) throw new Error("Segui stagione non \xE8 disponibile per raccolte multisorgente.");
+      if (follow && !remoteFollow) throw new Error("Segui stagione non \xE8 disponibile per raccolte multisorgente.");
       sources = await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
     }
     let followHistoryError;
-    if (follow) {
+    if (follow && !remoteFollow) {
       try {
         await followLogHistory.read(follow);
       } catch (reason) {
@@ -6045,10 +6896,19 @@ async function handle(message, sender) {
       const followRun = follow ? createFollowRunLog(follow, {
         variants: message.variants,
         workflow: message.workflow,
-        ...isRecord7(message.followSelection) && Array.isArray(message.followSelection.variants) ? { selection: message.followSelection } : {}
+        ...isRecord9(message.followSelection) && Array.isArray(message.followSelection.variants) ? { selection: message.followSelection } : {}
       }) : void 0;
-      logRunId = await quickWorkflowLog.start(workflowName, sourceUrl2, follow, followRun, sources);
-    } catch {
+      logRunId = await quickWorkflowLog.start(
+        workflowName,
+        sourceUrl2,
+        follow,
+        followRun,
+        sources,
+        remoteFollow?.registrationId
+      );
+      if (remoteFollow) await quickWorkflowLog.persistHistory(logRunId);
+    } catch (reason) {
+      if (remoteFollow) throw reason;
     }
     const appendLog = async (event) => {
       if (!logRunId) return;
@@ -6070,9 +6930,16 @@ async function handle(message, sender) {
       }
       const settings2 = await loadSettings();
       const taskflow2 = new TaskFlowClient(settings2.taskflowBaseUrl, settings2.taskflowToken);
+      const orchestrator = remoteFollow ? new TcsFollowOrchestrator(
+        followOutbox,
+        taskflow2,
+        new TcsFollowClient(settings2.tcsFollowBaseUrl, settings2.tcsFollowToken)
+      ) : null;
       const integrationId = await taskflow2.discoverJDownloaderIntegration();
       pipelineStarted = true;
-      return await runQuickWorkflow({
+      let outboxFileName = null;
+      let outboxPrepared = false;
+      const result2 = await runQuickWorkflow({
         api: taskflow2,
         integrationId,
         variants: message.variants,
@@ -6085,8 +6952,35 @@ async function handle(message, sender) {
         } } : event),
         ...message.autodownload ? {
           workflow: message.workflow
+        } : {},
+        ...remoteFollow && orchestrator && logRunId ? {
+          beforeStart: async ({ workflowId }) => {
+            const log = await quickWorkflowLog.persistHistory(logRunId);
+            const document3 = createTcsFollowOutbox({
+              registrationId: remoteFollow.registrationId,
+              pairedLogFileName: log.fileName,
+              draft: {
+                workflowId,
+                ...remoteFollow.draft,
+                tcs: settings2.tcsFollowCollaborator ? { collaborator: settings2.tcsFollowCollaborator } : {}
+              }
+            });
+            outboxFileName = createTcsFollowOutboxFilename(log.fileName);
+            await orchestrator.prepareForStart(document3);
+            outboxPrepared = true;
+          }
         } : {}
       });
+      if (!remoteFollow || !orchestrator) return result2;
+      if (!outboxFileName || !outboxPrepared) return result2;
+      if (result2.startError) {
+        const document3 = await orchestrator.recordStartFailure(outboxFileName, result2.startError);
+        return { ...result2, followOutbox: { fileName: outboxFileName, document: document3 } };
+      }
+      await quickWorkflowLog.persistHistory(logRunId);
+      const startedAt = typeof result2.startedWorkflow?.started_at === "string" ? result2.startedWorkflow.started_at : (/* @__PURE__ */ new Date()).toISOString();
+      const document2 = await orchestrator.registerStarted(outboxFileName, startedAt);
+      return { ...result2, followOutbox: { fileName: outboxFileName, document: document2 } };
     } catch (reason) {
       if (!pipelineStarted) {
         await appendLog({
@@ -6101,6 +6995,9 @@ async function handle(message, sender) {
     }
   }
   const settings = await loadSettings();
+  if (message.action === "taskflow.follow.capabilities") {
+    return new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken).capabilities();
+  }
   if (message.action === "tmdb.search") {
     const client3 = new TmdbClient(settings.tmdbCredential);
     const input = message.input;

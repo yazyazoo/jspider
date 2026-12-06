@@ -71,6 +71,18 @@ function normalizeTaskFlowBaseUrl(value) {
   return url.origin;
 }
 
+// src/domain/tcs-follow-url.ts
+function normalizeTcsFollowBaseUrl(value) {
+  const origin = value.trim();
+  try {
+    if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
+      return normalizeTaskFlowBaseUrl(origin);
+    }
+  } catch {
+  }
+  throw new Error("L\u2019URL TCS Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
+}
+
 // src/background/settings.ts
 var STORAGE_KEY = "jspider.settings";
 var DEFAULT_BASE_URL = "https://taskflow.redprimrose.mov";
@@ -93,9 +105,7 @@ async function loadLocalConfig() {
   const response = await fetch(chrome.runtime.getURL(LOCAL_CONFIG_FILE), { cache: "no-store" });
   if (response.status === 404) return {};
   if (!response.ok) throw new Error(`Lettura config.local.json: HTTP ${response.status}.`);
-  const value = await response.json();
-  if (!isRecord(value)) throw new Error("config.local.json deve contenere un oggetto JSON.");
-  return value;
+  return parseLocalConfig(await response.text());
 }
 function normalizeStoredBaseUrl(value) {
   if (typeof value !== "string" || !value.trim()) return DEFAULT_BASE_URL;
@@ -107,7 +117,18 @@ function normalizeStoredBaseUrl(value) {
 }
 function normalizeStored(value) {
   const raw = isRecord(value) ? value : {};
+  let tcsFollowBaseUrl = "";
+  if (typeof raw.tcsFollowBaseUrl === "string" && raw.tcsFollowBaseUrl.trim()) {
+    try {
+      tcsFollowBaseUrl = normalizeTcsFollowBaseUrl(raw.tcsFollowBaseUrl);
+    } catch {
+    }
+  }
+  const collaborator = typeof raw.tcsFollowCollaborator === "string" ? raw.tcsFollowCollaborator.trim() : "";
   return {
+    tcsFollowBaseUrl,
+    tcsFollowToken: tcsFollowBaseUrl && typeof raw.tcsFollowToken === "string" ? raw.tcsFollowToken.trim() : "",
+    tcsFollowCollaborator: collaborator.length <= 256 ? collaborator : "",
     protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
     taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
@@ -127,8 +148,11 @@ async function settingsSummary() {
     baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
     token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings } });
+  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
   return {
+    tcsFollowBaseUrl: settings.tcsFollowBaseUrl,
+    tcsFollowConfigured: Boolean(settings.tcsFollowBaseUrl && settings.tcsFollowToken),
+    tcsFollowCollaborator: settings.tcsFollowCollaborator,
     protectedExecution: settings.protectedExecution,
     configFileLinked: Boolean(await new ConfigFileRepository().load()),
     taskflowBaseUrl: settings.taskflowBaseUrl,
