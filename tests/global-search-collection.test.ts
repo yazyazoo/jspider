@@ -25,6 +25,11 @@ describe('global collection',()=>{
   deliveryPath:{type:'direct',entryUrl:hd.articleUrl,lastUnlockedUrl:hd.articleUrl},
  }]);
  });
+ it('does not invent a direct path for a locked offer without resolved provenance',()=>{
+ const locked={...offer('locked',[]),host:'locked' as const};
+ locked.variant.technical.resolution=1080;
+ expect(()=>collectionFollowSelections(selection([locked]),[locked.variant],new Map())).toThrow(/percorso/i);
+ });
  it('keeps true source per variant and restricts hosts',()=>{
  const a=offer('a',[link('aaaaaaaaaaaa'),'https://filestore.me/bbbbbbbbbbbb/episode.rar']);
  const snapshot=collectionSnapshot(selection([a]));

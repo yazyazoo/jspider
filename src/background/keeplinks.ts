@@ -1,5 +1,6 @@
 import { isSupportedOverlayUrl } from './sidepanel';
-import { normalizeKeeplinksUrl, type KeeplinksAction, type KeeplinksResult } from '../collectors/keeplinks/protocol';
+import { normalizeKeeplinksUrl, type KeeplinksAction, type KeeplinksAgentResult,
+  type KeeplinksResult } from '../collectors/keeplinks/protocol';
 
 interface Session { tabId: number; ownerUrl: string; url: string }
 interface Ports {
@@ -76,7 +77,7 @@ export class KeeplinksSessions {
       if (!available) { await close(); throw new Error('Keeplinks non risponde: controlla eventuali verifiche nella scheda di appoggio.'); }
     }
     const response = await this.ports.send(session.tabId, { target: 'keeplinks', action, code }) as {
-      ok?: boolean; data?: KeeplinksResult; error?: { message?: string };
+      ok?: boolean; data?: KeeplinksAgentResult; error?: { message?: string };
     };
     if (!response?.ok || !response.data) throw new Error(response?.error?.message ?? 'Sblocco Keeplinks non riuscito.');
     if (response.data.state === 'ready') {

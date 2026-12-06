@@ -1,6 +1,6 @@
 import config from './config.json';
 import { captchaUrl, normalizeKeeplinksUrl, protectedForm, readKeeplinksLinks,
-  type KeeplinksAction, type KeeplinksResult } from './protocol';
+  type KeeplinksAction, type KeeplinksAgentResult } from './protocol';
 
 export class KeeplinksAgent {
   private current: Document;
@@ -56,7 +56,7 @@ export class KeeplinksAgent {
     await this.readResponse(response, phase);
   }
 
-  private async challenge(message: string): Promise<KeeplinksResult> {
+  private async challenge(message: string): Promise<KeeplinksAgentResult> {
     let response: Response;
     try {
       response = await this.request(captchaUrl(this.current, this.containerUrl), {
@@ -80,7 +80,7 @@ export class KeeplinksAgent {
     return { state: 'captcha', image, message };
   }
 
-  async run(action: KeeplinksAction, code?: string): Promise<KeeplinksResult> {
+  async run(action: KeeplinksAction, code?: string): Promise<KeeplinksAgentResult> {
     let links = readKeeplinksLinks(this.current);
     if (links.length) return { state: 'ready', links };
     let form = protectedForm(this.current, this.containerUrl);

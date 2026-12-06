@@ -6,6 +6,9 @@ import type { KeeplinksResult } from '../../src/collectors/keeplinks/protocol';
 
 const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
 const variant = {key:'version',collectors:[url]} as ReleaseVariant;
+const ready = (container: string, links = ['https://filestore.me/abcdefghijkl']) => ({
+  state:'ready' as const,links,entryUrl:container,lastUnlockedUrl:container,
+});
 describe('manual collector controls', () => {
   it('rendering candidates never starts requests and an unselected version cannot unlock', () => {
     const request = vi.fn();
@@ -20,7 +23,7 @@ describe('manual collector controls', () => {
   it('shows the challenge inline and submits only the manually typed code', async () => {
     const card=document.createElement('article');
     const request=vi.fn().mockResolvedValueOnce({state:'captcha',image:'data:image/png;base64,YQ==',message:'Code'})
-      .mockResolvedValueOnce({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+      .mockResolvedValueOnce(ready(url));
     const resolved=vi.fn();
     let controller:CollectorUnlockController;
     const render=()=>{card.replaceChildren();controller.render(card,'article',variant,true);};
@@ -43,7 +46,7 @@ describe('manual collector controls', () => {
     const otherCard=document.createElement('article');
     const current={key:'version',collectors:[url],links:[]} as unknown as ReleaseVariant;
     const other={key:'other',collectors:[url],links:[]} as unknown as ReleaseVariant;
-    const request=vi.fn().mockResolvedValue({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    const request=vi.fn().mockResolvedValue(ready(url));
     let controller:CollectorUnlockController;
     const render=()=>{
       card.replaceChildren();otherCard.replaceChildren();
@@ -68,7 +71,7 @@ describe('manual collector controls', () => {
       const current={key:'version',collectors:[filecrypt],links:[]} as unknown as ReleaseVariant;
       const card=document.createElement('article');
       const request=vi.fn().mockResolvedValueOnce({state:'waiting',message:'Complete the checkbox'})
-        .mockResolvedValueOnce({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+        .mockResolvedValueOnce(ready(filecrypt));
       const resolved=vi.fn((_identity: string,_key: string,_url: string,links: string[])=>{current.links=links;current.collectors=[];});
       let controller:CollectorUnlockController;
       const render=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
@@ -128,7 +131,7 @@ describe('manual collector controls', () => {
     await new Promise(resolve=>setTimeout(resolve,0));
     expect(request.mock.calls.map(call=>call[0])).toEqual([provider+'.prepare',provider+'.cancel',provider+'.prepare']);
     expect(controller.busy()).toBe(true);
-    finishNew({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    finishNew(ready(container));
     await vi.waitFor(()=>expect(resolved).toHaveBeenCalledTimes(1));
   });
 
@@ -144,11 +147,25 @@ describe('manual collector controls', () => {
     card.querySelector('button')!.click();
     active=false;
     controller.synchronize('article',new Set());
-    finish({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+    finish(ready(url));
     await vi.waitFor(()=>expect(controller.busy()).toBe(false));
     expect(request).toHaveBeenCalledWith('keeplinks.cancel',{url});
     expect(resolved).not.toHaveBeenCalled();
   });
+});
+
+it('rejects a ready collector response without its reusable landing provenance',async()=>{
+ const current={key:'missing-path',collectors:[url],links:[]} as unknown as ReleaseVariant;
+ const card=document.createElement('article');
+ const resolved=vi.fn();
+ const request=vi.fn().mockResolvedValue({state:'ready',links:['https://filestore.me/abcdefghijkl']});
+ let controller:CollectorUnlockController;
+ const redraw=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
+ controller=new CollectorUnlockController({request,redraw,isActive:()=>true,resolved});
+ redraw();card.querySelector('button')!.click();
+ await vi.waitFor(()=>expect(controller.busy()).toBe(false));
+ expect(resolved).not.toHaveBeenCalled();
+ expect(card.textContent).toContain('provenienza');
 });
 
 it('does not offer a redundant unlock when the selected host already has direct links',()=>{
@@ -160,7 +177,7 @@ it('does not offer a redundant unlock when the selected host already has direct 
 
 it('keeps unresolved sibling containers after one container yields links',async()=>{
  const second=url.replace('a9ps9cd2v242z','b9ps9cd2v242z'),current={key:'multi',collectors:[url,second],links:[]} as unknown as ReleaseVariant;
- const card=document.createElement('article'),request=vi.fn().mockResolvedValue({state:'ready',links:['https://terabytez.org/abcdefghijkl/Film.rar']});let controller:CollectorUnlockController;
+ const card=document.createElement('article'),request=vi.fn(async(_action:string,data:{url:string})=>ready(data.url,['https://terabytez.org/abcdefghijkl/Film.rar']));let controller:CollectorUnlockController;
  const redraw=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
  controller=new CollectorUnlockController({request,redraw,isActive:()=>true,hasUsableDirectLinks:v=>v.links.length>0,resolved(_identity,_key,container,links){current.links.push(...links);current.collectors=current.collectors?.filter(value=>value!==container)??[];}});
  redraw();card.querySelector('button')!.click();await vi.waitFor(()=>expect(current.links).toHaveLength(1));

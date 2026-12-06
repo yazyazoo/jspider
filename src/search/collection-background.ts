@@ -29,13 +29,17 @@ export function collectionFollowSelections(
     const resolution = variant.technical.resolution;
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
     const articleUrl = offer.articleUrl;
+    const resolvedPath = resolvedPaths.get(variant.key);
+    if (!resolvedPath && offer.host !== 'available') {
+      throw new Error('Percorso di consegna Follow non risolto: sblocca il contenitore selezionato.');
+    }
     return {
       key: variant.key,
       siteId: offer.siteId,
       articleUrl,
       sourceVariantKey: offer.sourceKey,
       quality: `${resolution}p` as const,
-      deliveryPath: resolvedPaths.get(variant.key) ?? {
+      deliveryPath: resolvedPath ?? {
         type: 'direct', entryUrl: articleUrl, lastUnlockedUrl: articleUrl,
       },
     };

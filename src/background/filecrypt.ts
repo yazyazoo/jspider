@@ -1,6 +1,7 @@
 import { isSupportedOverlayUrl } from './sidepanel';
 import config from '../collectors/filecrypt/config.json';
-import { normalizeFilecryptUrl, sameFilecryptContainer, type FilecryptResult } from '../collectors/filecrypt/protocol';
+import { normalizeFilecryptUrl, sameFilecryptContainer, type FilecryptAgentResult,
+  type FilecryptResult } from '../collectors/filecrypt/protocol';
 
 interface Session { tabId: number; ownerUrl: string; url: string; createdAt: number; unavailableSince?: number }
 interface Ports {
@@ -84,7 +85,7 @@ export class FilecryptSessions {
       return { state: 'waiting', message: 'Completa la verifica nella scheda Filecrypt. I link verranno recuperati automaticamente.' };
     }
     const response = await this.ports.send(session.tabId, { target: 'filecrypt', action: 'read' })
-      .catch(() => null) as { ok?: boolean; data?: FilecryptResult; error?: { message?: string } } | null;
+      .catch(() => null) as { ok?: boolean; data?: FilecryptAgentResult; error?: { message?: string } } | null;
     if (!response) {
       session.unavailableSince ??= this.ports.now();
       await this.ports.save(sessions);

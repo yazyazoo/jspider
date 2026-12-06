@@ -71,10 +71,13 @@ export class CollectorUnlockController {
       if (result?.state === 'ready') {
         const links = [...new Set(result.links.map(normalizeArchiveUrl).filter((url): url is string => url !== null))];
         if (!links.length) throw new Error('Il contenitore non contiene link Filestore o Terabytez supportati.');
+        if (typeof result.entryUrl !== 'string' || typeof result.lastUnlockedUrl !== 'string') {
+          throw new Error('Risposta del contenitore senza provenienza riutilizzabile.');
+        }
         const path: FollowDeliveryPath = {
           type: entry.provider,
-          entryUrl: normalizeFollowSourceUrl(result.entryUrl ?? entry.url),
-          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl ?? entry.url),
+          entryUrl: normalizeFollowSourceUrl(result.entryUrl),
+          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
         };
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });

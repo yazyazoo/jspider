@@ -1,7 +1,9 @@
 import config from './config.json';
 
-export type FilecryptResult = { state: 'waiting'; message: string }
-  | { state: 'ready'; links: string[]; entryUrl?: string; lastUnlockedUrl?: string };
+type FilecryptWaiting = { state: 'waiting'; message: string };
+export type FilecryptAgentResult = FilecryptWaiting | { state: 'ready'; links: string[] };
+export type FilecryptResult = FilecryptWaiting
+  | { state: 'ready'; links: string[]; entryUrl: string; lastUnlockedUrl: string };
 
 export function normalizeFilecryptUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;

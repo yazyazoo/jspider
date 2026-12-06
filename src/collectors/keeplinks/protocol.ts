@@ -2,9 +2,11 @@ import config from './config.json';
 import { normalizeArchiveUrl } from '../../domain/archive-links';
 
 export type KeeplinksAction = 'prepare' | 'refresh' | 'submit';
+type KeeplinksCaptcha = { state: 'captcha'; image: string; message: string };
+export type KeeplinksAgentResult = { state: 'ready'; links: string[] } | KeeplinksCaptcha;
 export type KeeplinksResult =
-  | { state: 'ready'; links: string[]; entryUrl?: string; lastUnlockedUrl?: string }
-  | { state: 'captcha'; image: string; message: string };
+  | { state: 'ready'; links: string[]; entryUrl: string; lastUnlockedUrl: string }
+  | KeeplinksCaptcha;
 
 export function normalizeKeeplinksUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
