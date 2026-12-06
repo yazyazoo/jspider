@@ -68,7 +68,20 @@ export interface TcsFollowOutbox {
   state: TcsFollowOutboxState;
   draft: TcsFollowRegistrationDraft;
   attempts: TcsFollowAttempt[];
-  request: Record<string, unknown> | null;
+  request: TcsFollowRegistrationRequest | null;
+}
+
+export interface TcsFollowRegistrationRequest {
+  schemaVersion: 2;
+  registrationId: string;
+  pairedLogFileName: string;
+  show: TcsFollowShowDraft;
+  tcs: TcsFollowServiceDraft;
+  sources: FollowSource[];
+  selection: TcsFollowSelectionDraft;
+  workflowId: string;
+  rarLinks: string[];
+  startedAt: string;
 }
 
 export interface CreateTcsFollowOutboxInput {
@@ -188,6 +201,39 @@ function validateAttempt(value: unknown): value is TcsFollowAttempt {
     && (value.errorCode === undefined || opaqueId(value.errorCode));
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (isRecord(value)) return `{${Object.keys(value).sort()
+    .map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  return JSON.stringify(value);
+}
+
+function validateRequest(
+  value: unknown,
+  registrationId: string,
+  pairedLogFileName: string,
+  draft: TcsFollowRegistrationDraft,
+): value is TcsFollowRegistrationRequest {
+  if (!isRecord(value)) return false;
+  const allowed = new Set([
+    'schemaVersion', 'registrationId', 'pairedLogFileName', 'show', 'tcs',
+    'sources', 'selection', 'workflowId', 'rarLinks', 'startedAt',
+  ]);
+  return Object.keys(value).every(key => allowed.has(key))
+    && value.schemaVersion === 2
+    && value.registrationId === registrationId
+    && value.pairedLogFileName === pairedLogFileName
+    && value.workflowId === draft.workflowId
+    && validateShow(value.show) && validateService(value.tcs)
+    && validateSources(value.sources) && validateSelection(value.selection)
+    && validateSubmittedLinks(value.rarLinks) && isIsoTimestamp(value.startedAt)
+    && canonicalJson(value.show) === canonicalJson(draft.show)
+    && canonicalJson(value.tcs) === canonicalJson(draft.tcs)
+    && canonicalJson(value.sources) === canonicalJson(draft.sources)
+    && canonicalJson(value.selection) === canonicalJson(draft.selection)
+    && canonicalJson(value.rarLinks) === canonicalJson(draft.submittedLinks);
+}
+
 function validateDraft(value: unknown): value is TcsFollowRegistrationDraft {
   if (!isRecord(value)) return false;
   const allowed = new Set(['workflowId', 'sources', 'selection', 'submittedLinks', 'startAttempt', 'show', 'tcs']);
@@ -227,11 +273,19 @@ export function parseTcsFollowOutbox(value: unknown): TcsFollowOutbox {
   if (!Array.isArray(value.attempts) || !value.attempts.every(validateAttempt)) {
     throw new Error('Tentativo outbox TCS non valido.');
   }
-  if (value.request !== null && !isRecord(value.request)) throw new Error('Richiesta outbox TCS non valida.');
-  if (isRecord(value.request)
-    && (value.request.registrationId !== value.registrationId
-      || value.request.workflowId !== value.draft.workflowId)) {
-    throw new Error('Richiesta outbox TCS incoerente.');
+  const state = value.state as TcsFollowOutboxState;
+  const draft = value.draft as TcsFollowRegistrationDraft;
+  const beforeRegistration = ['awaiting_start', 'start_uncertain', 'start_failed'].includes(state);
+  if (beforeRegistration && value.request !== null) {
+    throw new Error('Richiesta outbox TCS incoerente con lo stato.');
+  }
+  if (!beforeRegistration && !validateRequest(
+    value.request, value.registrationId, value.pairedLogFileName, draft,
+  )) {
+    throw new Error('Richiesta outbox TCS non valida o incoerente con il draft.');
+  }
+  if (state !== 'awaiting_start' && draft.startAttempt === null) {
+    throw new Error('Stato outbox TCS incoerente con il tentativo Start.');
   }
   return value as unknown as TcsFollowOutbox;
 }

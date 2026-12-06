@@ -42,6 +42,21 @@ function document() {
   });
 }
 
+function registrationRequest(current: ReturnType<typeof document>) {
+  return {
+    schemaVersion: 2 as const,
+    registrationId: current.registrationId,
+    pairedLogFileName: current.pairedLogFileName,
+    show: current.draft.show,
+    tcs: current.draft.tcs,
+    sources: current.draft.sources,
+    selection: current.draft.selection,
+    workflowId: current.draft.workflowId,
+    rarLinks: current.draft.submittedLinks,
+    startedAt: '2026-12-05T12:00:01.000Z',
+  };
+}
+
 function memoryDirectory(initial: Record<string, string> = {}) {
   const files = new Map(Object.entries(initial));
   const events: string[] = [];
@@ -74,21 +89,21 @@ function memoryDirectory(initial: Record<string, string> = {}) {
 describe('TCS Follow outbox store', () => {
   it('closes a same-directory temporary write before atomically committing the companion', async () => {
     const memory = memoryDirectory({ [pairedLogFileName]: pairedLog() });
-    const store = new TcsFollowOutboxStore({ async load() { return memory.directory as never; } }, () => 'fixed');
+    const store = new TcsFollowOutboxStore({ async load() { return memory.directory as never; } });
 
     await store.write(document());
 
     const finalName = '2026-12-05_serie_s01_8f29f506.tcs.json';
     expect(JSON.parse(memory.files.get(finalName) ?? '')).toEqual(document());
     expect(memory.events).toEqual([
-      `write:.${finalName}.fixed.tmp`, `close:.${finalName}.fixed.tmp`,
-      `write:${finalName}`, `close:${finalName}`, `remove:.${finalName}.fixed.tmp`,
+      `write:.${finalName}.journal.tmp`, `close:.${finalName}.journal.tmp`,
+      `write:${finalName}`, `close:${finalName}`, `remove:.${finalName}.journal.tmp`,
     ]);
   });
 
   it('updates validated documents and lists every non-registered outbox', async () => {
     const memory = memoryDirectory({ [pairedLogFileName]: pairedLog() });
-    const store = new TcsFollowOutboxStore({ async load() { return memory.directory as never; } }, () => 'fixed');
+    const store = new TcsFollowOutboxStore({ async load() { return memory.directory as never; } });
     await store.write(document());
     const fileName = '2026-12-05_serie_s01_8f29f506.tcs.json';
     await store.update(fileName, current => markTcsFollowStartRequested(current, '2026-12-05T12:00:00.000Z'));
@@ -101,7 +116,9 @@ describe('TCS Follow outbox store', () => {
       }),
     }]);
 
-    await store.update(fileName, current => ({ ...current, state: 'registered' }));
+    await store.update(fileName, current => ({
+      ...current, state: 'registered', request: registrationRequest(current as ReturnType<typeof document>),
+    }));
     expect(await store.listPending()).toEqual([]);
   });
 
@@ -141,5 +158,44 @@ describe('TCS Follow outbox store', () => {
     const mismatched = memoryDirectory({ [pairedLogFileName]: pairedLog('different-run') });
     await expect(new TcsFollowOutboxStore({ async load() { return mismatched.directory as never; } })
       .write(document())).rejects.toThrow(/registrationId/i);
+  });
+
+  it('recovers the durable journal when creating the destination leaves an empty final file', async () => {
+    const memory = memoryDirectory({ [pairedLogFileName]: pairedLog() });
+    const finalName = '2026-12-05_serie_s01_8f29f506.tcs.json';
+    const journalName = `.${finalName}.journal.tmp`;
+    const originalGetFileHandle = memory.directory.getFileHandle.bind(memory.directory);
+    let failDestination = true;
+    const directory = {
+      ...memory.directory,
+      async getFileHandle(name: string, options?: { create?: boolean }) {
+        const handle = await originalGetFileHandle(name, options);
+        if (name !== finalName || !options?.create || !failDestination) return handle;
+        return {
+          ...handle,
+          async createWritable() {
+            const writer = await handle.createWritable();
+            return {
+              write: writer.write.bind(writer),
+              async close() { throw new Error('destination crash'); },
+            };
+          },
+        };
+      },
+    };
+    const store = new TcsFollowOutboxStore({ async load() { return directory as never; } });
+
+    await expect(store.write(document())).rejects.toThrow('destination crash');
+    expect(memory.files.get(finalName)).toBe('');
+    expect(JSON.parse(memory.files.get(journalName) ?? '')).toEqual(document());
+    expect(await store.listPending()).toEqual([{
+      fileName: finalName,
+      document: expect.objectContaining({ registrationId }),
+    }]);
+
+    failDestination = false;
+    await store.update(finalName, current => current);
+    expect(memory.files.has(journalName)).toBe(false);
+    expect(JSON.parse(memory.files.get(finalName) ?? '')).toEqual(document());
   });
 });

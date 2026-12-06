@@ -40,36 +40,51 @@ async function requirePairedLog(directory: OutboxDirectory, document: TcsFollowO
   }
 }
 
-async function readDocument(directory: OutboxDirectory, fileName: string): Promise<TcsFollowOutbox> {
+function journalFileName(fileName: string): string {
+  return `.${safeOutboxFileName(fileName)}.journal.tmp`;
+}
+
+function finalNameFromJournal(fileName: string): string | null {
+  if (!fileName.startsWith('.') || !fileName.endsWith('.tcs.json.journal.tmp')) return null;
+  return safeOutboxFileName(fileName.slice(1, -'.journal.tmp'.length));
+}
+
+type Candidate = { kind: 'missing' } | { kind: 'invalid' } | {
+  kind: 'valid'; document: TcsFollowOutbox;
+};
+
+async function readCandidate(directory: OutboxDirectory, fileName: string): Promise<Candidate> {
   try {
     const handle = await directory.getFileHandle(fileName);
     const text = await (await handle.getFile()).text();
-    return parseTcsFollowOutbox(JSON.parse(text) as unknown);
+    return { kind: 'valid', document: parseTcsFollowOutbox(JSON.parse(text) as unknown) };
   } catch (reason) {
-    if (reason instanceof Error && reason.message.startsWith('Outbox TCS')) throw reason;
-    throw new Error(`Outbox TCS illeggibile: ${fileName}`);
+    if (reason instanceof DOMException && reason.name === 'NotFoundError') return { kind: 'missing' };
+    return { kind: 'invalid' };
   }
 }
 
-async function optionalDocument(directory: OutboxDirectory, fileName: string): Promise<TcsFollowOutbox | null> {
-  try { return await readDocument(directory, fileName); }
-  catch (reason) {
-    if (reason instanceof DOMException && reason.name === 'NotFoundError') return null;
-    if (reason instanceof Error && reason.message === `Outbox TCS illeggibile: ${fileName}`) {
-      try { await directory.getFileHandle(fileName); }
-      catch (missing) {
-        if (missing instanceof DOMException && missing.name === 'NotFoundError') return null;
-      }
+async function recoverableDocument(
+  directory: OutboxDirectory,
+  fileName: string,
+  optional = false,
+): Promise<TcsFollowOutbox | null> {
+  const safeName = safeOutboxFileName(fileName);
+  const journal = await readCandidate(directory, journalFileName(safeName));
+  if (journal.kind === 'valid') {
+    if (createTcsFollowOutboxFilename(journal.document.pairedLogFileName) !== safeName) {
+      throw new Error(`Outbox TCS illeggibile: ${safeName}`);
     }
-    throw reason;
+    return journal.document;
   }
+  const final = await readCandidate(directory, safeName);
+  if (final.kind === 'valid') return final.document;
+  if (optional && journal.kind === 'missing' && final.kind === 'missing') return null;
+  throw new Error(`Outbox TCS illeggibile: ${safeName}`);
 }
 
 export class TcsFollowOutboxStore {
-  constructor(
-    private readonly repository: LogDirectoryRepositoryLike,
-    private readonly nonce: () => string = () => crypto.randomUUID(),
-  ) {}
+  constructor(private readonly repository: LogDirectoryRepositoryLike) {}
 
   private async directory(): Promise<OutboxDirectory> {
     const directory = await this.repository.load() as OutboxDirectory | null;
@@ -83,24 +98,19 @@ export class TcsFollowOutboxStore {
 
   private async atomicWrite(directory: OutboxDirectory, fileName: string, document: TcsFollowOutbox): Promise<void> {
     const safeName = safeOutboxFileName(fileName);
-    const suffix = this.nonce().replace(/[^a-z0-9_-]/gi, '');
-    if (!suffix) throw new Error('Nome temporaneo outbox TCS non valido.');
-    const temporaryName = `.${safeName}.${suffix}.tmp`;
+    const temporaryName = journalFileName(safeName);
     const serialized = `${JSON.stringify(parseTcsFollowOutbox(document), null, 2)}\n`;
-    try {
-      const temporary = await directory.getFileHandle(temporaryName, { create: true });
-      const temporaryWriter = await temporary.createWritable();
-      await temporaryWriter.write(serialized);
-      await temporaryWriter.close();
+    const temporary = await directory.getFileHandle(temporaryName, { create: true });
+    const temporaryWriter = await temporary.createWritable();
+    await temporaryWriter.write(serialized);
+    await temporaryWriter.close();
 
-      const committedText = await (await temporary.getFile()).text();
-      const destination = await directory.getFileHandle(safeName, { create: true });
-      const destinationWriter = await destination.createWritable();
-      await destinationWriter.write(committedText);
-      await destinationWriter.close();
-    } finally {
-      try { await directory.removeEntry?.(temporaryName); } catch { /* A stale temp is never treated as an outbox. */ }
-    }
+    const committedText = await (await temporary.getFile()).text();
+    const destination = await directory.getFileHandle(safeName, { create: true });
+    const destinationWriter = await destination.createWritable();
+    await destinationWriter.write(committedText);
+    await destinationWriter.close();
+    try { await directory.removeEntry?.(temporaryName); } catch { /* A valid duplicate journal is harmless. */ }
   }
 
   async write(document: TcsFollowOutbox): Promise<void> {
@@ -108,7 +118,7 @@ export class TcsFollowOutboxStore {
     const fileName = createTcsFollowOutboxFilename(valid.pairedLogFileName);
     const directory = await this.directory();
     await requirePairedLog(directory, valid);
-    const existing = await optionalDocument(directory, fileName);
+    const existing = await recoverableDocument(directory, fileName, true);
     if (existing) {
       if (JSON.stringify(existing) === JSON.stringify(valid)) return;
       throw new Error('Outbox TCS già esistente.');
@@ -122,7 +132,8 @@ export class TcsFollowOutboxStore {
   ): Promise<TcsFollowOutbox> {
     const safeName = safeOutboxFileName(fileName);
     const directory = await this.directory();
-    const current = await readDocument(directory, safeName);
+    const current = await recoverableDocument(directory, safeName);
+    if (!current) throw new Error(`Outbox TCS illeggibile: ${safeName}`);
     const updated = parseTcsFollowOutbox(await change(current));
     if (updated.registrationId !== current.registrationId
       || updated.pairedLogFileName !== current.pairedLogFileName) {
@@ -136,11 +147,20 @@ export class TcsFollowOutboxStore {
   async listPending(): Promise<PendingTcsFollowOutbox[]> {
     const directory = await this.directory();
     const pending: PendingTcsFollowOutbox[] = [];
+    const fileNames = new Set<string>();
     for await (const [name, handle] of directory.entries()) {
-      if (handle.kind !== 'file' || !name.endsWith('.tcs.json')) continue;
-      const document = await readDocument(directory, name);
+      if (handle.kind !== 'file') continue;
+      if (name.endsWith('.tcs.json')) fileNames.add(safeOutboxFileName(name));
+      else {
+        const recoveredName = finalNameFromJournal(name);
+        if (recoveredName) fileNames.add(recoveredName);
+      }
+    }
+    for (const name of [...fileNames].sort()) {
+      const document = await recoverableDocument(directory, name);
+      if (!document) throw new Error(`Outbox TCS illeggibile: ${name}`);
       if (document.state !== 'registered') pending.push({ fileName: name, document });
     }
-    return pending.sort((left, right) => left.fileName.localeCompare(right.fileName));
+    return pending;
   }
 }

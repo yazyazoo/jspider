@@ -38,6 +38,21 @@ function draft(): Omit<TcsFollowRegistrationDraft, 'startAttempt'> {
   };
 }
 
+function request(document: ReturnType<typeof createTcsFollowOutbox>) {
+  return {
+    schemaVersion: 2 as const,
+    registrationId: document.registrationId,
+    pairedLogFileName: document.pairedLogFileName,
+    show: document.draft.show,
+    tcs: document.draft.tcs,
+    sources: document.draft.sources,
+    selection: document.draft.selection,
+    workflowId: document.draft.workflowId,
+    rarLinks: document.draft.submittedLinks,
+    startedAt: '2026-12-05T12:00:01.000Z',
+  };
+}
+
 describe('TCS Follow registration outbox', () => {
   it('derives the adjacent companion name and creates an awaiting-start envelope', () => {
     expect(createTcsFollowOutboxFilename(pairedLogFileName))
@@ -91,5 +106,39 @@ describe('TCS Follow registration outbox', () => {
     expect(() => parseTcsFollowOutbox({
       ...valid, draft: { ...valid.draft, cookieJar: 'secret' },
     })).toThrow(/draft/i);
+  });
+
+  it('accepts only the complete whitelisted TCS v2 request in post-Start states', () => {
+    const awaiting = markTcsFollowStartRequested(
+      createTcsFollowOutbox({ registrationId, pairedLogFileName, draft: draft() }),
+      '2026-12-05T12:00:00.000Z',
+    );
+    const pending = { ...awaiting, state: 'pending' as const, request: request(awaiting) };
+    expect(parseTcsFollowOutbox(pending)).toEqual(pending);
+
+    expect(() => parseTcsFollowOutbox({ ...awaiting, state: 'pending' }))
+      .toThrow(/richiesta|stato/i);
+    expect(() => parseTcsFollowOutbox({ ...awaiting, request: request(awaiting) }))
+      .toThrow(/richiesta|stato/i);
+    expect(() => parseTcsFollowOutbox({
+      ...pending, request: { ...pending.request, authorization: 'Bearer secret' },
+    })).toThrow(/richiesta/i);
+    expect(() => parseTcsFollowOutbox({
+      ...pending,
+      request: { ...pending.request, tcs: { ...pending.request.tcs, token: 'secret' } },
+    })).toThrow(/richiesta/i);
+    expect(() => parseTcsFollowOutbox({
+      ...pending,
+      request: {
+        ...pending.request,
+        selection: {
+          ...pending.request.selection,
+          versions: [{ ...pending.request.selection.versions[0], technical: { password: 'secret' } }],
+        },
+      },
+    })).toThrow(/richiesta/i);
+    expect(() => parseTcsFollowOutbox({
+      ...pending, request: { ...pending.request, workflowId: 'different' },
+    })).toThrow(/coerente|richiesta/i);
   });
 });
