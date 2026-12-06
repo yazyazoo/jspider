@@ -1,4 +1,5 @@
 import type { ArchiveHost } from './archive-links';
+import { SubmissionRetryTracker } from './submission-retry';
 import {
   analyzeSubmissionResults,
   buildSubmissionBatch,
@@ -110,7 +111,14 @@ export function loadTaskFlowPackages(input: SubmissionInput): Promise<Submission
 export async function runQuickWorkflow(
   input: QuickWorkflowInput,
 ): Promise<QuickWorkflowResult> {
-  const submission = await submitPackageBatch(input, input.autodownload);
+  const retry = new SubmissionRetryTracker();
+  let submission: SubmissionAnalysis;
+  try {
+    submission = await submitPackageBatch({ ...input, onLogEvent: async event => {
+      retry.observe(event);
+      await input.onLogEvent?.(event);
+    } }, input.autodownload);
+  } catch (reason) { throw retry.error(reason); }
   if (!input.autodownload) {
     return {
       submission,

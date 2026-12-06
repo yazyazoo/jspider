@@ -5,6 +5,8 @@
 Il flusso manuale è stato verificato in Brave su Borgo: dopo la conferma umana
 JSpider ha recuperato 17 link. I test automatici usano pagine simulate.
 
+Le pagine finali Keeplinks con il nuovo elenco di link sono supportate insieme agli elenchi e alle caselle di testo già riconosciuti. JSpider legge i link nel riquadro del contenitore, senza eseguire gli script della pagina; i selettori sono configurati in `src/collectors/keeplinks/config.json`.
+
 ## Flusso operatore
 
 1. Apri un articolo supportato e JSpider.

@@ -7,6 +7,17 @@ const url = 'https://www.keeplinks.org/p3/a9ps9cd2v242z';
 const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 const form = '<form id="frmprotect" method="post"><input name="hiddenaction" value="opaque"><input name="captcha_cool"><img id="captcha" src="/coolcaptcha/captcha.php"></form>';
 const unlocked = '<div class="livelbl"><a href="https://filestore.me/abcdefghijkl">File</a></div><textarea class="link_textarea">https://filestore.me/abcdefghijkl\nhttps://terabytez.org/123456789abc\nhttps://evil.example/file.rar</textarea>';
+const modernLinks = [
+  'https://filestore.me/abcdefghijkl/Sample.part01.rar',
+  'https://filestore.me/mnopqrstuvwx/Sample.part01.rev',
+  'https://terabytez.org/123456789abc/Sample.part01.rar',
+];
+const modernUnlocked = '<div class="about_box"><div class="lcf"><div class="lcf-lb">'
+  + [...modernLinks, modernLinks[0], 'https://evil.example/Sample.part01.rar'].map((href,index) =>
+    '<div class="lcf-l"><span class="lcf-n">'+(index+1)+'.</span><a href="'+href+'" target="_blank" rel="nofollow noopener">'+href+'</a></div>').join('')
+  + '</div></div></div>'
+  + '<div class="lcf-l"><a href="https://filestore.me/zzzzzzzzzzzz/Advertisement.part01.rar">Outside container</a></div>';
+
 const html = (body: string) => ({ ok: true, text: async () => body }) as Response;
 const image = () => ({ ok: true, blob: async () => new Blob(['image'], { type: 'image/png' }) }) as Response;
 
@@ -71,6 +82,26 @@ describe('Keeplinks manual resolver', () => {
 
   it('deduplicates plain archive links and ignores unrelated sites', () => {
     expect(readKeeplinksLinks(doc(unlocked))).toEqual(['https://filestore.me/abcdefghijkl', 'https://terabytez.org/123456789abc']);
+  });
+
+  it('reads the new lcf landing list and ignores supported-host links outside its result box', () => {
+    expect(readKeeplinksLinks(doc(modernUnlocked))).toEqual(modernLinks);
+  });
+
+  it('recognizes the new already unlocked landing without looking for a protection form', async () => {
+    const fetcher = vi.fn();
+    expect(await new KeeplinksAgent(url,doc(modernUnlocked),fetcher).run('prepare'))
+      .toEqual({state:'ready',links:modernLinks});
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('extracts the new landing after manual code submission without another POST or script execution', async () => {
+    const fetcher=vi.fn().mockResolvedValue(html(modernUnlocked+'<script>window.injected = true</script>'));
+    expect(await new KeeplinksAgent(url,doc(form),fetcher).run('submit','manual-code'))
+      .toEqual({state:'ready',links:modernLinks});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({method:'POST',redirect:'manual'});
+    expect('injected' in window).toBe(false);
   });
 
   it('returns already unlocked links without requests', async () => {

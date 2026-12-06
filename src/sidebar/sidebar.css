@@ -124,6 +124,7 @@ legend { padding: 0; font-size: 13px; font-weight: 600; margin-top: 12px; }
 .error-text { color: #ffc1b8; }
 
 .label-info, .button-info { position: relative; display: flex; align-items: center; gap: 8px; }
+.button-info[hidden] { display: none; }
 .label-info label { margin: 0; }
 .button-info > button:first-child { flex: 1; }
 .info-button { display: inline-grid; place-items: center; flex: 0 0 auto; width: 20px; height: 20px; padding: 0; border: 1px solid #5a7480; border-radius: 50%; background: transparent; color: var(--muted); font: 700 12px/1 system-ui; }

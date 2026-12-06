@@ -4,6 +4,7 @@ import {selectArchiveLinks} from '../domain/archive-links';
 import { initializeSettingsPanel, renderConfigFileLink } from './settings-panel';
 import { createMediaIdField } from '../ui/media-id-field';
 import { runWorkflowOperation } from '../workflow-runner/client';
+import { QuickWorkflowRetry } from './quick-workflow-retry';
 import { CollectorUnlockController } from './collector-unlock';
 import { renderLinkAvailability } from './link-availability';
 import { normalizeInteractiveCollectorUrl } from '../collectors/registry';
@@ -130,6 +131,17 @@ const tmdbResultGate = new LatestResultGate();
 const embyResultGate = new LatestResultGate();
 const ratingsResultGate = new LatestResultGate();
 const followPreparation = new FollowSeasonPreparationController();
+type QuickResult = {
+  submissionOnly: boolean;
+  submission: { outcomes: unknown[] };
+  createdWorkflow: { id: string } | null;
+  startedWorkflow: { status?: string } | null;
+  startError: { message?: string } | null;
+};
+const quickRetry = new QuickWorkflowRetry<QuickResult>(
+  (request, failure) => executeWorkflow('taskflow.quickWorkflow', request, failure),
+  () => renderCreateState(),
+);
 const bitrateLimitState = createBitrateLimitState({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items),
@@ -258,8 +270,8 @@ async function background<T>(action: string, data: Record<string, unknown> = {})
   return response.data as T;
 }
 
-function executeWorkflow<T>(action: string, data: Record<string, unknown>): Promise<T> {
-  return runWorkflowOperation<T>(settings?.protectedExecution !== false, action, data, background<T>);
+function executeWorkflow<T>(action: string, data: Record<string, unknown>, retryOf?: unknown): Promise<T> {
+  return runWorkflowOperation<T>(settings?.protectedExecution !== false, action, data, background<T>, retryOf);
 }
 
 async function page<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
@@ -650,6 +662,8 @@ function workflowPassword(): string {
 }
 
 function renderCreateState(): void {
+  element('quick-workflow-retry').hidden = !quickRetry.available;
+  input('quick-workflow-resume').disabled = quickRetry.busy;
   element('compare-sites-control').hidden=Boolean(collectionId);
   input('compare-sites').disabled=createMode.locked||!snapshot||!selectedVariants().length;
   if(snapshot)seasonFilter.update(collectionId??snapshot.siteId+':'+snapshot.sourceUrl,snapshot.variants,createMode.locked);
@@ -708,6 +722,7 @@ async function readSnapshot(action = 'snapshot'): Promise<void> {
   if (previousIdentity && previousIdentity !== `${fresh.siteId}:${fresh.sourceUrl}`) {
     selectedKeys = []; explicitlyAdjusted = false; manualPassword = null;
     createMode = initialCreateModeState();
+    quickRetry.clear();
     element('taskflow-create-slot').replaceChildren();
     element('taskflow-create-state').textContent = '';
   }
@@ -937,6 +952,25 @@ function reportSubmissionError(reason: Error & {
   status(`${reason.message}${detail ? ` ${detail}` : ''}`, true);
 }
 
+function reportQuickResult(result: QuickResult): void {
+  if (result.submissionOnly) {
+    status(`Submission completata: ${result.submission.outcomes.length} pacchetti lasciati nel LinkGrabber.`);
+    return;
+  }
+  if (!result.createdWorkflow) throw new Error('TaskFlow non ha restituito il workflow creato.');
+  if (result.startError) {
+    status(`Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito: ${result.startError.message ?? 'errore'}. Aprilo nella WebUI e riprova soltanto Start, senza reinviare i package.`, true);
+  } else {
+    status(`Workflow ${result.createdWorkflow.id} creato e avviato · stato ${result.startedWorkflow?.status ?? 'accettato'}.`);
+  }
+}
+
+element('quick-workflow-resume').addEventListener('click', () => {
+  if (!quickRetry.available || quickRetry.busy) return;
+  status('Ripresa della Submission originale in corso…');
+  void quickRetry.resume().then(reportQuickResult).catch(reportSubmissionError);
+});
+
 element('quick-workflow').addEventListener('click', () => {
   void (async () => {
     if (createMode.selected !== 'quick' || createMode.locked) return;
@@ -973,13 +1007,7 @@ element('quick-workflow').addEventListener('click', () => {
     status(autodownload
       ? 'Quick Workflow: Submission → Create → Start in corso. Non ripetere l’invio.'
       : 'Submission al LinkGrabber in corso. Non ripetere l’invio.');
-    const result = await executeWorkflow<{
-      submissionOnly: boolean;
-      submission: { outcomes: unknown[] };
-      createdWorkflow: { id: string } | null;
-      startedWorkflow: { status?: string } | null;
-      startError: { message?: string } | null;
-    }>('taskflow.quickWorkflow', {
+    const result = await quickRetry.start({
       variants, hosts, autodownload, sourceUrl,
       ...(collectionId ? { collectionId } : {}),
       ...(follow ? { follow, followSelection: {
@@ -990,16 +1018,7 @@ element('quick-workflow').addEventListener('click', () => {
       } } : {}),
       ...(workflow ? { workflow } : {}),
     });
-    if (result.submissionOnly) {
-      status(`Submission completata: ${result.submission.outcomes.length} pacchetti lasciati nel LinkGrabber.`);
-      return;
-    }
-    if (!result.createdWorkflow) throw new Error('TaskFlow non ha restituito il workflow creato.');
-    if (result.startError) {
-      status(`Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito: ${result.startError.message ?? 'errore'}. Aprilo nella WebUI e riprova soltanto Start, senza reinviare i package.`, true);
-    } else {
-      status(`Workflow ${result.createdWorkflow.id} creato e avviato · stato ${result.startedWorkflow?.status ?? 'accettato'}.`);
-    }
+    reportQuickResult(result);
   })().catch((reason) => reportSubmissionError(reason));
 });
 

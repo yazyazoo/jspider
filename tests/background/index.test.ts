@@ -85,6 +85,29 @@ describe('background Quick Workflow log actions', () => {
     expect(result).toMatchObject({ ok: false, error: { message: 'URL articolo di origine non valido.' } });
   });
 
+
+  it.each([null, 'jd-accepted'])('preserves submission retry metadata over the background channel (JD ID: %s)', async jdId => {
+    configureSuccessfulTaskFlow();
+    const {TaskFlowClient}=await import('../../src/background/taskflow-client');
+    vi.spyOn(TaskFlowClient.prototype,'submitPackages').mockResolvedValue([{name:'Film',error:'JD offline',jd_id:jdId,taskflow_id:null}]);
+    expect(await send('taskflow.quickWorkflow',{
+      variants:[{key:'1080',packageName:'Film',password:'',links:['https://terabytez.org/a/film.rar']}],hosts:['terabytez.org'],autodownload:true,
+      workflow:{workflowName:'Film',preset:'default',metadata:{mode:'validated',id:42,mediaKind:'movie'},password:'',cleanupOnSuccess:true},
+    })).toMatchObject({ok:false,error:{quickWorkflowPhase:'submission',retrySubmission:jdId===null,analysis:{failures:[{inputName:'Film',error:'JD offline'}]}}});
+  });
+
+  it('allows manual retry after integration discovery fails before sending packages',async()=>{
+    configureSuccessfulTaskFlow();
+    const {TaskFlowClient}=await import('../../src/background/taskflow-client');
+    vi.spyOn(TaskFlowClient.prototype,'discoverJDownloaderIntegration').mockRejectedValue(new Error('JD offline'));
+    const submit=vi.spyOn(TaskFlowClient.prototype,'submitPackages');
+    expect(await send('taskflow.quickWorkflow',{
+      variants:[{key:'1080',packageName:'Film',password:'',links:['https://terabytez.org/a/film.rar']}],hosts:['terabytez.org'],autodownload:true,
+      workflow:{workflowName:'Film',preset:'default',metadata:{mode:'validated',id:42,mediaKind:'movie'},password:'',cleanupOnSuccess:true},
+    })).toMatchObject({ok:false,error:{quickWorkflowPhase:'submission',retrySubmission:true}});
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('continues Quick Workflow when local diagnostic storage is unavailable', async () => {
     values['jspider.settings'] = {
       taskflowBaseUrl: 'https://taskflow.example', taskflowToken: 'token',

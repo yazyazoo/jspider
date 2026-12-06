@@ -5,6 +5,8 @@ English | [Italiano](keeplinks.it.md)
 The manual flow was verified in Brave on Borgo: JSpider recovered 17 links
 after human CAPTCHA confirmation. Automated checks use simulated pages.
 
+Keeplinks landing pages with the new link-list layout are supported alongside the existing lists and text boxes. JSpider reads links within the container result area without executing page scripts; selectors are configured in `src/collectors/keeplinks/config.json`.
+
 ## Operator flow
 
 1. Open a supported article and JSpider.

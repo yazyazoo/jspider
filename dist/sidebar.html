@@ -277,6 +277,11 @@
           <label class="check"><input type="checkbox" id="cleanup" checked>Cleanup</label>
         </div>
         <button id="quick-workflow" type="button" disabled>Quick Workflow</button>
+        <div id="quick-workflow-retry" class="button-info spaced" hidden>
+          <button id="quick-workflow-resume" type="button">Riprendi</button>
+          <button type="button" class="info-button" data-tooltip aria-describedby="tip-quick-workflow-resume" aria-label="Informazioni su Riprendi">i</button>
+          <span id="tip-quick-workflow-resume" role="tooltip" hidden>Ripete la Submission originale dopo aver risolto l’errore JD, con gli stessi link e parametri. Non rilegge l’articolo e non ripete i ringraziamenti. Se JD non ha confermato la ricezione, verifica che i package non siano già arrivati prima di riprendere. Al successo prosegue con Create e Start quando Autodownload è attivo. Non ripete invii con package già accettati o esito sconosciuto.</span>
+        </div>
       </div>
       <div id="taskflow-panel" hidden>
         <div class="button-info"><button id="load-packages" type="button" disabled>Carica package su JD</button><button type="button" class="info-button" data-tooltip aria-describedby="tip-load-packages" aria-label="Informazioni sul caricamento package">i</button><span id="tip-load-packages" role="tooltip" hidden>Carica le versioni su JD e apre la WebUI Create già compilata. Non crea ancora il workflow.</span></div>

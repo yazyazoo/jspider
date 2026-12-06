@@ -17,7 +17,7 @@ export function normalizeKeeplinksUrl(value: unknown): string | null {
 }
 
 export function readKeeplinksLinks(document: Document): string[] {
-  const values = [...document.querySelectorAll('.livelbl a[href], textarea.link_textarea')]
+  const values = [...document.querySelectorAll(config.linkSelectors.join(', '))]
     .flatMap(node => node instanceof HTMLTextAreaElement ? [node.value] : [node.getAttribute('href') ?? '']);
   return [...new Set(values.flatMap(value => value.match(/https:\/\/[^\s<>"']+/g) ?? [])
     .map(normalizeArchiveUrl).filter((value): value is string => value !== null))];

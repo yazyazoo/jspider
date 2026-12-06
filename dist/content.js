@@ -774,7 +774,12 @@ ${value}
         captchaPath: "/coolcaptcha/captcha.php",
         timeoutMs: 12e3,
         maxHtmlBytes: 2097152,
-        maxImageBytes: 262144
+        maxImageBytes: 262144,
+        linkSelectors: [
+          ".livelbl a[href]",
+          "textarea.link_textarea",
+          ".lcf .lcf-lb .lcf-l a[href]"
+        ]
       };
     }
   });

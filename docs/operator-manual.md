@@ -249,6 +249,14 @@ Do not click again while the status says the operation is running. If Create
 succeeds but Start fails, use the TaskFlow WebUI to retry **Start only**; do not
 resubmit packages.
 
+#### Resume after failed Submission
+
+When every package is rejected without accepted JD or TaskFlow IDs, or the attempt fails before submission, **Riprendi** appears in phase 3. Fix JD or the configuration, then press it to reuse the original request, including links, hosts, password, preset, metadata and flags. It does not reread the article or repeat thanks. A successful submission continues with Create and Start when Autodownload is enabled.
+
+Keep this sidebar or collection page open: the prepared request remains in the current panel’s memory. Later field edits do not change the saved request. Retries are never automatic; each attempt has the normal phase-by-phase JSON log. Protected execution replaces only the previous failed runner tab.
+
+An unconfirmed submission may still have reached JD: check its packages before pressing **Riprendi**. The button is unavailable when any IDs were accepted, when no valid response followed the submission, or for Create/Start errors. Check JD and the TaskFlow WebUI before any new submission in those cases.
+
 #### Quick Workflow JSON log
 
 The title-bar **Log JSON** button stores and displays only the latest Quick

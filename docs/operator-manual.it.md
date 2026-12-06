@@ -255,6 +255,14 @@ Non fare un secondo clic mentre il messaggio indica che l’operazione è in
 corso. Se Create riesce ma Start fallisce, usa la WebUI TaskFlow per ripetere
 soltanto **Start**, senza reinviare i package.
 
+#### Riprendi dopo una Submission fallita
+
+Se la Submission viene rifiutata per tutti i package, senza ID JD o TaskFlow accettati, oppure il tentativo fallisce prima dell’invio, compare **Riprendi** nella fase 3. Correggi il problema JD o la configurazione, poi premi il pulsante: riutilizza la richiesta originale, inclusi link, host, password, preset, metadati e flag. Non rilegge l’articolo e non ripete i ringraziamenti. Al successo prosegue con Create e Start, se Autodownload è attivo.
+
+Mantieni aperta questa sidebar o pagina raccolta: la richiesta da riprendere resta in memoria nel pannello corrente. Le modifiche successive ai campi non cambiano la richiesta conservata. Nessun tentativo viene ripetuto automaticamente; ogni ripresa ha il normale log JSON per fase. In modalità protetta sostituisce soltanto la scheda del precedente tentativo fallito.
+
+Una Submission «non confermata» può avere comunque raggiunto JD: verifica i package prima di premere **Riprendi**. Il pulsante non compare se risultano ID già accettati, se manca una risposta valida dopo l’invio oppure se l’errore riguarda Create o Start: controlla JD e la WebUI TaskFlow prima di qualsiasi nuovo invio.
+
 #### Log JSON Quick Workflow
 
 Il pulsante **Log JSON** nella barra titolo conserva e mostra soltanto l’ultima

@@ -60,3 +60,34 @@ describe('workflow tab client', () => {
     await expect(result).resolves.toEqual({ id: 'workflow' });
   });
 });
+
+it('replaces only the failed protected runner when manually resuming its submission',async()=>{
+ const values:Record<string,WorkflowJob>={};let count=0;
+ const remove=vi.fn(async()=>{});
+ vi.stubGlobal('chrome',{
+  storage:{local:{async get(key:string){return {[key]:values[key]};},async set(items:Record<string,WorkflowJob>){Object.assign(values,items);}}},
+  runtime:{getURL:(p:string)=>'chrome-extension://jspider/'+p},
+  tabs:{create:vi.fn(async()=>{const key=Object.keys(values).at(-1)!;count++;values[key]={...values[key]!,state:count===1?'failed':'succeeded',...(count===1?{error:{message:'Offline',quickWorkflowPhase:'submission',retrySubmission:true}}:{result:{id:'workflow'}})};return {id:count};}),update:vi.fn(async()=>({})),get:vi.fn(async()=>({url:'chrome-extension://jspider/workflow-runner.html#'+Object.values(values)[0]!.id})),remove},
+ });
+ const failure=await runWorkflowOperation(true,'taskflow.quickWorkflow',{},vi.fn()).catch(e=>e);
+ expect(failure).toMatchObject({workflowJobId:Object.values(values)[0]!.id,workflowTabId:1,retrySubmission:true});
+ await expect(runWorkflowOperation(true,'taskflow.quickWorkflow',{},vi.fn(),failure)).resolves.toEqual({id:'workflow'});
+ expect(remove).toHaveBeenCalledExactlyOnceWith(1);
+ expect(Object.values(values)[0]!.state).toBe('failed');
+});
+it.each(['running','pending','succeeded','not-retryable','navigated'])('does not close a %s tab while replacing a protected attempt',async mode=>{
+ const old:WorkflowJob={id:'old',state:mode==='running'||mode==='pending'||mode==='succeeded'?mode:'failed',request:{action:'taskflow.quickWorkflow'},error:{retrySubmission:mode!=='not-retryable'}};
+ const values:Record<string,WorkflowJob>={[JOB_PREFIX+'old']:old};const remove=vi.fn();
+ vi.stubGlobal('chrome',{
+  storage:{local:{async get(key:string){return {[key]:values[key]};},async set(items:Record<string,WorkflowJob>){for(const [key,value]of Object.entries(items))values[key]={...value,state:'succeeded',result:{id:'new'}};}}},
+  runtime:{getURL:(p:string)=>'chrome-extension://jspider/'+p},
+  tabs:{create:vi.fn(async()=>({id:2})),update:vi.fn(async()=>({})),get:vi.fn(async()=>({url:mode==='navigated'?'https://example.com':'chrome-extension://jspider/workflow-runner.html#old'})),remove},
+ });
+ const resumed=runWorkflowOperation(true,'taskflow.quickWorkflow',{},vi.fn(),{workflowJobId:'old',workflowTabId:1,retrySubmission:true});
+ if(mode==='navigated')await expect(resumed).resolves.toEqual({id:'new'});
+ else {
+  await expect(resumed).rejects.toThrow('tentativo');
+  expect(chrome.tabs.create).not.toHaveBeenCalled();
+ }
+ expect(remove).not.toHaveBeenCalled();
+});

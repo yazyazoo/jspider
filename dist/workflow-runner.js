@@ -441,7 +441,12 @@ var init_config2 = __esm({
       captchaPath: "/coolcaptcha/captcha.php",
       timeoutMs: 12e3,
       maxHtmlBytes: 2097152,
-      maxImageBytes: 262144
+      maxImageBytes: 262144,
+      linkSelectors: [
+        ".livelbl a[href]",
+        "textarea.link_textarea",
+        ".lcf .lcf-lb .lcf-l a[href]"
+      ]
     };
   }
 });
@@ -4050,6 +4055,31 @@ function composeQuickWorkflowPayload(input) {
   };
 }
 
+// src/domain/submission-retry.ts
+var SubmissionRetryTracker = class {
+  sent = false;
+  count = 0;
+  rejected = false;
+  observe(event) {
+    if (event.phase !== "submission") return;
+    if (event.kind === "request") {
+      this.sent = true;
+      const packages = event.payload?.packages;
+      this.count = Array.isArray(packages) ? packages.length : 0;
+    }
+    if (event.kind === "response") {
+      const items = event.payload;
+      this.rejected = Array.isArray(items) && this.count > 0 && items.length === this.count && items.every((item2) => item2 && typeof item2 === "object" && typeof item2.error === "string" && item2.error.trim() && (item2.jd_id === null || item2.jd_id === void 0 || item2.jd_id === "") && (item2.taskflow_id === null || item2.taskflow_id === void 0 || item2.taskflow_id === ""));
+    }
+  }
+  error(reason) {
+    return Object.assign(reason instanceof Error ? reason : new Error(String(reason)), {
+      quickWorkflowPhase: "submission",
+      retrySubmission: !this.sent || this.rejected
+    });
+  }
+};
+
 // src/domain/taskflow-pipeline.ts
 var SubmissionBatchError = class extends Error {
   analysis;
@@ -4097,7 +4127,16 @@ function loadTaskFlowPackages(input) {
   return submitPackageBatch(input, true);
 }
 async function runQuickWorkflow(input) {
-  const submission = await submitPackageBatch(input, input.autodownload);
+  const retry = new SubmissionRetryTracker();
+  let submission;
+  try {
+    submission = await submitPackageBatch({ ...input, onLogEvent: async (event) => {
+      retry.observe(event);
+      await input.onLogEvent?.(event);
+    } }, input.autodownload);
+  } catch (reason) {
+    throw retry.error(reason);
+  }
   if (!input.autodownload) {
     return {
       submission,
@@ -5839,19 +5878,17 @@ var quickWorkflowLog = new QuickWorkflowLogStore({
   remove: (key) => chrome.storage.local.remove(key)
 }, void 0, void 0, new QuickWorkflowFileWriter(logDirectory));
 function serializeError(reason) {
-  if (reason instanceof SubmissionBatchError) {
-    return { name: reason.name, message: reason.message, analysis: reason.analysis };
-  }
   const serialized = {
     name: reason instanceof Error ? reason.name : "Error",
     message: reason instanceof Error ? reason.message : "Operazione non riuscita."
   };
   if (reason !== null && typeof reason === "object") {
     const record4 = reason;
-    for (const key of ["status", "code", "details"]) {
+    for (const key of ["status", "code", "details", "quickWorkflowPhase", "retrySubmission"]) {
       if (record4[key] !== void 0) serialized[key] = record4[key];
     }
   }
+  if (reason instanceof SubmissionBatchError) serialized.analysis = reason.analysis;
   return serialized;
 }
 function isRecord7(value) {
@@ -6058,7 +6095,7 @@ async function handle(message, sender) {
           payload: serializeError(reason)
         });
       }
-      throw reason;
+      throw !pipelineStarted ? new SubmissionRetryTracker().error(reason) : reason;
     } finally {
       await quickWorkflowLog.flushHistory();
     }

@@ -14,7 +14,12 @@
     captchaPath: "/coolcaptcha/captcha.php",
     timeoutMs: 12e3,
     maxHtmlBytes: 2097152,
-    maxImageBytes: 262144
+    maxImageBytes: 262144,
+    linkSelectors: [
+      ".livelbl a[href]",
+      "textarea.link_textarea",
+      ".lcf .lcf-lb .lcf-l a[href]"
+    ]
   };
 
   // src/domain/archive-links.ts
@@ -47,7 +52,7 @@
     }
   }
   function readKeeplinksLinks(document2) {
-    const values = [...document2.querySelectorAll(".livelbl a[href], textarea.link_textarea")].flatMap((node) => node instanceof HTMLTextAreaElement ? [node.value] : [node.getAttribute("href") ?? ""]);
+    const values = [...document2.querySelectorAll(config_default.linkSelectors.join(", "))].flatMap((node) => node instanceof HTMLTextAreaElement ? [node.value] : [node.getAttribute("href") ?? ""]);
     return [...new Set(values.flatMap((value) => value.match(/https:\/\/[^\s<>"']+/g) ?? []).map(normalizeArchiveUrl).filter((value) => value !== null))];
   }
   function protectedForm(document2, containerUrl) {

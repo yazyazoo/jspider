@@ -48,6 +48,7 @@ import {
 } from '../domain/follow-season';
 import type { ReleaseVariant } from '../domain/models';
 import type { ArchiveHost } from '../domain/archive-links';
+import { SubmissionRetryTracker } from '../domain/submission-retry';
 
 type Message = { target?: string; action?: string; [key: string]: unknown };
 
@@ -64,19 +65,17 @@ const quickWorkflowLog = new QuickWorkflowLogStore({
 } satisfies QuickWorkflowLogStorage, undefined, undefined, new QuickWorkflowFileWriter(logDirectory));
 
 export function serializeError(reason: unknown): Record<string, unknown> {
-  if (reason instanceof SubmissionBatchError) {
-    return { name: reason.name, message: reason.message, analysis: reason.analysis };
-  }
   const serialized: Record<string, unknown> = {
     name: reason instanceof Error ? reason.name : 'Error',
     message: reason instanceof Error ? reason.message : 'Operazione non riuscita.',
   };
   if (reason !== null && typeof reason === 'object') {
     const record = reason as Record<string, unknown>;
-    for (const key of ['status', 'code', 'details']) {
+    for (const key of ['status', 'code', 'details', 'quickWorkflowPhase', 'retrySubmission']) {
       if (record[key] !== undefined) serialized[key] = record[key];
     }
   }
+  if (reason instanceof SubmissionBatchError) serialized.analysis = reason.analysis;
   return serialized;
 }
 
@@ -289,7 +288,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
           phase: 'submission', kind: 'error', payload: serializeError(reason),
         });
       }
-      throw reason;
+      throw !pipelineStarted ? new SubmissionRetryTracker().error(reason) : reason;
     } finally {
       await quickWorkflowLog.flushHistory();
     }
