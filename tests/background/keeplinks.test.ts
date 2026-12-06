@@ -34,7 +34,9 @@ describe('Keeplinks session ownership', () => {
     const {sessions, ports} = fixture();
     expect(await sessions.run(1,url,'prepare')).toMatchObject({state:'captcha'});
     expect(ports.removeTab).not.toHaveBeenCalled();
-    expect(await sessions.run(1,url,'submit','code')).toMatchObject({state:'ready'});
+    expect(await sessions.run(1,url,'submit','code')).toEqual({
+      state:'ready',links:['https://filestore.me/abcdefghijkl'],entryUrl:url,lastUnlockedUrl:url,
+    });
     expect(ports.createTab).toHaveBeenCalledTimes(1);
     expect(ports.removeTab).toHaveBeenCalledWith(10);
   });

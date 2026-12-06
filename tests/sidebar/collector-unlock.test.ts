@@ -32,7 +32,9 @@ describe('manual collector controls', () => {
     input.value='jointed';
     input.dispatchEvent(new Event('input'));
     card.querySelector('form')!.dispatchEvent(new Event('submit',{cancelable:true}));
-    await vi.waitFor(()=>expect(resolved).toHaveBeenCalledWith('article','version',url,['https://filestore.me/abcdefghijkl']));
+    await vi.waitFor(()=>expect(resolved).toHaveBeenCalledWith('article','version',url,['https://filestore.me/abcdefghijkl'],{
+      type:'keeplinks',entryUrl:url,lastUnlockedUrl:url,
+    }));
     expect(request.mock.calls[1]).toEqual(['keeplinks.submit',{url,code:'jointed'}]);
   });
 
@@ -81,7 +83,9 @@ describe('manual collector controls', () => {
       expect(controller.busy()).toBe(true);
       await vi.advanceTimersByTimeAsync(1500);
       expect(request.mock.calls.map(call=>call[0])).toEqual(['filecrypt.prepare','filecrypt.check']);
-      expect(resolved).toHaveBeenCalledWith('article','version',filecrypt,['https://filestore.me/abcdefghijkl']);
+      expect(resolved).toHaveBeenCalledWith('article','version',filecrypt,['https://filestore.me/abcdefghijkl'],{
+        type:'filecrypt',entryUrl:filecrypt,lastUnlockedUrl:filecrypt,
+      });
       expect(card.textContent).toContain('Filecrypt sbloccato: 1 link recuperato');
       expect(controller.busy()).toBe(false);
     } finally { vi.useRealTimers(); }
@@ -161,6 +165,31 @@ it('keeps unresolved sibling containers after one container yields links',async(
  controller=new CollectorUnlockController({request,redraw,isActive:()=>true,hasUsableDirectLinks:v=>v.links.length>0,resolved(_identity,_key,container,links){current.links.push(...links);current.collectors=current.collectors?.filter(value=>value!==container)??[];}});
  redraw();card.querySelector('button')!.click();await vi.waitFor(()=>expect(current.links).toHaveLength(1));
  expect(card.querySelectorAll('button')).toHaveLength(1);expect(card.textContent).toContain('Sblocca');
+});
+it('keeps the first resolved path that contributed submitted links',async()=>{
+ const second=url.replace('a9ps9cd2v242z','b9ps9cd2v242z');
+ const firstLink='https://terabytez.org/aaaaaaaaaaaa/Serie.rar';
+ const secondLink='https://terabytez.org/bbbbbbbbbbbb/Serie.rar';
+ const current={key:'multi',collectors:[url,second],links:[]} as unknown as ReleaseVariant;
+ const card=document.createElement('article');
+ const request=vi.fn()
+  .mockResolvedValueOnce({state:'ready',links:[firstLink],entryUrl:url,lastUnlockedUrl:url+'#unlocked'})
+  .mockResolvedValueOnce({state:'ready',links:[secondLink],entryUrl:second,lastUnlockedUrl:second+'#unlocked'});
+ let controller:CollectorUnlockController;
+ const redraw=()=>{card.replaceChildren();controller.render(card,'article',current,true);};
+ controller=new CollectorUnlockController({request,redraw,isActive:()=>true,resolved(_identity,_key,container,links){
+  current.links.push(...links);current.collectors=current.collectors?.filter(value=>value!==container)??[];
+ }});
+ redraw();card.querySelector('button')!.click();
+ await vi.waitFor(()=>expect(current.links).toEqual([firstLink]));
+ card.querySelector('button')!.click();
+ await vi.waitFor(()=>expect(current.links).toEqual([firstLink,secondLink]));
+ expect(controller.resolvedDeliveryPath('article','multi',current.links)).toEqual({
+  type:'keeplinks',entryUrl:url,lastUnlockedUrl:url,
+ });
+ expect(controller.resolvedDeliveryPath('article','multi',[secondLink])).toEqual({
+  type:'keeplinks',entryUrl:second,lastUnlockedUrl:second,
+ });
 });
 it('cancels an active challenge before hiding it when original direct links become usable',async()=>{
  const current={key:'waiting',collectors:['https://filecrypt.cc/Container/638BC8E0AE.html'],links:[]} as unknown as ReleaseVariant;

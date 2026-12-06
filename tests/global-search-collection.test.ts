@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseTechnicalReport } from '../src/domain/technical';
 import { collectionSnapshot, uniqueArchiveOffers, mergeArticleResult } from '../src/search/collection';
 import type { GlobalOffer, GlobalSelection } from '../src/search/contracts';
+import { collectionFollowSelections } from '../src/search/collection-background';
 const link = (id: string) => 'https://terabytez.org/' + id + '/episode.part1.rar';
 const offer = (id: string, links: string[]): GlobalOffer => ({
  id, siteId:'titanhd', siteName:'TitanHD', articleUrl:'https://titanhd.space/catalogo/123', sourceKey:id,
@@ -10,6 +11,20 @@ const offer = (id: string, links: string[]): GlobalOffer => ({
 });
 const selection=(offers:GlobalOffer[]):GlobalSelection=>({id:'run',query:{title:'Serie',year:'2025',mediaKind:'tv',profile:'4k1080',limitMbps:0},offers});
 describe('global collection',()=>{
+ it('preserves separate article and variant provenance for 2160p and 1080p follow sources',()=>{
+ const uhd=offer('uhd',[link('aaaaaaaaaaaa')]);
+ uhd.variant.technical.resolution=2160;
+ const hd={...offer('hd',[link('bbbbbbbbbbbb')]),articleUrl:'https://titanhd.space/catalogo/456'};
+ hd.variant.technical.resolution=1080;
+ const result=collectionFollowSelections(selection([uhd,hd]),[uhd.variant,hd.variant],new Map());
+ expect(result).toEqual([{
+  key:'uhd',siteId:'titanhd',articleUrl:uhd.articleUrl,sourceVariantKey:'uhd',quality:'2160p',
+  deliveryPath:{type:'direct',entryUrl:uhd.articleUrl,lastUnlockedUrl:uhd.articleUrl},
+ },{
+  key:'hd',siteId:'titanhd',articleUrl:hd.articleUrl,sourceVariantKey:'hd',quality:'1080p',
+  deliveryPath:{type:'direct',entryUrl:hd.articleUrl,lastUnlockedUrl:hd.articleUrl},
+ }]);
+ });
  it('keeps true source per variant and restricts hosts',()=>{
  const a=offer('a',[link('aaaaaaaaaaaa'),'https://filestore.me/bbbbbbbbbbbb/episode.rar']);
  const snapshot=collectionSnapshot(selection([a]));

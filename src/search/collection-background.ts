@@ -2,7 +2,8 @@ import { isOfferSelectable } from './selection';
 import type { ThanksResult } from '../sites/contracts';
 import { collectionSources } from './collection';
 import type { PageSnapshot, ReleaseVariant } from '../domain/models';
-import type { GlobalOffer, GlobalSelection } from './contracts';
+import type { GlobalFollowSelection, GlobalOffer, GlobalSelection } from './contracts';
+import type { FollowDeliveryPath } from '../domain/tcs-follow-sources';
 import { collectionSnapshot, invalidateOffers, mergeArticleResult, uniqueArchiveOffers } from './collection';
 import { cancelGlobalSearch, getGlobalSearch } from './background';
 import { withSiteTab } from './browser-transport';
@@ -16,6 +17,29 @@ export async function getCollection(id: string): Promise<GlobalSelection> {
   const stored = (await chrome.storage.session.get(prefix + id))[prefix + id] as GlobalSelection | undefined;
   if (!stored || stored.id !== id || !Array.isArray(stored.offers)) throw new Error('Raccolta non più disponibile: ripeti la ricerca globale.');
   return stored;
+}
+export function collectionFollowSelections(
+  collection: GlobalSelection,
+  variants: readonly ReleaseVariant[],
+  resolvedPaths: ReadonlyMap<string, FollowDeliveryPath>,
+): GlobalFollowSelection[] {
+  return variants.map(variant => {
+    const offer = collection.offers.find(candidate => candidate.id === variant.key);
+    if (!offer) throw new Error('Provenienza della versione non disponibile: ripeti la ricerca.');
+    const resolution = variant.technical.resolution;
+    if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
+    const articleUrl = offer.articleUrl;
+    return {
+      key: variant.key,
+      siteId: offer.siteId,
+      articleUrl,
+      sourceVariantKey: offer.sourceKey,
+      quality: `${resolution}p` as const,
+      deliveryPath: resolvedPaths.get(variant.key) ?? {
+        type: 'direct', entryUrl: articleUrl, lastUnlockedUrl: articleUrl,
+      },
+    };
+  });
 }
 export async function importSearchSelection(id: string, ids: string[]): Promise<{ url: string }> {
   const state = await getGlobalSearch(id);

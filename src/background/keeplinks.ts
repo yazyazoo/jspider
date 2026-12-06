@@ -79,7 +79,11 @@ export class KeeplinksSessions {
       ok?: boolean; data?: KeeplinksResult; error?: { message?: string };
     };
     if (!response?.ok || !response.data) throw new Error(response?.error?.message ?? 'Sblocco Keeplinks non riuscito.');
-    if (response.data.state === 'ready') await close();
+    if (response.data.state === 'ready') {
+      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: url };
+      await close();
+      return ready;
+    }
     return response.data;
   }
 }

@@ -31,7 +31,9 @@ describe('Filecrypt owned verification tab',()=>{
  it('reads unlocked links, closes only its own tab and returns to the article',async()=>{
   const {ports,sessions,unlock}=fixture();
   await sessions.run(1,url,'prepare');unlock();
-  expect(await sessions.run(1,url,'check')).toMatchObject({state:'ready'});
+  expect(await sessions.run(1,url,'check')).toEqual({
+   state:'ready',links:['https://filestore.me/abcdefghijkl'],entryUrl:url,lastUnlockedUrl:url,
+  });
   expect(ports.removeTab).toHaveBeenCalledWith(10);
   expect(ports.focusTab).toHaveBeenLastCalledWith(1);
  });

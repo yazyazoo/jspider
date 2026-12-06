@@ -3,7 +3,7 @@ import { normalizeArchiveUrl } from '../../domain/archive-links';
 
 export type KeeplinksAction = 'prepare' | 'refresh' | 'submit';
 export type KeeplinksResult =
-  | { state: 'ready'; links: string[] }
+  | { state: 'ready'; links: string[]; entryUrl?: string; lastUnlockedUrl?: string }
   | { state: 'captcha'; image: string; message: string };
 
 export function normalizeKeeplinksUrl(value: unknown): string | null {

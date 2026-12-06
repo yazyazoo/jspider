@@ -99,8 +99,10 @@ export class FilecryptSessions {
     }
     if (!response.ok || !response.data) throw new Error(response.error?.message ?? 'Lettura Filecrypt non riuscita.');
     if (response.data.state === 'ready') {
+      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: tab.url ?? url };
       await close();
       if (tab.active) await this.ports.focusTab(ownerId as number).catch(() => undefined);
+      return ready;
     }
     return response.data;
   }

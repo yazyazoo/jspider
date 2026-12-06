@@ -4,6 +4,7 @@ import type { KeeplinksResult } from '../collectors/keeplinks/protocol';
 import type { FilecryptResult } from '../collectors/filecrypt/protocol';
 import filecryptConfig from '../collectors/filecrypt/config.json';
 import { resolveCollector, type CollectorId } from '../collectors/registry';
+import { normalizeFollowSourceUrl, type FollowDeliveryPath } from '../domain/tcs-follow-sources';
 
 type CollectorResult = KeeplinksResult | FilecryptResult;
 interface Challenge { busy: boolean; waiting: boolean; image: string; code: string; message: string; error: boolean }
@@ -13,13 +14,13 @@ interface Dependencies {
   redraw(): void;
   isActive(identity: string, variantKey: string): boolean;
   hasUsableDirectLinks?(variant:ReleaseVariant):boolean;
-  resolved(identity: string, variantKey: string, url: string, links: string[]): void;
+  resolved(identity: string, variantKey: string, url: string, links: string[], path: FollowDeliveryPath): void;
 }
 const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt' };
 
 export class CollectorUnlockController {
   private entries = new Map<string, Entry>();
-  private completed = new Map<string, { identity: string; variantKey: string; provider: CollectorId; links: string[] }>();
+  private completed = new Map<string, { identity: string; variantKey: string; provider: CollectorId; links: string[]; path: FollowDeliveryPath }>();
   private polling = new Map<string, ReturnType<typeof setTimeout>>();
   constructor(private readonly dependencies: Dependencies) {}
   private key(identity: string, variantKey: string, url: string): string { return JSON.stringify([identity, variantKey, url]); }
@@ -39,6 +40,13 @@ export class CollectorUnlockController {
     }
   }
   busy(): boolean { return [...this.entries.values()].some(entry => entry.challenge.busy || entry.challenge.waiting); }
+
+  resolvedDeliveryPath(identity: string, variantKey: string, submittedLinks: readonly string[]): FollowDeliveryPath | null {
+    const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url): url is string => url !== null));
+    const result = [...this.completed.values()].find(candidate => candidate.identity === identity
+      && candidate.variantKey === variantKey && candidate.links.some(link => submitted.has(link)));
+    return result ? {...result.path} : null;
+  }
 
   private async run(entry: Entry, action: 'prepare' | 'refresh' | 'submit' | 'check' | 'focus'): Promise<void> {
     if (entry.challenge.busy || !this.dependencies.isActive(entry.identity, entry.variantKey)) return;
@@ -63,9 +71,14 @@ export class CollectorUnlockController {
       if (result?.state === 'ready') {
         const links = [...new Set(result.links.map(normalizeArchiveUrl).filter((url): url is string => url !== null))];
         if (!links.length) throw new Error('Il contenitore non contiene link Filestore o Terabytez supportati.');
+        const path: FollowDeliveryPath = {
+          type: entry.provider,
+          entryUrl: normalizeFollowSourceUrl(result.entryUrl ?? entry.url),
+          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl ?? entry.url),
+        };
         this.entries.delete(key);
-        this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links });
-        this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links);
+        this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
+        this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
       } else if (result?.state === 'captcha') {
         entry.challenge.waiting = false;
         entry.challenge.image = result.image;

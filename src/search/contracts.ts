@@ -1,4 +1,5 @@
 import type { PageSnapshot, ReleaseVariant, RecommendationProfile } from '../domain/models';
+import type { FollowSourceSelection } from '../domain/tcs-follow-sources';
 export interface GlobalQuery { title: string; year: string; mediaKind: 'movie' | 'tv'; season?: number; imdbId?: string; profile: RecommendationProfile; limitMbps: number }
 export type HostAvailability = 'available' | 'locked' | 'absent';
 export interface GlobalOffer { metadataLocked?: boolean; canThank?: boolean; thanksHint?: string; identityUncertain?: boolean; id: string; siteId: string; siteName: string; articleUrl: string; sourceKey: string; snapshot: Pick<PageSnapshot, 'title' | 'titleAliases' | 'year' | 'mediaKind' | 'imdbId'>; variant: ReleaseVariant; host: HostAvailability }
@@ -10,3 +11,4 @@ export interface GlobalSearchState { comparison?: SearchComparison; id: string; 
 export interface GlobalSelection { id: string; query: GlobalQuery; offers: GlobalOffer[] }
 export interface ReadDocument { document: Document; url: string }
 export type DocumentReader = (url: string) => Promise<ReadDocument>;
+export type GlobalFollowSelection = FollowSourceSelection;
