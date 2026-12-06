@@ -23,18 +23,8 @@ import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
 import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
 import { TaskFlowClient } from './taskflow-client';
 import { TcsFollowClient } from './tcs-follow-client';
-import { TcsFollowOutboxStore } from './tcs-follow-outbox';
-import { TcsFollowOrchestrator } from './tcs-follow-orchestrator';
-import {
-  checkpointOutbox,
-  createRemoteFollowCheckpoint,
-  RemoteFollowCheckpointStore,
-} from './remote-follow-checkpoint';
-import {
-  createTcsFollowOutbox,
-  createTcsFollowOutboxFilename,
-  type TcsFollowRegistrationDraft,
-} from '../domain/tcs-follow-registration';
+import { registerFollow } from './tcs-follow-orchestrator';
+import { buildTcsFollowRegistration, type TcsFollowRegistrationDraft } from '../domain/tcs-follow-registration';
 import { TmdbClient } from './tmdb-client';
 import { TmdbGenreCatalog, withTmdbGenres } from './tmdb-genres';
 import { EmbyClient } from './emby-client';
@@ -73,11 +63,6 @@ let keeplinks: KeeplinksSessions | undefined;
 let filecrypt: FilecryptSessions | undefined;
 const logDirectory = new LogDirectoryRepository();
 const followLogHistory = new FollowLogHistoryReader(logDirectory);
-const followOutbox = new TcsFollowOutboxStore(logDirectory);
-const followCheckpoint = new RemoteFollowCheckpointStore({
-  get: (key) => chrome.storage.local.get(key),
-  set: (items) => chrome.storage.local.set(items),
-});
 const quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
   set: (items) => chrome.storage.local.set(items),
@@ -156,8 +141,7 @@ function requireQuickWorkflowFollow(message: Message): FollowSeasonLogContext | 
 }
 
 interface RemoteFollowPreparation {
-  registrationId: string;
-  draft: Omit<TcsFollowRegistrationDraft, 'workflowId' | 'startAttempt' | 'tcs'>;
+  draft: TcsFollowRegistrationDraft;
   context: FollowSeasonLogContext;
 }
 
@@ -168,8 +152,7 @@ function requireRemoteFollow(
   hosts: unknown,
 ): RemoteFollowPreparation | undefined {
   if (value === undefined) return undefined;
-  if (!isRecord(value) || typeof value.registrationId !== 'string'
-    || !Array.isArray(variants) || !Array.isArray(hosts)) {
+  if (!isRecord(value) || !Array.isArray(variants) || !Array.isArray(hosts)) {
     throw new Error('Dati TCS Follow remoto non validi.');
   }
   const selectedHosts = normalizeFollowHosts(hosts as ArchiveHost[]);
@@ -177,53 +160,44 @@ function requireRemoteFollow(
     throw new Error('Host TCS Follow remoto non validi.');
   }
   const submission = buildSubmissionBatch(variants as SubmissionVariant[], selectedHosts, true);
-  const candidate = createTcsFollowOutbox({
-    registrationId: value.registrationId,
-    pairedLogFileName: 'remote-follow.json',
-    draft: {
-      workflowId: 'pending-workflow',
-      sources: value.sources as never,
-      selection: value.selection as never,
-      submittedLinks: submission.packages.flatMap(entry => entry.links),
-      show: value.show as never,
-      tcs: {},
-    },
+  const draft: TcsFollowRegistrationDraft = {
+    sources: value.sources as never,
+    selection: value.selection as never,
+    submittedLinks: submission.packages.flatMap(entry => entry.links),
+    show: value.show as never,
+  };
+  buildTcsFollowRegistration({
+    draft, workflowId: 'pending-workflow', startedAt: new Date().toISOString(),
   });
-  if (candidate.draft.show.season <= 0) throw new Error('TCS Follow remoto esclude gli speciali.');
-  const selectionHosts = normalizeFollowHosts(candidate.draft.selection.hosts as ArchiveHost[]);
+  if (draft.show.season <= 0) throw new Error('TCS Follow remoto esclude gli speciali.');
+  const selectionHosts = normalizeFollowHosts(draft.selection.hosts as ArchiveHost[]);
   if (selectionHosts.length !== selectedHosts.length
     || selectionHosts.some((host, index) => host !== selectedHosts[index])) {
     throw new Error('Gli host TCS Follow non corrispondono al Quick Workflow.');
   }
   const packages = new Map((variants as SubmissionVariant[])
     .map(variant => [variant.key, variant.packageName.trim()]));
-  if (candidate.draft.selection.versions.length !== packages.size
-    || candidate.draft.selection.versions.some(version =>
+  if (draft.selection.versions.length !== packages.size
+    || draft.selection.versions.some(version =>
       packages.get(version.key) !== version.packageName)) {
     throw new Error('Le versioni TCS Follow non corrispondono al Quick Workflow.');
   }
-  const qualities = new Set(candidate.draft.selection.versions.map(version => version.quality));
-  const sourceVersions = new Set(candidate.draft.sources.flatMap(source => source.versions
+  const qualities = new Set(draft.selection.versions.map(version => version.quality));
+  const sourceVersions = new Set(draft.sources.flatMap(source => source.versions
     .map(version => `${source.sourceId}:${version.sourceVariantKey}`)));
-  if (qualities.size !== candidate.draft.selection.versions.length
-    || candidate.draft.selection.versions.some(version =>
+  if (qualities.size !== draft.selection.versions.length
+    || draft.selection.versions.some(version =>
       !sourceVersions.has(`${version.sourceId}:${version.sourceVariantKey}`))
     || (variants as Array<SubmissionVariant & { season?: number }>).some(variant =>
-      variant.season !== candidate.draft.show.season)) {
+      variant.season !== draft.show.season)) {
     throw new Error('Provenienza o qualità TCS Follow non coerente.');
   }
   return {
-    registrationId: candidate.registrationId,
-    draft: {
-      sources: candidate.draft.sources,
-      selection: candidate.draft.selection,
-      submittedLinks: candidate.draft.submittedLinks,
-      show: candidate.draft.show,
-    },
+    draft,
     context: {
-      mediaKind: 'tv', tmdbId: candidate.draft.show.tmdbId,
-      season: candidate.draft.show.season, hosts: selectedHosts,
-      title: candidate.draft.show.title, sourceUrl,
+      mediaKind: 'tv', tmdbId: draft.show.tmdbId,
+      season: draft.show.season, hosts: selectedHosts,
+      title: draft.show.title, sourceUrl,
     },
   };
 }
@@ -282,54 +256,6 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       }
     }
     return collectionFollowSelections(await getCollection(message.collectionId), message.variants as ReleaseVariant[], resolved);
-  }
-  if (message.action === 'taskflow.follow.pending') {
-    const checkpoints = await followCheckpoint.listPending();
-    let outboxes: Awaited<ReturnType<typeof followOutbox.listPending>> = [];
-    try { outboxes = await followOutbox.listPending(); }
-    catch (reason) { if (checkpoints.length === 0) throw reason; }
-    const outboxRegistrations = new Set(outboxes.map(entry => entry.document.registrationId));
-    const unmatchedCheckpoints = checkpoints
-      .filter(entry => entry.registrationId === null || !outboxRegistrations.has(entry.registrationId));
-    return [...outboxes, ...unmatchedCheckpoints];
-  }
-  if (message.action === 'taskflow.follow.retryPreparation') {
-    if (typeof message.registrationId !== 'string' || typeof message.fileName !== 'string') {
-      throw new Error('Seleziona un checkpoint TCS Follow valido.');
-    }
-    const settings = await loadSettings();
-    const checkpoint = await followCheckpoint.read(message.registrationId, message.fileName);
-    const orchestrator = new TcsFollowOrchestrator(
-      followOutbox,
-      new TaskFlowClient(settings.taskflowBaseUrl, settings.taskflowToken),
-      new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
-    );
-    const document = await orchestrator.retryPreparation(checkpointOutbox(checkpoint));
-    await followCheckpoint.remove(checkpoint.registrationId);
-    return document;
-  }
-  if (message.action === 'taskflow.follow.retryStart'
-    || message.action === 'taskflow.follow.retryRegistration'
-    || message.action === 'taskflow.follow.register') {
-    if (typeof message.fileName !== 'string' || !message.fileName.endsWith('.tcs.json')) {
-      throw new Error('Seleziona un’outbox TCS Follow valida.');
-    }
-    const settings = await loadSettings();
-    const orchestrator = new TcsFollowOrchestrator(
-      followOutbox,
-      new TaskFlowClient(settings.taskflowBaseUrl, settings.taskflowToken),
-      new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
-    );
-    if (message.action === 'taskflow.follow.retryStart') {
-      return orchestrator.retryStart(message.fileName);
-    }
-    if (message.action === 'taskflow.follow.retryRegistration') {
-      return orchestrator.retryRegistration(message.fileName);
-    }
-    return orchestrator.registerStarted(
-      message.fileName,
-      typeof message.startedAt === 'string' ? message.startedAt : undefined,
-    );
   }
   if (message.action === 'taskflow.followSeason.prepare') {
     const follow = requireFollowContext(message.follow);
@@ -410,9 +336,8 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
           ? { selection: message.followSelection as unknown as FollowLogSelection } : {}),
       }) : undefined;
       logRunId = await quickWorkflowLog.start(
-        workflowName, sourceUrl, follow, followRun, sources, remoteFollow?.registrationId,
+        workflowName, sourceUrl, follow, followRun, sources,
       );
-      if (remoteFollow) await quickWorkflowLog.persistHistory(logRunId);
     }
     catch (reason) {
       if (remoteFollow) throw reason;
@@ -438,18 +363,8 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       }
       const settings = await loadSettings();
       const taskflow = new TaskFlowClient(settings.taskflowBaseUrl, settings.taskflowToken);
-      const orchestrator = remoteFollow ? new TcsFollowOrchestrator(
-        followOutbox,
-        taskflow,
-        new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
-      ) : null;
       const integrationId = await taskflow.discoverJDownloaderIntegration();
       pipelineStarted = true;
-      let outboxFileName: string | null = null;
-      let outboxPrepared = false;
-      let checkpointMarker: {
-        state: 'preparation_pending'; registrationId: string; fileName: string; workflowId: string;
-      } | null = null;
       const result = await runQuickWorkflow({
         api: taskflow, integrationId,
         variants: message.variants as SubmissionVariant[],
@@ -461,52 +376,21 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         ...(message.autodownload ? {
           workflow: message.workflow as never,
         } : {}),
-        ...(remoteFollow && orchestrator && logRunId ? {
-          beforeStart: async ({ workflowId }: { workflowId: string }) => {
-            const log = await quickWorkflowLog.persistHistory(logRunId!);
-            const document = createTcsFollowOutbox({
-              registrationId: remoteFollow.registrationId,
-              pairedLogFileName: log.fileName,
-              draft: {
-                workflowId,
-                ...remoteFollow.draft,
-                tcs: settings.tcsFollowCollaborator
-                  ? { collaborator: settings.tcsFollowCollaborator } : {},
-              },
-            });
-            outboxFileName = createTcsFollowOutboxFilename(log.fileName);
-            const checkpoint = createRemoteFollowCheckpoint(document);
-            await followCheckpoint.save(checkpoint);
-            checkpointMarker = {
-              state: 'preparation_pending', registrationId: checkpoint.registrationId,
-              fileName: outboxFileName, workflowId,
-            };
-            try {
-              await orchestrator.prepareForStart(document);
-              outboxPrepared = true;
-              try { await followCheckpoint.remove(checkpoint.registrationId); }
-              catch { /* The complete outbox is now authoritative and retry cleanup is idempotent. */ }
-            } catch {
-              throw new Error('Preparazione TCS Follow incompleta. Usa Riprova preparazione Follow.');
-            }
-          },
-        } : {}),
       });
-      if (!remoteFollow || !orchestrator) return result;
-      if (!outboxFileName || !outboxPrepared) {
-        return checkpointMarker ? { ...result, followCheckpoint: checkpointMarker } : result;
-      }
-      if (result.startError) {
-        const document = await orchestrator.recordStartFailure(outboxFileName, result.startError);
-        try { await followCheckpoint.remove(document.registrationId); } catch { /* Outbox is durable. */ }
-        return { ...result, followOutbox: { fileName: outboxFileName, document } };
-      }
-      await quickWorkflowLog.persistHistory(logRunId!);
+      if (!remoteFollow || result.startError || !result.startedWorkflow) return result;
       const startedAt = typeof result.startedWorkflow?.started_at === 'string'
         ? result.startedWorkflow.started_at : new Date().toISOString();
-      const document = await orchestrator.registerStarted(outboxFileName, startedAt);
-      try { await followCheckpoint.remove(document.registrationId); } catch { /* Registered outbox is durable. */ }
-      return { ...result, followOutbox: { fileName: outboxFileName, document } };
+      const document = buildTcsFollowRegistration({
+        draft: remoteFollow.draft,
+        workflowId: result.startedWorkflow.id,
+        startedAt,
+        collaborator: settings.tcsFollowCollaborator,
+      });
+      const followRegistration = await registerFollow(
+        document,
+        new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
+      );
+      return { ...result, followRegistration };
     } catch (reason) {
       if (!pipelineStarted) {
         await appendLog({
@@ -519,9 +403,6 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     }
   }
   const settings = await loadSettings();
-  if (message.action === 'taskflow.follow.capabilities') {
-    return new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken).capabilities();
-  }
   if (message.action === 'tmdb.search') {
     const client = new TmdbClient(settings.tmdbCredential);
     const input = message.input as TmdbSearchInput;

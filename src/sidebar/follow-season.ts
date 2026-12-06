@@ -5,7 +5,6 @@ import type { ReleaseVariant } from '../domain/models';
 import type { WorkflowMetadata } from '../domain/taskflow-contract';
 import {
   createFollowSources,
-  type FollowSourceCapabilities,
   type FollowSourceSelection,
 } from '../domain/tcs-follow-sources';
 
@@ -67,18 +66,15 @@ export function resolveFollowSeasonAvailability(
 }
 
 export interface BuildRemoteFollowPreparationInput {
-  registrationId: string;
   metadata: Extract<WorkflowMetadata, {mode: 'validated'}>;
   title: string;
   season: number;
   variants: readonly ReleaseVariant[];
   hosts: readonly ArchiveHost[];
   selections: readonly FollowSourceSelection[];
-  capabilities: FollowSourceCapabilities;
 }
 
 export interface RemoteFollowPreparation {
-  registrationId: string;
   sources: Awaited<ReturnType<typeof createFollowSources>>;
   selection: {
     hosts: ArchiveHost[];
@@ -97,7 +93,7 @@ export interface RemoteFollowPreparation {
 export async function buildRemoteFollowPreparation(
   input: BuildRemoteFollowPreparationInput,
 ): Promise<RemoteFollowPreparation> {
-  const sources = await createFollowSources(input.selections, input.capabilities);
+  const sources = await createFollowSources(input.selections);
   const selections = new Map(input.selections.map(selection => [selection.key, selection]));
   const versions = input.variants.map(variant => {
     const selection = selections.get(variant.key);
@@ -125,56 +121,8 @@ export async function buildRemoteFollowPreparation(
     throw new Error('Le qualità Follow devono avere nomi package distinti.');
   }
   return {
-    registrationId: input.registrationId,
     sources,
     selection: {hosts: [...input.hosts], versions},
     show: {tmdbId: input.metadata.id, title: input.title.trim(), season: input.season},
   };
-}
-
-export type RemoteFollowOutboxAction = 'retryStart' | 'retryRegistration' | null;
-
-export function followOutboxAction(state: string): RemoteFollowOutboxAction {
-  if (['awaiting_start', 'start_failed', 'start_uncertain'].includes(state)) return 'retryStart';
-  if (['pending', 'manual_action_required'].includes(state)) return 'retryRegistration';
-  return null;
-}
-
-export function sameRemoteFollowChain(
-  outbox: {draft?: {show?: {tmdbId?: unknown; season?: unknown}; selection?: {hosts?: unknown; versions?: unknown}; sources?: unknown}},
-  current: {
-    tmdbId: number;
-    season: number;
-    hosts: readonly ArchiveHost[];
-    qualities?: readonly string[];
-    sourceVersions?: readonly {sourceId: string; sourceVariantKey: string}[];
-  },
-): boolean {
-  const hosts = outbox.draft?.selection?.hosts;
-  if (!(outbox.draft?.show?.tmdbId === current.tmdbId
-    && outbox.draft?.show?.season === current.season
-    && Array.isArray(hosts)
-    && [...hosts].sort().join('|') === [...current.hosts].sort().join('|'))) return false;
-  if (current.qualities) {
-    const versions=outbox.draft?.selection?.versions;
-    if (!Array.isArray(versions) || versions.some(value=>value===null||typeof value!=='object')) return false;
-    const qualities=versions.map(value=>(value as {quality?:unknown}).quality).filter((value):value is string=>typeof value==='string');
-    if([...qualities].sort().join('|')!==[...current.qualities].sort().join('|'))return false;
-  }
-  if(current.sourceVersions){
-    const versions=outbox.draft?.selection?.versions;
-    if(!Array.isArray(versions)||versions.some(value=>value===null||typeof value!=='object'))return false;
-    const sourceVersions=versions.map(value=>{
-      const version=value as {sourceId?:unknown;sourceVariantKey?:unknown};
-      return typeof version.sourceId==='string'&&typeof version.sourceVariantKey==='string'
-        ?[version.sourceId,version.sourceVariantKey] as const:null;
-    });
-    if(sourceVersions.some(value=>value===null))return false;
-    const canonical=(values:readonly (readonly [string,string])[])=>JSON.stringify(
-      values.map(value=>JSON.stringify(value)).sort(),
-    );
-    const currentVersions=current.sourceVersions.map(value=>[value.sourceId,value.sourceVariantKey] as const);
-    if(canonical(sourceVersions as Array<readonly [string,string]>)!==canonical(currentVersions))return false;
-  }
-  return true;
 }

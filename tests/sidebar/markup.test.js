@@ -141,7 +141,6 @@ describe('sidebar fallback action', () => {
       .toContain('TCS Follow');
     expect(document.querySelector('#tip-follow-season')?.textContent)
       .toContain('senza usare lo storico locale');
-    expect(document.querySelector('#follow-outboxes')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it('requires an explicit preset and replaces the old footer with a WebUI button', () => {

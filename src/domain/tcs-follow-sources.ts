@@ -26,13 +26,6 @@ export interface FollowSource {
   }>;
 }
 
-export interface FollowSourceCapabilities {
-  sites: ReadonlyArray<{
-    siteId: string;
-    deliveryTypes: ReadonlyArray<FollowDeliveryType>;
-  }>;
-}
-
 export function normalizeFollowSourceUrl(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > 8192) {
     throw new Error('URL provenienza Follow non valido.');
@@ -71,7 +64,6 @@ function normalizedPath(path: FollowDeliveryPath, articleUrl: string): FollowDel
 
 export async function createFollowSources(
   selections: readonly FollowSourceSelection[],
-  capabilities: FollowSourceCapabilities,
 ): Promise<FollowSource[]> {
   if (!selections.length) throw new Error('Nessuna provenienza Follow selezionata.');
   const identities = new Set<string>();
@@ -86,10 +78,6 @@ export async function createFollowSources(
     qualities.add(selection.quality);
     if (!selection.siteId || !selection.sourceVariantKey || !selection.key) {
       throw new Error('Provenienza Follow non valida.');
-    }
-    if (!capabilities.sites.some(site => site.siteId === selection.siteId
-      && site.deliveryTypes.includes(selection.deliveryPath.type))) {
-      throw new Error('Sito o percorso Follow non compatibile.');
     }
     const articleUrl = normalizeFollowSourceUrl(selection.articleUrl);
     const sourceId = await sourceIdentity(selection.siteId, articleUrl);

@@ -1,16 +1,18 @@
 import { normalizeTcsFollowBaseUrl, tcsFollowOriginPattern } from '../domain/tcs-follow-url';
-import { siteDefinitions } from '../sites/catalog';
+import type { TcsFollowRegistration } from '../domain/tcs-follow-registration';
 
 const BYTE_LIMIT = 256 * 1024;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const DELIVERY_TYPES = ['direct', 'keeplinks', 'filecrypt'] as const;
-export type FollowDeliveryType = typeof DELIVERY_TYPES[number];
-export interface FollowCapabilities {
-  sites: {siteId: string; deliveryTypes: FollowDeliveryType[]}[];
-}
 
 export class TcsFollowError extends Error {
-  constructor(readonly code: string, readonly status?: number) { super(code); }
+  constructor(
+    readonly code: string,
+    readonly status?: number,
+    readonly detail?: string,
+  ) {
+    super(status === undefined
+      ? `TCS Follow: ${code}${detail ? ` — ${detail}` : ''}`
+      : `TCS Follow HTTP ${status}: ${code}${detail ? ` — ${detail}` : ''}`);
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,17 +39,12 @@ async function boundedBody(response: Response): Promise<string> {
   } finally { reader.releaseLock(); }
 }
 
-function classify(status: number, body: unknown): string {
-  switch (status) {
-    case 400: return 'invalid_request';
-    case 401: case 403: return 'unauthorized';
-    case 409: return 'registration_conflict';
-    case 413: return 'payload_too_large';
-    case 429: return 'rate_limited';
-    case 503: return isRecord(body) && body.error === 'follow_api_not_configured'
-      ? 'follow_api_not_configured' : 'unavailable';
-    default: return status >= 500 ? 'unavailable' : 'unexpected_status';
-  }
+function responseError(status: number, body: unknown): TcsFollowError {
+  const code = isRecord(body) && typeof body.error === 'string'
+    ? body.error
+    : status >= 500 ? 'unavailable' : 'unexpected_status';
+  const detail = isRecord(body) && typeof body.detail === 'string' ? body.detail : undefined;
+  return new TcsFollowError(code, status, detail);
 }
 
 export class TcsFollowClient {
@@ -62,66 +59,54 @@ export class TcsFollowClient {
     this.#fetch = fetcher;
   }
 
-  async capabilities(): Promise<FollowCapabilities> {
-    const {body} = await this.#request('/capabilities');
-    if (!isRecord(body) || !Array.isArray(body.sites)) throw new TcsFollowError('invalid_response');
-    const sites: FollowCapabilities['sites'] = [];
-    for (const entry of body.sites) {
-      if (!isRecord(entry) || typeof entry.siteId !== 'string' || !Array.isArray(entry.deliveryTypes)) {
-        throw new TcsFollowError('invalid_response');
-      }
-      if (!siteDefinitions.some(site => site.siteId === entry.siteId)) continue;
-      const deliveryTypes = DELIVERY_TYPES.filter(type => (entry.deliveryTypes as unknown[]).includes(type));
-      sites.push({siteId: entry.siteId, deliveryTypes});
-    }
-    return {sites};
-  }
-
-  async supports(siteId: string, type: FollowDeliveryType): Promise<boolean> {
-    const {sites} = await this.capabilities();
-    return sites.some(site => site.siteId === siteId && site.deliveryTypes.includes(type));
-  }
-
-  async register<T extends {workflowId: string; registrationId: string}>(request: T, registrationId: string) {
-    if (!UUID.test(registrationId) || request.registrationId !== registrationId) {
+  async register(document: TcsFollowRegistration) {
+    if (!isRecord(document) || document.schemaVersion !== 1
+      || typeof document.rootWorkflowId !== 'string' || !document.rootWorkflowId.trim()) {
       throw new TcsFollowError('invalid_request');
     }
     let payload: string;
-    try { payload = JSON.stringify(request); } catch { throw new TcsFollowError('invalid_request'); }
-    if (new TextEncoder().encode(payload).byteLength > BYTE_LIMIT) throw new TcsFollowError('payload_too_large');
-    const {status, body} = await this.#request('/follows', {
-      method: 'POST', headers: {'Content-Type': 'application/json', 'Idempotency-Key': registrationId}, body: payload,
-    });
-    if (!isRecord(body) || body.rootWorkflowId !== request.workflowId ||
-        body.created !== (status === 201) || typeof body.followEnabled !== 'boolean'
-        || (status === 201 && body.followEnabled !== true)) {
-      throw new TcsFollowError('invalid_response', status);
+    try { payload = JSON.stringify(document); }
+    catch { throw new TcsFollowError('invalid_request'); }
+    if (new TextEncoder().encode(payload).byteLength > BYTE_LIMIT) {
+      throw new TcsFollowError('payload_too_large');
     }
-    return {rootWorkflowId: request.workflowId, created: status === 201, followEnabled: body.followEnabled};
-  }
-
-  async #request(path: string, init: RequestInit = {}): Promise<{status: number; body: unknown}> {
     let granted: boolean;
     try { granted = await chrome.permissions.contains({origins: [tcsFollowOriginPattern(this.#baseUrl)]}); }
     catch { throw new TcsFollowError('permission_denied'); }
     if (!granted) throw new TcsFollowError('permission_denied');
+
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
-      const headers = new Headers(init.headers);
-      headers.set('Authorization', 'Bearer ' + this.#token);
-      headers.set('Accept', 'application/json');
-      const response = await this.#fetch(new Request(this.#baseUrl + '/follow-api/v1' + path, {
-        ...init, headers, signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store',
+      const response = await this.#fetch(new Request(this.#baseUrl + '/api/follow/follows', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + this.#token,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: payload,
+        signal: controller.signal,
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
       }));
       const text = await boundedBody(response);
       let body: unknown;
-      try { body = JSON.parse(text); } catch { /* Classify HTTP errors even when the response is HTML. */ }
-      const {status} = response;
-      if (status !== 200 && !(init.method === 'POST' && status === 201)) {
-        throw new TcsFollowError(classify(status, body), status);
+      try { body = JSON.parse(text); } catch { /* The status still remains actionable. */ }
+      if (response.status !== 200 && response.status !== 201) throw responseError(response.status, body);
+      if (!isRecord(body) || body.rootWorkflowId !== document.rootWorkflowId
+        || body.created !== (response.status === 201) || typeof body.followEnabled !== 'boolean'
+        || typeof body.status !== 'string' || !('lastError' in body)) {
+        throw new TcsFollowError('invalid_response', response.status);
       }
-      return {status, body};
+      return {
+        rootWorkflowId: body.rootWorkflowId as string,
+        created: body.created as boolean,
+        followEnabled: body.followEnabled,
+        status: body.status,
+        lastError: body.lastError as {phase: string; detail: string} | null,
+      };
     } catch (reason) {
       if (controller.signal.aborted) throw new TcsFollowError('timeout');
       if (reason instanceof TcsFollowError) throw reason;

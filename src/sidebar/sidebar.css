@@ -112,11 +112,6 @@ legend { padding: 0; font-size: 13px; font-weight: 600; margin-top: 12px; }
 .follow-season-control p { margin: 6px 0 0; }
 .follow-season-control.active { border-color: #478d7b; background: #142b2b; }
 .follow-season-control.error { border-color: #8e5855; }
-.follow-outboxes { display: grid; gap: 8px; margin-top: 10px; }
-.follow-outboxes[hidden] { display: none; }
-.follow-outbox { display: grid; gap: 6px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #0e1922; }
-.follow-outbox p { margin: 0; overflow-wrap: anywhere; }
-.follow-outbox button { justify-self: start; }
 
 .create-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; margin: 18px 0; border: 0; }
 .create-mode label { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: #0e1922; cursor: pointer; }

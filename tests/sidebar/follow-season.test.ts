@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildRemoteFollowPreparation,
-  followOutboxAction,
   resolveFollowSeasonAvailability,
-  sameRemoteFollowChain,
 } from '../../src/sidebar/follow-season';
 
 const technical = (resolution: number | null) => ({
@@ -45,65 +43,35 @@ describe('remote Follow availability', () => {
 describe('remote Follow preparation', () => {
   it('builds one canonical payload from two article sources and preserves their delivery paths', async () => {
     const result = await buildRemoteFollowPreparation({
-      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
       variants:[variant('four',2160),variant('full',1080)], hosts:['terabytez.org'],
       selections:[
         {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'keeplinks',entryUrl:'https://keeplinks.org/p/one',lastUnlockedUrl:'https://keeplinks.org/p/unlocked'}},
         {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
-      ], capabilities:{sites:[{siteId:'site-a',deliveryTypes:['keeplinks']},{siteId:'site-b',deliveryTypes:['direct']}]},
+      ],
     });
     expect(result.sources).toHaveLength(2);
     expect(result.selection.versions.map(item=>[item.quality,item.sourceVariantKey])).toEqual([['2160p','a-4k'],['1080p','b-1080']]);
     expect(result).not.toHaveProperty('follow');
   });
 
-  it('fails closed when one source capability is missing', async () => {
+  it('preserves a filecrypt delivery path without a remote discovery call', async () => {
     await expect(buildRemoteFollowPreparation({
-      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',season:2,
+      metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',season:2,
       variants:[variant('full',1080)],hosts:['terabytez.org'],
       selections:[{key:'full',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'full',quality:'1080p',deliveryPath:{type:'filecrypt',entryUrl:'https://filecrypt.cc/Container/A.html',lastUnlockedUrl:'https://filecrypt.cc/Container/B.html'}}],
-      capabilities:{sites:[{siteId:'site-a',deliveryTypes:['direct']}]},
-    })).rejects.toThrow('compatibile');
+    })).resolves.toMatchObject({sources:[{versions:[{deliveryPaths:[{type:'filecrypt'}]}]}]});
   });
 
   it('rejects duplicate package names before the first workflow is created', async () => {
     const duplicated = variant('four', 2160);
     await expect(buildRemoteFollowPreparation({
-      registrationId:'8f29f506-e4a1-4f85-bf30-7ad68994cafa',metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
       variants:[duplicated,{...variant('full',1080),packageName:duplicated.packageName}],hosts:['terabytez.org'],
       selections:[
         {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'direct',entryUrl:'https://a.example/show',lastUnlockedUrl:'https://a.example/show'}},
         {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
-      ],capabilities:{sites:[{siteId:'site-a',deliveryTypes:['direct']},{siteId:'site-b',deliveryTypes:['direct']}]},
+      ],
     })).rejects.toThrow(/package/i);
-  });
-});
-
-describe('remote Follow outbox actions', () => {
-  it.each([
-    ['awaiting_start','retryStart'],['start_failed','retryStart'],['start_uncertain','retryStart'],
-    ['pending','retryRegistration'],['manual_action_required','retryRegistration'],['conflict',null],
-  ] as const)('maps %s to %s', (state, action) => expect(followOutboxAction(state)).toBe(action));
-
-  it('matches only the same TMDB season and host chain', () => {
-    const current={tmdbId:12345,season:2,hosts:['terabytez.org'] as const};
-    expect(sameRemoteFollowChain({draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org']}}},current)).toBe(true);
-    expect(sameRemoteFollowChain({draft:{show:{tmdbId:12345,season:3},selection:{hosts:['terabytez.org']}}},current)).toBe(false);
-  });
-
-  it('distinguishes source and quality identities when they are available',()=>{
-    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[{quality:'1080p',sourceId:'source-a',sourceVariantKey:'release-one'}]},sources:[{sourceId:'source-a'}]}};
-    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],sourceVersions:[{sourceId:'source-a',sourceVariantKey:'release-one'}]})).toBe(true);
-    expect(sameRemoteFollowChain(outbox,{tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['2160p','1080p'],sourceVersions:[{sourceId:'source-b',sourceVariantKey:'release-two'}]})).toBe(false);
-  });
-
-  it('does not merge two releases from the same article when their source variant keys differ',()=>{
-    const outbox={draft:{show:{tmdbId:12345,season:2},selection:{hosts:['terabytez.org'],versions:[
-      {quality:'1080p',sourceId:'shared-source',sourceVariantKey:'release-one'},
-    ]}}};
-    expect(sameRemoteFollowChain(outbox,{
-      tmdbId:12345,season:2,hosts:['terabytez.org'],qualities:['1080p'],
-      sourceVersions:[{sourceId:'shared-source',sourceVariantKey:'release-two'}],
-    })).toBe(false);
   });
 });

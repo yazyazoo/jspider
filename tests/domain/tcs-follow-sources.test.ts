@@ -4,13 +4,6 @@ import {
   type FollowSourceSelection,
 } from '../../src/domain/tcs-follow-sources';
 
-const capabilities = {
-  sites: [
-    { siteId: 'titanhd', deliveryTypes: ['direct'] },
-    { siteId: 'hditaliabits', deliveryTypes: ['keeplinks', 'filecrypt'] },
-  ],
-} as const;
-
 function selection(overrides: Partial<FollowSourceSelection> = {}): FollowSourceSelection {
   const articleUrl = 'https://titanhd.space/article/4k';
   return {
@@ -32,7 +25,7 @@ describe('TCS Follow source provenance', () => {
         entryUrl: 'https://titanhd.space/article/4k',
         lastUnlockedUrl: 'https://titanhd.space/article/4k#links',
       } }),
-    ], capabilities);
+    ]);
 
     expect(sources).toEqual([{
       sourceId: 'c98955431f5a395b04eee5d88a1794f230ac62e2fb2682aa38ec7b253432594e',
@@ -64,7 +57,7 @@ describe('TCS Follow source provenance', () => {
           lastUnlockedUrl: 'https://www.keeplinks.org/p3/a9ps9cd2v242z#links',
         },
       }),
-    ], capabilities);
+    ]);
 
     expect(sources).toHaveLength(2);
     expect(sources.map(source => source.siteId).sort()).toEqual(['hditaliabits', 'titanhd']);
@@ -77,19 +70,19 @@ describe('TCS Follow source provenance', () => {
     });
   });
 
-  it('fails closed for unsupported delivery pairs, invalid qualities and ambiguous versions', async () => {
+  it('accepts recorded delivery paths and rejects invalid qualities and ambiguous versions', async () => {
     await expect(createFollowSources([
       selection({deliveryPath: {
         type: 'filecrypt',
         entryUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
         lastUnlockedUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
       }}),
-    ], capabilities)).rejects.toThrow(/compatibile/);
+    ])).resolves.toMatchObject([{versions:[{deliveryPaths:[{type:'filecrypt'}]}]}]);
     await expect(createFollowSources([
       selection({quality: '720p' as '1080p'}),
-    ], capabilities)).rejects.toThrow(/Qualità/);
+    ])).rejects.toThrow(/Qualità/);
     await expect(createFollowSources([
       selection(), selection({key: 'duplicate'}),
-    ], capabilities)).rejects.toThrow(/duplicata/);
+    ])).rejects.toThrow(/duplicata/);
   });
 });
