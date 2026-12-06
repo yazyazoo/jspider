@@ -92,9 +92,7 @@ async function loadLocalConfig(): Promise<Record<string, unknown>> {
   const response = await fetch(chrome.runtime.getURL(LOCAL_CONFIG_FILE), { cache: 'no-store' });
   if (response.status === 404) return {};
   if (!response.ok) throw new Error(`Lettura config.local.json: HTTP ${response.status}.`);
-  const value: unknown = await response.json();
-  if (!isRecord(value)) throw new Error('config.local.json deve contenere un oggetto JSON.');
-  return value;
+  return parseLocalConfig(await response.text());
 }
 
 function normalizeStoredBaseUrl(value: unknown): string {

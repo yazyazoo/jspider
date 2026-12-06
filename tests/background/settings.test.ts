@@ -6,6 +6,7 @@ import {
   updateSettings,
 } from '../../src/background/settings';
 import { ConfigFileRepository, type WritableConfigFile } from '../../src/background/config-file';
+import { handle, serializeError } from '../../src/background/application';
 
 const STORAGE_KEY = 'jspider.settings';
 let storage: Record<string, unknown>;
@@ -40,9 +41,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({
     ok: localConfig !== undefined,
     status: localConfig === undefined ? 404 : 200,
-    async json() {
+    async text() {
       if (localConfigReadError) throw localConfigReadError;
-      return localConfig;
+      return JSON.stringify(localConfig);
     },
   }) as Response));
   vi.stubGlobal('chrome', {
@@ -67,6 +68,23 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('visible extension settings', () => {
+  it('keeps malformed packaged configuration out of settings errors and Quick Workflow diagnostics', async () => {
+    configHandle = null;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Bearer fake-example-token')));
+    const message = 'config.local.json non è un JSON valido. Correggi il file prima di continuare.';
+    const settingsError = await handle({target: 'background', action: 'settings.get'}, {}).catch(serializeError);
+    const workflowError = await handle({
+      target: 'background', action: 'taskflow.quickWorkflow', sourceUrl: 'https://titanhd.space/catalogo/11218',
+      variants: [], hosts: [], autodownload: false,
+    }, {}).catch(serializeError);
+    const log = await handle({target: 'background', action: 'taskflow.quickWorkflowLog.get'}, {});
+    expect(settingsError).toMatchObject({message});
+    expect(workflowError).toMatchObject({message});
+    expect(log).toMatchObject({entries: expect.arrayContaining([
+      expect.objectContaining({kind: 'error', payload: expect.objectContaining({message})}),
+    ])});
+    expect(JSON.stringify([settingsError, workflowError, log])).not.toMatch(/Bearer|fake-example/i);
+  });
   it('saves normalized Follow settings and keeps the Bearer out of summaries and Chromium mirrors', async () => {
     const saved = await updateSettings({ tcsFollowBaseUrl: ' https://TCS.example/ ',
       tcsFollowToken: ' test-follow-token ', tcsFollowCollaborator: '  @operator  ' });

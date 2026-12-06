@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TcsFollowClient } from '../../src/background/tcs-follow-client';
-import { normalizeTcsFollowBaseUrl } from '../../src/domain/tcs-follow-url';
+import { normalizeTcsFollowBaseUrl, tcsFollowOriginPattern } from '../../src/domain/tcs-follow-url';
 import { handle } from '../../src/background/application';
 import * as settings from '../../src/background/settings';
 
@@ -19,6 +19,10 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('TCS Follow transport', () => {
+  it.each(['https://*/', 'https://*.example.test/', 'https://%2A.example.test/'])(
+    'rejects the wildcard origin %s before it becomes a host permission', url => {
+      expect(() => tcsFollowOriginPattern(url)).toThrow('HTTPS');
+    });
   it('accepts a secure origin or explicit loopback and rejects credentials, paths and parameters', () => {
     expect(normalizeTcsFollowBaseUrl('  HTTPS://TCS.EXAMPLE/  ')).toBe('https://tcs.example');
     for (const host of ['localhost', '127.0.0.1', '[::1]']) {
