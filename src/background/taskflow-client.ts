@@ -18,13 +18,29 @@ export class TaskFlowHttpError extends Error {
   }
 }
 
+export class TaskFlowNetworkError extends Error {
+  readonly code = 'network_error';
+
+  constructor() {
+    super('Connessione a TaskFlow non riuscita.');
+    this.name = 'TaskFlowNetworkError';
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function safeNetworkError(reason: unknown, token: string): Error {
-  const message = reason instanceof Error ? reason.message : 'Connessione a TaskFlow non riuscita.';
-  return new Error(token ? message.split(token).join('[redacted]') : message);
+export function taskFlowWorkflowStarted(workflow: WorkflowRecord): boolean {
+  const startedAt = workflow.started_at ?? workflow.startedAt;
+  if (typeof startedAt === 'string' && Number.isFinite(Date.parse(startedAt))) return true;
+  const status = workflow.status;
+  if (status === 'created' || status === 'draft') return false;
+  if (typeof status === 'string' && [
+    'waiting_packages', 'queued', 'waiting', 'running', 'paused',
+    'succeeded', 'completed', 'failed', 'cancelled', 'canceled', 'purged',
+  ].includes(status)) return true;
+  throw new Error('Stato workflow TaskFlow sconosciuto.');
 }
 
 export class TaskFlowClient implements TaskFlowPipelineApi {
@@ -51,7 +67,7 @@ export class TaskFlowClient implements TaskFlowPipelineApi {
     });
     let response: Response;
     try { response = await this.#fetcher(request); }
-    catch (reason) { throw safeNetworkError(reason, this.#token); }
+    catch { throw new TaskFlowNetworkError(); }
     let body: unknown = null;
     try { body = response.status === 204 ? null : await response.json(); }
     catch { throw new TaskFlowHttpError(response.status, 'client.invalid_json', 'TaskFlow ha restituito JSON non valido.'); }
@@ -104,6 +120,14 @@ export class TaskFlowClient implements TaskFlowPipelineApi {
     });
     if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) {
       throw Object.assign(new Error('Risposta Start di TaskFlow non valida.'), { response: raw });
+    }
+    return raw as WorkflowRecord;
+  }
+
+  async getWorkflow(workflowId: string): Promise<WorkflowRecord> {
+    const raw = await this.#request(`/api/v1/workflows/${encodeURIComponent(workflowId)}`);
+    if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id !== workflowId) {
+      throw Object.assign(new Error('Risposta workflow TaskFlow non valida.'), { response: raw });
     }
     return raw as WorkflowRecord;
   }

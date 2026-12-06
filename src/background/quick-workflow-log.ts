@@ -107,12 +107,15 @@ export class QuickWorkflowLogStore {
     return null;
   }
 
-  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext, followRun?: FollowRunLog, sources?: QuickWorkflowLogDocument['sources']): Promise<string> {
+  start(workflowName: string, articleUrl: string, follow?: FollowSeasonLogContext, followRun?: FollowRunLog, sources?: QuickWorkflowLogDocument['sources'], suppliedRunId?: string): Promise<string> {
     const sourceUrl = requireArticleSourceUrl(articleUrl);
     if (follow && requireArticleSourceUrl(follow.sourceUrl) !== sourceUrl) {
       throw new Error('L’articolo Segui non corrisponde all’articolo Quick Workflow.');
     }
-    const runId = this.createRunId();
+    const runId = suppliedRunId ?? this.createRunId();
+    if (!runId || runId.trim() !== runId || /[\u0000-\u001f\u007f]/.test(runId)) {
+      throw new Error('Identificatore log Quick Workflow non valido.');
+    }
     return this.serialize(async () => {
       const timestamp = this.now();
       const document: QuickWorkflowLogDocument = {
@@ -136,6 +139,15 @@ export class QuickWorkflowLogStore {
       this.mirror(document);
       return runId;
     });
+  }
+
+  async persistHistory(runId: string): Promise<QuickWorkflowLogDocument> {
+    await this.operations;
+    const document = this.runs.get(runId);
+    if (!document) throw new Error('Log Quick Workflow non trovato.');
+    if (!this.history) throw new Error('Configura la cartella log per usare TCS Follow.');
+    await this.history.write(document);
+    return document;
   }
 
   append(event: QuickWorkflowLogEvent, runId?: string): Promise<void> {

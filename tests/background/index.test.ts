@@ -20,6 +20,7 @@ describe('background Quick Workflow log actions', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
     vi.stubGlobal('chrome', {
       action: { onClicked: { addListener: vi.fn() } },
+      permissions: { contains: vi.fn(async () => true) },
       tabs: { sendMessage: vi.fn() },
       runtime: {
         getURL: (path: string) => `chrome-extension://jspider/${path}`,
@@ -309,6 +310,94 @@ describe('background Quick Workflow log actions', () => {
     });
   });
 
+  it('persists and registers a remote Follow after Start, then retries only TCS', async () => {
+    const files = new Map<string, string>();
+    logDirectoryHandle = {
+      name: 'logs',
+      async queryPermission() { return 'granted' as PermissionState; },
+      async *entries() {
+        for (const name of files.keys()) yield [name, { kind: 'file', name }];
+      },
+      async getFileHandle(name: string, options?: { create?: boolean }) {
+        if (!files.has(name) && !options?.create) throw new DOMException('missing', 'NotFoundError');
+        if (!files.has(name)) files.set(name, '');
+        return {
+          async getFile() { return { async text() { return files.get(name) ?? ''; } }; },
+          async createWritable() {
+            let next = '';
+            return {
+              async write(value: string) { next = value; },
+              async close() { files.set(name, next); },
+            };
+          },
+        };
+      },
+      async removeEntry(name: string) { files.delete(name); },
+    };
+    let tcsAvailable = false;
+    const paths: string[] = [];
+    vi.mocked(fetch).mockImplementation(async request => {
+      const outbound = request instanceof Request ? request : new Request(request);
+      const url = new URL(outbound.url);
+      paths.push(`${outbound.method} ${url.pathname}`);
+      if (outbound.url === 'chrome-extension://jspider/config.local.json') return json({
+        taskflowBaseUrl: 'https://taskflow.example', taskflowToken: 'task-token',
+        tcsFollowBaseUrl: 'https://tcs.example', tcsFollowToken: 'tcs-token',
+        tcsFollowCollaborator: '@tester',
+      });
+      if (url.pathname.endsWith('/api/v1/integrations')) {
+        return json([{ id: '2510505', type: 'jdownloader', enabled: true }]);
+      }
+      if (url.pathname.endsWith('/submission')) {
+        return json([{ name: 'Show S02 1080p', jd_id: 'jd-1', taskflow_id: 'package-1' }]);
+      }
+      if (url.pathname.endsWith('/api/v1/workflows')) return json({ id: 'workflow-1', status: 'created' }, 201);
+      if (url.pathname.endsWith('/api/v1/workflows/workflow-1/start')) {
+        return json({ id: 'workflow-1', status: 'waiting_packages', started_at: '2026-12-05T12:00:00.000Z' });
+      }
+      if (url.pathname.endsWith('/follow-api/v1/follows')) {
+        return tcsAvailable
+          ? json({ rootWorkflowId: 'workflow-1', created: true, followEnabled: true }, 201)
+          : json({ error: 'temporary' }, 503);
+      }
+      return json({}, 404);
+    });
+    const registrationId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
+    const run = await send('taskflow.quickWorkflow', remoteQuickWorkflowData());
+    expect(run).toMatchObject({ ok: true, data: {
+      startedWorkflow: { id: 'workflow-1' },
+      followOutbox: { document: { state: 'pending', registrationId } },
+    } });
+    const outboxName = [...files.keys()].find(name => name.endsWith('.tcs.json'))!;
+    expect(outboxName).toBeTruthy();
+    expect(JSON.parse(files.get(outboxName) ?? '')).toMatchObject({
+      state: 'pending', request: { workflowId: 'workflow-1', registrationId,
+        tcs: { collaborator: '@tester' } },
+    });
+    expect(paths.filter(path => path.endsWith('/submission'))).toHaveLength(1);
+    expect(paths.filter(path => path.endsWith('/api/v1/workflows'))).toHaveLength(1);
+    expect(paths.filter(path => path.endsWith('/start'))).toHaveLength(1);
+
+    tcsAvailable = true;
+    await expect(send('taskflow.follow.retryRegistration', { fileName: outboxName }))
+      .resolves.toMatchObject({ ok: true, data: { state: 'registered' } });
+    expect(paths.filter(path => path.endsWith('/submission'))).toHaveLength(1);
+    expect(paths.filter(path => path.endsWith('/api/v1/workflows'))).toHaveLength(1);
+    expect(paths.filter(path => path.endsWith('/start'))).toHaveLength(1);
+    expect(paths.filter(path => path.endsWith('/follow-api/v1/follows'))).toHaveLength(2);
+  });
+
+  it('blocks remote Follow before Submission when the paired log cannot be persisted', async () => {
+    const { QuickWorkflowFileWriter } = await import('../../src/background/log-directory');
+    vi.spyOn(QuickWorkflowFileWriter.prototype, 'write').mockRejectedValue(new Error('disk full'));
+    const { TaskFlowClient } = await import('../../src/background/taskflow-client');
+    const submit = vi.spyOn(TaskFlowClient.prototype, 'submitPackages');
+
+    await expect(send('taskflow.quickWorkflow', remoteQuickWorkflowData()))
+      .resolves.toMatchObject({ ok: false, error: { message: 'disk full' } });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('loads episode one for a selected Emby season', async () => {
     vi.mocked(fetch).mockImplementation(async (request) => {
       const url = request instanceof Request ? request.url : request.toString();
@@ -410,6 +499,30 @@ function configureSuccessfulTaskFlow(): void {
     if (url.endsWith('/api/v1/workflows')) return json({ id: '7654321', status: 'created' }, 201);
     return json({}, 404);
   });
+}
+
+function remoteQuickWorkflowData(): Record<string, unknown> {
+  const sourceId = 'a'.repeat(64);
+  return {
+    variants: [{ key: '1080p', packageName: 'Show S02 1080p', password: '', season: 2,
+      links: ['https://terabytez.org/a/show.part1.rar'] }],
+    hosts: ['terabytez.org'], autodownload: true,
+    remoteFollow: {
+      registrationId: '8f29f506-e4a1-4f85-bf30-7ad68994cafa',
+      show: { tmdbId: 12345, title: 'Show', season: 2 },
+      sources: [{ sourceId, siteId: 'titanhd', articleUrl: 'https://titanhd.space/catalogo/11218',
+        versions: [{ sourceVariantKey: '1080p', deliveryPaths: [{ type: 'direct',
+          entryUrl: 'https://titanhd.space/catalogo/11218',
+          lastUnlockedUrl: 'https://titanhd.space/catalogo/11218' }] }] }],
+      selection: { hosts: ['terabytez.org'], versions: [{
+        key: '1080p', sourceId, sourceVariantKey: '1080p', quality: '1080p',
+        packageName: 'Show S02 1080p',
+      }] },
+    },
+    workflow: { workflowName: 'Show_S02', preset: 'tv-standard',
+      metadata: { mode: 'validated', id: 12345, mediaKind: 'tv' },
+      password: '', cleanupOnSuccess: true },
+  };
 }
 
 function json(body: unknown, status = 200): Response {

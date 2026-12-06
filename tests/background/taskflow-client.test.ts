@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { TaskFlowClient } from '../../src/background/taskflow-client';
+import {
+  TaskFlowClient,
+  TaskFlowNetworkError,
+  taskFlowWorkflowStarted,
+} from '../../src/background/taskflow-client';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json' },
@@ -30,7 +34,10 @@ describe('TaskFlowClient', () => {
     await expect(client.submitPackages('2510505', {
       autodownload: true,
       packages: [{ name: 'Film', links: ['https://terabytez.org/a/film.rar'] }],
-    })).rejects.toThrow('connection lost [redacted]');
+    })).rejects.toMatchObject({
+      name: 'TaskFlowNetworkError', code: 'network_error',
+      message: 'Connessione a TaskFlow non riuscita.',
+    });
     expect(calls).toBe(1);
   });
 
@@ -69,6 +76,43 @@ describe('TaskFlowClient', () => {
     await expect(client.createWorkflow({})).rejects.toMatchObject({
       message: 'Risposta Create di TaskFlow non valida.', response,
     });
+  });
+
+  it('gets one existing workflow without mutating it', async () => {
+    const requests: Request[] = [];
+    const client = new TaskFlowClient('https://taskflow.example', 'token', async request => {
+      requests.push(request);
+      return json({ id: '7654321', status: 'created', started_at: null });
+    });
+    await expect(client.getWorkflow('7654321')).resolves.toMatchObject({
+      id: '7654321', status: 'created', started_at: null,
+    });
+    expect(requests.map(request => `${request.method} ${new URL(request.url).pathname}`))
+      .toEqual(['GET /api/v1/workflows/7654321']);
+  });
+
+  it('distinguishes a safe network failure from a certain HTTP failure', async () => {
+    const network = new TaskFlowClient('https://taskflow.example', 'private-token', async () => {
+      throw new Error('lost private-token');
+    });
+    await expect(network.startWorkflow('7654321')).rejects.toMatchObject({
+      name: 'TaskFlowNetworkError', code: 'network_error', message: 'Connessione a TaskFlow non riuscita.',
+    });
+    await expect(network.startWorkflow('7654321')).rejects.toBeInstanceOf(TaskFlowNetworkError);
+
+    const http = new TaskFlowClient('https://taskflow.example', 'token', async () =>
+      json({ error: { code: 'workflow.invalid_state', message: 'Already stopped' } }, 409));
+    await expect(http.startWorkflow('7654321')).rejects.toMatchObject({
+      name: 'TaskFlowHttpError', status: 409, code: 'workflow.invalid_state',
+    });
+  });
+
+  it('recognizes only explicit started workflow evidence and fails closed otherwise', () => {
+    expect(taskFlowWorkflowStarted({ id: '1', status: 'created', started_at: null })).toBe(false);
+    expect(taskFlowWorkflowStarted({ id: '1', status: 'waiting_packages' })).toBe(true);
+    expect(taskFlowWorkflowStarted({ id: '1', status: 'running', started_at: '2026-12-05T12:00:00Z' })).toBe(true);
+    expect(() => taskFlowWorkflowStarted({ id: '1', status: 'mystery' }))
+      .toThrow('Stato workflow TaskFlow sconosciuto.');
   });
 });
 

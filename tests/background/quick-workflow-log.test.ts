@@ -168,6 +168,24 @@ describe('QuickWorkflowLogStore', () => {
     });
   });
 
+  it('can require one exact run to be durably mirrored for remote Follow', async () => {
+    const storage = memoryStorage();
+    const written: QuickWorkflowLogDocument[] = [];
+    const store = new QuickWorkflowLogStore(storage, () => '2026-12-05T12:00:00.000Z', undefined, {
+      async write(document) { written.push(structuredClone(document)); },
+    });
+    const registrationId = '8f29f506-e4a1-4f85-bf30-7ad68994cafa';
+    const runId = await store.start('Show', sourceUrl, undefined, undefined, undefined, registrationId);
+    await expect(store.persistHistory(runId)).resolves.toMatchObject({ runId: registrationId });
+    expect(written.at(-1)).toMatchObject({ runId: registrationId });
+
+    const failing = new QuickWorkflowLogStore(storage, undefined, undefined, {
+      async write() { throw new Error('disk full'); },
+    });
+    const failedRun = await failing.start('Show', sourceUrl);
+    await expect(failing.persistHistory(failedRun)).rejects.toThrow('disk full');
+  });
+
   it('does not block Quick Workflow when a filesystem write never settles', async () => {
     const storage = memoryStorage();
     const store = new QuickWorkflowLogStore(

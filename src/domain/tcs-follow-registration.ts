@@ -313,3 +313,24 @@ export function markTcsFollowStartRequested(
     draft: { ...document.draft, startAttempt: { status: 'requested', requestedAt } },
   });
 }
+
+export function markTcsFollowRegistrationPending(
+  document: TcsFollowOutbox,
+  startedAt: string,
+): TcsFollowOutbox {
+  const withAttempt = document.draft.startAttempt === null
+    ? markTcsFollowStartRequested(document, startedAt) : document;
+  const request: TcsFollowRegistrationRequest = {
+    schemaVersion: 2,
+    registrationId: withAttempt.registrationId,
+    pairedLogFileName: withAttempt.pairedLogFileName,
+    show: withAttempt.draft.show,
+    tcs: withAttempt.draft.tcs,
+    sources: withAttempt.draft.sources,
+    selection: withAttempt.draft.selection,
+    workflowId: withAttempt.draft.workflowId,
+    rarLinks: withAttempt.draft.submittedLinks,
+    startedAt,
+  };
+  return parseTcsFollowOutbox({ ...withAttempt, state: 'pending', request });
+}
