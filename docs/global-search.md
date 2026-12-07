@@ -43,9 +43,11 @@ When a search result has a separated subtitle (e.g. Melania Rea – Oltre il cas
 
 ### Cards / Table format
 
-**Formato** switches independent renderers: Cards keeps existing grouping; Table adds 8 compact columns (selection, release/site, video, video bitrate, total, file/duration, audio, links/actions). Both share one selection: changing format, sorting or filters never changes flags. Yellow borders follow selection; badges/stars separately identify automatic proposals.
+**Formato** switches independent renderers: Cards keeps existing grouping; Table adds 9 compact columns (selection, release/site, video, video bitrate, total, file/duration, audio, links/actions and the rightmost article date). Both share one selection: changing format, sorting or filters never changes flags. Yellow borders follow selection; badges/stars separately identify automatic proposals.
 
 Combine **4K, 1080, 720, SD** visibility filters; 4K and 1080 are on initially. Unknown resolutions or values outside those groups remain visible so unread articles are not hidden. The selection count reports hidden selections; import retains them too. Filters affect presentation only, not the recommendation profile.
+
+Cards and Table show the article publication date when the site exposes reliable metadata; otherwise they show **Non disponibile**. The date is informational and does not filter results yet. The rightmost **Data articolo** table column is sortable and missing values stay at the bottom.
 
 In Table click headers to sort ascending/descending; **Ordina per** also exposes grouped fields individually (codec, HDR, bit depth, duration, video size and audio). Audio sorting uses the first track while all available tracks remain visible in the cell. **Dettagli** expands technical data and reasons inline. Missing values stay last in either direction.
 

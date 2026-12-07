@@ -2907,7 +2907,14 @@ ${value}
         siteName: snapshot.siteName,
         articleUrl,
         sourceKey: variant.key,
-        snapshot: { titleAliases, title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+        snapshot: {
+          titleAliases,
+          title: snapshot.title,
+          year: snapshot.year,
+          mediaKind: snapshot.mediaKind,
+          imdbId: snapshot.imdbId,
+          ...snapshot.articlePublishedOn ? { articlePublishedOn: snapshot.articlePublishedOn } : {}
+        },
         variant: { ...variant, articleUrl },
         host,
         ...identity3.provisional ? { identityUncertain: true } : {},
@@ -2922,6 +2929,64 @@ ${value}
       init_release_identity();
       init_archive_links();
       init_identity();
+    }
+  });
+
+  // src/search/article-publication.ts
+  function normalizedDate(value) {
+    const match = String(value ?? "").trim().match(
+      /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+    );
+    if (!match) return void 0;
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+      return void 0;
+    }
+    return `${match[1]}-${match[2]}-${match[3]}`;
+  }
+  function structuredRecords(value) {
+    if (Array.isArray(value)) return value.flatMap(structuredRecords);
+    if (value === null || typeof value !== "object") return [];
+    const record = value;
+    return [record, ...structuredRecords(record["@graph"])];
+  }
+  function readArticlePublishedOn(document2) {
+    for (const selector of [
+      'meta[property="article:published_time"]',
+      'meta[name="article:published_time"]',
+      '[itemprop="datePublished"]'
+    ]) {
+      for (const node of document2.querySelectorAll(selector)) {
+        const date = normalizedDate(node.getAttribute("content") ?? node.getAttribute("datetime"));
+        if (date) return date;
+      }
+    }
+    for (const script of document2.querySelectorAll('script[type="application/ld+json"]')) {
+      let records = [];
+      try {
+        records = structuredRecords(JSON.parse(script.textContent ?? ""));
+      } catch {
+        continue;
+      }
+      for (const record of records) {
+        const types = (Array.isArray(record["@type"]) ? record["@type"] : [record["@type"]]).map(String);
+        if (!types.some((type) => articleTypes.has(type))) continue;
+        const date = normalizedDate(record.datePublished);
+        if (date) return date;
+      }
+    }
+    return void 0;
+  }
+  function withArticlePublishedOn(snapshot, document2) {
+    const articlePublishedOn = readArticlePublishedOn(document2) ?? snapshot.articlePublishedOn;
+    return articlePublishedOn ? { ...snapshot, articlePublishedOn } : snapshot;
+  }
+  var articleTypes;
+  var init_article_publication = __esm({
+    "src/search/article-publication.ts"() {
+      "use strict";
+      articleTypes = /* @__PURE__ */ new Set(["Article", "NewsArticle", "BlogPosting"]);
     }
   });
 
@@ -3168,7 +3233,7 @@ ${value}
             messages.push("Accedi a " + result.siteName + " e riprova.");
             break;
           }
-          const snapshot = adapter.readPage(response.document, finalUrl);
+          const snapshot = withArticlePublishedOn(adapter.readPage(response.document, finalUrl), response.document);
           const offers = offersFromSnapshot(query, snapshot, articleUrl, domText(response.document.body));
           if (offers.some((offer) => offer.identityUncertain)) messages.push("Metadati incompleti: alcune offerte sono provvisorie.");
           result.offers.push(...offers);
@@ -3196,6 +3261,7 @@ ${value}
       init_search_url();
       init_identity();
       init_offers();
+      init_article_publication();
       init_offers();
       init_config4();
       init_providers_config();
@@ -3215,9 +3281,10 @@ ${value}
   init_identity();
   init_providers();
   init_config4();
+  init_article_publication();
   var active = /* @__PURE__ */ new Map();
   function withTitleAliases(snapshot, document2) {
-    return { ...snapshot, titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || "movie", domText(document2.body), snapshot.imdbId).aliases };
+    return { ...withArticlePublishedOn(snapshot, document2), titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || "movie", domText(document2.body), snapshot.imdbId).aliases };
   }
   function createSiteDocumentReader(origin, signal, fetcher = (url, init) => globalThis.fetch(url, init), allowedOrigins = [origin]) {
     return async (value) => {
@@ -3278,6 +3345,8 @@ ${value}
       if (!message.expectedQuery || snapshot.variants.some((variant) => keys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery, snapshot, variant).matches)) throw new Error("Identit\xE0 dell\u2019articolo cambiata: ripeti la ricerca prima di ringraziare.");
       if (site.article.thankSelected) {
         const result = await site.article.thankSelected(page.document, url, keys);
+        const articlePublishedOn = result.context.articlePublishedOn ?? snapshot.articlePublishedOn;
+        if (articlePublishedOn) result.context = { ...result.context, articlePublishedOn };
         const refreshedKeys = keys.flatMap((key) => result.thanks.replacements?.[key] ?? [key]);
         if (result.context.variants.some((variant) => refreshedKeys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery, result.context, variant).matches)) {
           const freshPage = await read(url);

@@ -14,15 +14,32 @@ it('defaults to Cards and only 4K/1080 while retaining unknown metadata for unlo
  const unknown=offer('unknown');unknown.variant.technical.resolution=null;
  expect(filterDisplayOffers([offer('4k',2160),offer('1080'),offer('720',720),offer('sd',576),unknown],display).map(row=>row.id)).toEqual(['4k','1080','unknown']);
 });
-it('renders eight table columns, audio and selected borders independent from recommendations',()=>{
+it('renders nine table columns, audio and selected borders independent from recommendations',()=>{
  const offers=[offer('a',2160,15e6),offer('b'),offer('manual',1080,3e6)];
  const target=document.createElement('div'),toggle=vi.fn(),ranking=rankGlobalOffers(offers,query);document.body.append(target);
  renderSearchResults(document,target,{sites:[{siteId:'titanhd',siteName:'TitanHD',status:'complete',offers}],ranking,selected:new Set(['manual']),presentation:{view:'site',columns:1},display:normalizeDisplay({renderer:'table'}),importing:false,onToggle:toggle});
- expect(target.querySelectorAll('thead th')).toHaveLength(8);
+ expect(target.querySelectorAll('thead th')).toHaveLength(9);
  expect(target.querySelector('[data-offer-id="manual"]')?.classList.contains('selected')).toBe(true);
  expect(target.querySelector('[data-offer-id="a"]')?.classList.contains('selected')).toBe(false);
  expect(target.textContent).toContain('ITA');expect(target.textContent).toContain('640');
  target.querySelector<HTMLInputElement>('[data-offer-id="a"] input')!.click();expect(toggle).toHaveBeenCalledWith('a',true);target.remove();
+});
+it('shows article dates in cards and in the sortable rightmost table column',()=>{
+ const older=offer('older'),newer=offer('newer'),missing=offer('missing');
+ older.snapshot.articlePublishedOn='2026-01-03';newer.snapshot.articlePublishedOn='2026-12-07';
+ const offers=[newer,missing,older],ranking=rankGlobalOffers(offers,query),sites=[{siteId:'titanhd',siteName:'TitanHD',status:'complete' as const,offers}];
+ const cards=document.createElement('div');
+ renderSearchResults(document,cards,{sites,ranking,selected:new Set(),presentation:{view:'site',columns:1},importing:false,onToggle:vi.fn()});
+ expect(cards.querySelector('[data-offer-id="newer"]')!.textContent).toContain('Pubblicato: 07/12/2026');
+ expect(cards.querySelector('[data-offer-id="missing"]')!.textContent).toContain('Pubblicato: Non disponibile');
+
+ const table=document.createElement('div');
+ renderSearchResults(document,table,{sites,ranking,selected:new Set(),presentation:{view:'site',columns:1},display:normalizeDisplay({renderer:'table'}),importing:false,onToggle:vi.fn()});
+ expect([...table.querySelectorAll('thead th')].at(-1)!.textContent).toContain('Data articolo');
+ expect([...table.querySelectorAll('[data-offer-id="newer"] td')].at(-1)!.textContent).toBe('07/12/2026');
+ expect([...table.querySelectorAll('[data-offer-id="missing"] td')].at(-1)!.textContent).toBe('Non disponibile');
+ expect(sortTableOffers(offers,{field:'articlePublishedOn',direction:'ascending'},ranking,new Set()).map(row=>row.id)).toEqual(['older','newer','missing']);
+ expect(sortTableOffers(offers,{field:'articlePublishedOn',direction:'descending'},ranking,new Set()).map(row=>row.id)).toEqual(['newer','older','missing']);
 });
 it('sorts raw numeric fields without mixing unknown values or changing the input',()=>{
  const a=offer('a',1080,9e6),b=offer('b',1080,10e6),missing=offer('missing');missing.variant.technical.videoBitrate=null;

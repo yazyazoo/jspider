@@ -3,6 +3,7 @@ import type { GlobalOffer, SiteProgress } from '../contracts';
 import { renderResolutionAmbiguity, renderTechnicalSummary } from '../../sidebar/technical-summary';
 import { isOfferSelectable, type GlobalRanking } from '../selection';
 import { linkDeliveryLabels, offerTier, resultGroups, type Presentation } from '../presentation';
+import { formatArticlePublishedOn } from '../article-publication';
 
 const labels: Record<SiteProgress['status'], string> = {
   queued: 'In coda', searching: 'Ricerca in corso', analyzing: 'Analisi versioni',
@@ -45,7 +46,9 @@ export function renderOffer(document: Document, offer: GlobalOffer, input: Resul
   const meta = document.createElement('div'); meta.className = 'offer-meta';
   const identity = document.createElement('span'); identity.className = 'muted';
   identity.textContent = [offer.snapshot.title, offer.snapshot.year, offer.variant.season !== undefined ? 'Stagione ' + offer.variant.season : ''].filter(Boolean).join(' · ');
-  meta.append(articleLink(document, offer), identity);
+  const publication = document.createElement('span'); publication.className = 'muted';
+  publication.textContent = 'Pubblicato: ' + formatArticlePublishedOn(offer.snapshot.articlePublishedOn);
+  meta.append(articleLink(document, offer), identity, publication);
   const badges = document.createElement('div'); badges.className = 'badges';
   const comparison=comparisonBadge(document,input.comparisonMarks?.[offer.id]);if(comparison)badges.append(comparison);
   if (tier === 'global') badges.append(badge(document, '★ Consigliata globale', 'global'));

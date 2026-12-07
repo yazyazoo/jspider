@@ -2914,7 +2914,14 @@ function offersFromSnapshot(query2, snapshot, articleUrl, body = "", includeAbse
       siteName: snapshot.siteName,
       articleUrl,
       sourceKey: variant.key,
-      snapshot: { titleAliases, title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+      snapshot: {
+        titleAliases,
+        title: snapshot.title,
+        year: snapshot.year,
+        mediaKind: snapshot.mediaKind,
+        imdbId: snapshot.imdbId,
+        ...snapshot.articlePublishedOn ? { articlePublishedOn: snapshot.articlePublishedOn } : {}
+      },
       variant: { ...variant, articleUrl },
       host,
       ...identity3.provisional ? { identityUncertain: true } : {},
@@ -3501,7 +3508,8 @@ async function unlockSearchArticle(id, offerId, options) {
       return response.data;
     }, { waitForCompletion: true });
     if (result2.thanks.failed.length) throw new Error(result2.thanks.failed.map((item2) => item2.error).join(" "));
-    const fresh = result2.context;
+    const articlePublishedOn = result2.context.articlePublishedOn ?? offer.snapshot.articlePublishedOn;
+    const fresh = articlePublishedOn ? { ...result2.context, articlePublishedOn } : result2.context;
     const adapter = siteModules.find((site) => site.definition.siteId === offer.siteId)?.article;
     if (!adapter || fresh.siteId !== offer.siteId || adapter.normalizeUrl(fresh.sourceUrl) !== adapter.normalizeUrl(offer.articleUrl)) {
       throw new Error("L\u2019articolo restituito non corrisponde a quello richiesto.");
@@ -3661,7 +3669,13 @@ function mergeArticleResult(selection, oldOffers, result2) {
       ...old,
       id: offerKey(old.siteId, old.articleUrl, variant.key),
       sourceKey: variant.key,
-      snapshot: { title: result2.context.title, year: result2.context.year, mediaKind: result2.context.mediaKind, imdbId: result2.context.imdbId },
+      snapshot: {
+        title: result2.context.title,
+        year: result2.context.year,
+        mediaKind: result2.context.mediaKind,
+        imdbId: result2.context.imdbId,
+        ...result2.context.articlePublishedOn ?? old.snapshot.articlePublishedOn ? { articlePublishedOn: result2.context.articlePublishedOn ?? old.snapshot.articlePublishedOn } : {}
+      },
       variant,
       host: selectArchiveLinks(variant.links, ["terabytez.org"]).length ? "available" : variant.locked || variant.collectors?.length ? "locked" : "absent"
     }));

@@ -43,9 +43,11 @@ Quando un risultato ha un sottotitolo separato (es. Melania Rea – Oltre il cas
 
 ### Formato Card / Tabella
 
-**Formato** sceglie renderer indipendenti: Card conserva i raggruppamenti esistenti, Tabella aggiunge 8 colonne compatte (flag, versione/sito, video, bitrate video, totale, file/durata, audio, link/azioni). La selezione è unica: cambiare formato, ordinamento o filtri non cambia i flag. La cornice gialla segue la selezione; badge/stella indicano separatamente la proposta automatica.
+**Formato** sceglie renderer indipendenti: Card conserva i raggruppamenti esistenti, Tabella aggiunge 9 colonne compatte (flag, versione/sito, video, bitrate video, totale, file/durata, audio, link/azioni e, all'estrema destra, data articolo). La selezione è unica: cambiare formato, ordinamento o filtri non cambia i flag. La cornice gialla segue la selezione; badge/stella indicano separatamente la proposta automatica.
 
 I filtri combinabili **4K, 1080, 720, SD** partono con 4K e 1080 attivi. Le risoluzioni ignote o fuori da questi gruppi restano visibili per non nascondere articoli da leggere. Il contatore indica eventuali selezioni nascoste: l’importazione conserva anche quelle. I filtri sono solo visivi, non cambiano profilo o confronto.
+
+Card e Tabella mostrano la data di pubblicazione dell'articolo quando il sito la espone con metadati affidabili; altrimenti mostrano **Non disponibile**. La data è solo informativa e non filtra ancora i risultati. In Tabella la colonna **Data articolo** è ordinabile come le altre e i valori mancanti restano in fondo.
 
 In Tabella premi le intestazioni per ordinare crescente/decrescente; **Ordina per** espone anche i singoli dati raggruppati (codec, HDR, bit depth, durata, dimensione video e audio). L’ordinamento audio considera la prima traccia, mentre tutte le tracce disponibili restano visibili nella cella. **Dettagli** espande i dati tecnici e la motivazione senza aprire un’altra pagina. I valori mancanti restano in fondo all’ordinamento.
 

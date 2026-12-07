@@ -703,6 +703,26 @@ function linkDeliveryLabels(variant) {
   return [...labels2];
 }
 
+// src/search/article-publication.ts
+function normalizedDate(value2) {
+  const match = String(value2 ?? "").trim().match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+  );
+  if (!match) return void 0;
+  const year2 = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const date = new Date(Date.UTC(year2, month - 1, day));
+  if (date.getUTCFullYear() !== year2 || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return void 0;
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+function formatArticlePublishedOn(value2) {
+  const normalized = normalizedDate(value2);
+  if (!normalized) return "Non disponibile";
+  const [year2, month, day] = normalized.split("-");
+  return `${day}/${month}/${year2}`;
+}
+
 // src/search/views/cards.ts
 var labels = {
   queued: "In coda",
@@ -759,7 +779,10 @@ function renderOffer(document2, offer, input) {
   const identity = document2.createElement("span");
   identity.className = "muted";
   identity.textContent = [offer.snapshot.title, offer.snapshot.year, offer.variant.season !== void 0 ? "Stagione " + offer.variant.season : ""].filter(Boolean).join(" \xB7 ");
-  meta.append(articleLink(document2, offer), identity);
+  const publication = document2.createElement("span");
+  publication.className = "muted";
+  publication.textContent = "Pubblicato: " + formatArticlePublishedOn(offer.snapshot.articlePublishedOn);
+  meta.append(articleLink(document2, offer), identity, publication);
   const badges = document2.createElement("div");
   badges.className = "badges";
   const comparison = comparisonBadge(document2, input.comparisonMarks?.[offer.id]);
@@ -890,7 +913,7 @@ function terabytezLinkCount(offer) {
 }
 
 // src/search/views/table-sort.ts
-var tableSortFields = { recommendation: "Proposte automatiche", selected: "Selezionate", title: "Nome versione", site: "Sito", resolution: "Risoluzione", codec: "Codec video", hdr: "HDR", bitDepth: "Bit depth", videoBitrate: "Bitrate video", equivalentVideoBitrate: "Video equivalente AVC", overallBitrate: "Bitrate totale", totalBytes: "Dimensione file", videoBytes: "Dimensione video", duration: "Durata", audioLanguage: "Lingua audio", audioCodec: "Formato audio", audioChannels: "Canali audio", audioBitrate: "Bitrate audio", linkCount: "Numero link" };
+var tableSortFields = { recommendation: "Proposte automatiche", selected: "Selezionate", title: "Nome versione", site: "Sito", resolution: "Risoluzione", codec: "Codec video", hdr: "HDR", bitDepth: "Bit depth", videoBitrate: "Bitrate video", equivalentVideoBitrate: "Video equivalente AVC", overallBitrate: "Bitrate totale", totalBytes: "Dimensione file", videoBytes: "Dimensione video", duration: "Durata", audioLanguage: "Lingua audio", audioCodec: "Formato audio", audioChannels: "Canali audio", audioBitrate: "Bitrate audio", linkCount: "Numero link", articlePublishedOn: "Data articolo" };
 function sortTableOffers(rows, sort, ranking, selected) {
   const value2 = (row) => {
     const t = row.variant.technical, a = t.audio?.[0];
@@ -919,6 +942,8 @@ function sortTableOffers(rows, sort, ranking, selected) {
         return a?.bitrate ?? null;
       case "linkCount":
         return terabytezLinkCount(row);
+      case "articlePublishedOn":
+        return row.snapshot.articlePublishedOn ?? null;
       default:
         return t[sort.field] ?? null;
     }
@@ -944,7 +969,7 @@ function renderTable(doc, target, input) {
   wrap.setAttribute("role", "region");
   wrap.setAttribute("aria-label", "Confronto versioni");
   table.className = "comparison-table";
-  const columns = [["\u2713", "selected"], ["Versione / sito", "title"], ["Video", "resolution"], ["Bitrate video", "equivalentVideoBitrate"], ["Totale", "overallBitrate"], ["File / durata", "totalBytes"], ["Audio", "audioLanguage"], ["Link / azioni", "linkCount"]];
+  const columns = [["\u2713", "selected"], ["Versione / sito", "title"], ["Video", "resolution"], ["Bitrate video", "equivalentVideoBitrate"], ["Totale", "overallBitrate"], ["File / durata", "totalBytes"], ["Audio", "audioLanguage"], ["Link / azioni", "linkCount"], ["Data articolo", "articlePublishedOn"]];
   for (const [label, field] of columns) {
     const th = doc.createElement("th"), button = doc.createElement("button");
     th.scope = "col";
@@ -1060,6 +1085,7 @@ function renderTable(doc, target, input) {
       note.textContent = error2;
       delivery.append(note);
     }
+    cell(formatArticlePublishedOn(offer.snapshot.articlePublishedOn));
     body.append(tr);
   }
   wrap.append(table);

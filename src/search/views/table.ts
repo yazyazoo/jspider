@@ -7,6 +7,7 @@ import { isOfferSelectable } from '../selection';
 import { renderTechnicalSummary } from '../../sidebar/technical-summary';
 import { videoBitrate, totalBitrate, equivalentVideoBitrate } from '../../domain/video-comparison';
 import { linkDeliveryLabels } from '../presentation';
+import { formatArticlePublishedOn } from '../article-publication';
 const rate = (value: number) => value ? (value / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' Mb/s' : '—';
 const bytes = (value: number | null) => value === null ? '—' : (value / 1024 ** 3).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' GiB';
 export function renderTable(doc: Document, target: HTMLElement, input: ResultsInput): void {
@@ -19,7 +20,7 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
     const columns: [
         string,
         TableSortField
-    ][] = [['✓', 'selected'], ['Versione / sito', 'title'], ['Video', 'resolution'], ['Bitrate video', 'equivalentVideoBitrate'], ['Totale', 'overallBitrate'], ['File / durata', 'totalBytes'], ['Audio', 'audioLanguage'], ['Link / azioni', 'linkCount']];
+    ][] = [['✓', 'selected'], ['Versione / sito', 'title'], ['Video', 'resolution'], ['Bitrate video', 'equivalentVideoBitrate'], ['Totale', 'overallBitrate'], ['File / durata', 'totalBytes'], ['Audio', 'audioLanguage'], ['Link / azioni', 'linkCount'], ['Data articolo', 'articlePublishedOn']];
     for (const [label, field] of columns) {
         const th = doc.createElement('th'), button = doc.createElement('button');
         th.scope = 'col';
@@ -129,6 +130,7 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
             note.textContent = error;
             delivery.append(note);
         }
+        cell(formatArticlePublishedOn(offer.snapshot.articlePublishedOn));
         body.append(tr);
     }
     wrap.append(table);
