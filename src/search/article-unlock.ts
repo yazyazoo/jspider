@@ -29,7 +29,8 @@ export async function unlockSearchArticle(id: string, offerId: string, options?:
       return response.data;
     }, { waitForCompletion: true });
     if (result.thanks.failed.length) throw new Error(result.thanks.failed.map(item => item.error).join(' '));
-    const fresh = result.context;
+    const articlePublishedOn = result.context.articlePublishedOn ?? offer.snapshot.articlePublishedOn;
+    const fresh = articlePublishedOn ? { ...result.context, articlePublishedOn } : result.context;
     const adapter = siteModules.find(site => site.definition.siteId === offer.siteId)?.article;
     if (!adapter || fresh.siteId !== offer.siteId || adapter.normalizeUrl(fresh.sourceUrl) !== adapter.normalizeUrl(offer.articleUrl)) {
       throw new Error('L’articolo restituito non corrisponde a quello richiesto.');

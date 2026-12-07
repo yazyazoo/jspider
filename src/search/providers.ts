@@ -5,6 +5,7 @@ import { configuredSearchUrl } from '../sites/search-url';
 import type { DocumentReader, GlobalQuery, SiteSearchResult } from './contracts';
 import { matchesSearchLabel } from './identity';
 import { offersFromSnapshot } from './offers';
+import { withArticlePublishedOn } from './article-publication';
 export { hostAvailability } from './offers';
 import bounds from './config.json';
 import providerConfig from './providers.config.json';
@@ -121,7 +122,7 @@ export async function searchSite(siteId: string, query: GlobalQuery, read: Docum
         if (authenticationRequired(response.document, finalUrl, hasArticle)) {
           result.status = 'authentication-required'; messages.push('Accedi a ' + result.siteName + ' e riprova.'); break;
         }
-        const snapshot = adapter.readPage(response.document, finalUrl);
+        const snapshot = withArticlePublishedOn(adapter.readPage(response.document, finalUrl), response.document);
         const offers = offersFromSnapshot(query, snapshot, articleUrl, domText(response.document.body));
         if (offers.some(offer => offer.identityUncertain)) messages.push('Metadati incompleti: alcune offerte sono provvisorie.');
         result.offers.push(...offers);

@@ -64,6 +64,18 @@ describe('explicit global article unlock', () => {
   expect(result.sites[0]!.offers.map(item => item.sourceKey)).toEqual(['1080', '2160']);
   expect(result.sites[0]!.offers.every(item => !item.metadataLocked && item.host === 'available')).toBe(true);
  });
+ it('retains the article publication date when refreshed adapter data omit it', async () => {
+  const offer = state.sites[0]!.offers[0]!;
+  offer.snapshot.articlePublishedOn = '2026-12-07';
+  const fresh = snapshot();
+  fresh.thanksMode = 'validate-selection'; fresh.variants[0]!.locked = false; fresh.variants[0]!.linksLoaded = true;
+  fresh.variants[0]!.links = ['https://terabytez.org/abcdefghijkl/Film.rar'];
+  send.mockResolvedValue({ ok: true, data: { context: fresh, thanks: { thanked: ['article'], already: [], failed: [] } } });
+
+  const result = await unlockSearchArticle(state.id, offer.id);
+
+  expect(result.sites[0]!.offers[0]!.snapshot.articlePublishedOn).toBe('2026-12-07');
+ });
  it.each(['forged', 'collector'])('rejects %s actions before contacting the site', async mode => {
   const offer = state.sites[0]!.offers[0]!;
   if (mode === 'collector') { offer.canThank = false; offer.variant.locked = false; }

@@ -139,6 +139,16 @@ describe('global internal title providers', () => {
     } finally { load?.mockRestore(); thank?.mockRestore(); }
   });
 
+  it('carries an explicit article publication date without mistaking a movie release date for it', async () => {
+    const url = 'https://titanhd.space/catalogo/123';
+    const explicit = `<meta property="article:published_time" content="2026-12-07T18:42:00+01:00">${article('titanhd')}`;
+    const dated = await searchSite('titanhd', query, reader(result(url), { [url]: explicit }));
+    expect(dated.offers[0]!.snapshot.articlePublishedOn).toBe('2026-12-07');
+
+    const mediaDateOnly = await searchSite('titanhd', query, reader(result(url), { [url]: article('titanhd') }));
+    expect(mediaDateOnly.offers[0]!.snapshot.articlePublishedOn).toBeUndefined();
+  });
+
   it.each(sites)('uses the declared origin and site title search for %s', (id, origin) => {
     const url = new URL(buildSearchUrl(id, query, 2));
     expect(url.origin).toBe(origin);

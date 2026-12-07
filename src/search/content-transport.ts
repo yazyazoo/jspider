@@ -7,11 +7,12 @@ import type { GlobalQuery, DocumentReader } from './contracts';
 import { matchesGlobalIdentity } from './identity';
 import { searchSite } from './providers';
 import config from './config.json';
+import { withArticlePublishedOn } from './article-publication';
 
 type Request = { action?: string; siteId?: string; url?: string; query?: GlobalQuery; expectedQuery?: GlobalQuery; requestId?: string; requireExactIdentity?: boolean; thank?: boolean; expandContainer?: boolean; variantKeys?: string[] };
 const active = new Map<string, AbortController>();
 function withTitleAliases(snapshot: PageSnapshot, document: Document): PageSnapshot {
-  return { ...snapshot, titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || 'movie', domText(document.body), snapshot.imdbId).aliases };
+  return { ...withArticlePublishedOn(snapshot, document), titleAliases: identityFromLabel(snapshot.title, snapshot.mediaKind || 'movie', domText(document.body), snapshot.imdbId).aliases };
 }
 
 export function createSiteDocumentReader(origin: string, signal?: AbortSignal, fetcher: typeof fetch = (url, init) => globalThis.fetch(url, init), allowedOrigins: readonly string[] = [origin]): DocumentReader {
@@ -73,6 +74,8 @@ export async function handleSearchContent(message: Request, currentOrigin: strin
     if (!message.expectedQuery || snapshot.variants.some(variant => keys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery!, snapshot, variant).matches)) throw new Error('Identità dell’articolo cambiata: ripeti la ricerca prima di ringraziare.');
     if (site.article.thankSelected) {
       const result = await site.article.thankSelected(page.document, url, keys);
+      const articlePublishedOn = result.context.articlePublishedOn ?? snapshot.articlePublishedOn;
+      if (articlePublishedOn) result.context = { ...result.context, articlePublishedOn };
       const refreshedKeys = keys.flatMap(key => result.thanks.replacements?.[key] ?? [key]);
       if (result.context.variants.some(variant => refreshedKeys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery!, result.context, variant).matches)) {
         const freshPage = await read(url);

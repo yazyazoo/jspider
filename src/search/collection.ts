@@ -74,7 +74,9 @@ export function mergeArticleResult(selection: GlobalSelection, oldOffers: readon
     }
     const next = fresh.map(variant => ({
       ...old, id: offerKey(old.siteId, old.articleUrl, variant.key), sourceKey: variant.key,
-      snapshot: { title: result.context.title, year: result.context.year, mediaKind: result.context.mediaKind, imdbId: result.context.imdbId },
+      snapshot: { title: result.context.title, year: result.context.year, mediaKind: result.context.mediaKind, imdbId: result.context.imdbId,
+        ...((result.context.articlePublishedOn ?? old.snapshot.articlePublishedOn)
+          ? { articlePublishedOn: result.context.articlePublishedOn ?? old.snapshot.articlePublishedOn } : {}) },
       variant, host: selectArchiveLinks(variant.links, ['terabytez.org']).length ? 'available' as const
         : variant.locked || variant.collectors?.length ? 'locked' as const : 'absent' as const,
     }));

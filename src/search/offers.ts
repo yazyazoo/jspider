@@ -23,7 +23,8 @@ export function offersFromSnapshot(query: GlobalQuery, snapshot: PageSnapshot, a
     return [{
       id: [snapshot.siteId, articleUrl, variant.key].map(encodeURIComponent).join('|'),
       siteId: snapshot.siteId, siteName: snapshot.siteName, articleUrl, sourceKey: variant.key,
-      snapshot: { titleAliases, title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId },
+      snapshot: { titleAliases, title: snapshot.title, year: snapshot.year, mediaKind: snapshot.mediaKind, imdbId: snapshot.imdbId,
+        ...(snapshot.articlePublishedOn ? { articlePublishedOn: snapshot.articlePublishedOn } : {}) },
       variant: { ...variant, articleUrl }, host,
       ...(identity.provisional ? { identityUncertain: true } : {}),
       ...(canThank ? { canThank: true, thanksHint: snapshot.thanksHint } : {}),

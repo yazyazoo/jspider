@@ -44,6 +44,7 @@ export interface PageSnapshot {
   siteId: string;
   siteName: string;
   sourceUrl: string;
+  articlePublishedOn?: string;
   title: string;
   titleAliases?: string[];
   year: string;
