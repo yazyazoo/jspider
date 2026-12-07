@@ -277,21 +277,16 @@ completo; **Svuota** lo elimina dallo storage locale. Il contenuto è volutament
 in chiaro e può includere link, password RAR, nomi e identificatori. Token,
 chiavi API e header HTTP non vengono aggiunti al log.
 
-Ogni documento, normale o Segui, salva `sourceUrl`: l’URL canonico
-dell’articolo aperto. I log Segui salvano anche il contesto della serie
-(TMDB ID, stagione, titolo e host).
+Ogni documento salva `sourceUrl`, l’URL canonico dell’articolo aperto. Un log
+Follow remoto può includere anche il contesto della serie, ma resta soltanto uno
+storico diagnostico. JSpider non legge mai i log locali per decidere un run
+Follow successivo o sottrarre i link già consumati.
 
-**Segui stagione** confronta soltanto i link esatti già inviati nei log con una
-risposta Start riuscita. La fonte rimane l’articolo originale: se lo storico
-della stessa serie e stagione appartiene a un altro articolo, JSpider blocca
-l’invio e indica il link originale, anche se cambi host. Il controllo viene
-ripetuto prima dell’esecuzione Quick Workflow. Un nuovo host continua ad avere
-il proprio storico separato di URL.
-
-Il nome dei file resta indicizzato per data, TMDB ID, host e stagione; JSpider
-apre soltanto i log della serie e stagione interessate per verificarne la fonte.
-Eliminando lo storico, i link precedenti non saranno più riconosciuti: la
-prossima esecuzione Segui partirà da zero.
+Lo stato autorevole è in TCS: `follow_runs` vincola le sorgenti selezionate e
+conserva l’unione di tutti gli URL RAR/REV consumati. **Svuota**, la cancellazione
+dei file storici o la revoca del permesso alla cartella log non azzerano la
+catena remota e non rendono nuovamente disponibile un link già consumato. Usa la
+WebUI TCS per controllare, sospendere o rimuovere la catena.
 
 [Schema del log Segui, episodi e prova operatore](follow-log.it.md) · [JSON completo di esempio](follow-log.example.json).
 
@@ -354,11 +349,11 @@ Nella fase 2, **Confronta con altri siti** conserva le versioni spuntate come ri
 
 ## Follow remoto TCS
 
-Questa sezione sostituisce le istruzioni legacy basate sulla sottrazione dei log
-locali. **Segui stagione** è disponibile soltanto con TCS Follow configurato,
-Autodownload attivo e cartella log autorizzata. Funziona sia dall'articolo sia
-dalla Ricerca globale; in quest'ultima ogni qualità conserva il proprio articolo,
-la propria versione e la propria landing.
+**Segui stagione** è disponibile con TCS Follow configurato e Autodownload
+attivo. La cartella log locale è uno storico diagnostico facoltativo e non può
+bloccare la registrazione remota. Follow funziona sia dall'articolo sia dalla
+Ricerca globale; in quest'ultima ogni qualità conserva il proprio articolo, la
+propria versione e la propria landing.
 
 1. Seleziona una release 1080p oppure una coppia 2160p + 1080p. Le due qualità
    devono avere nomi package distinti.

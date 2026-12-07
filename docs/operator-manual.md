@@ -270,21 +270,16 @@ document; **Svuota** removes it from local extension storage. Values are
 deliberately shown in clear text and may include links, RAR passwords, names
 and identifiers. API keys, TaskFlow tokens and HTTP headers are not added.
 
-Every document, normal or Follow, stores `sourceUrl`: the canonical URL of
-the open article. Follow logs also store the series context (TMDB ID, season,
-title and hosts).
+Every document stores `sourceUrl`, the canonical URL of the open article. A
+remote Follow log may also include the series context, but it is diagnostic
+history only. JSpider never reads local logs to decide a later Follow run or to
+subtract consumed links.
 
-**Segui stagione** subtracts only exact links from logs with a successful Start
-response. The source stays bound to the original article: if successful history
-for the same series and season belongs to another article, JSpider blocks the
-submission and reports the original URL, even when hosts change. This check runs
-again before Quick Workflow execution. A new host still has its own separate
-exact-URL history.
-
-File names remain indexed by date, TMDB ID, hosts and season; JSpider opens only
-logs for the relevant series and season to verify their source. Deleting history
-removes knowledge of previously submitted links: the next Follow run starts
-from scratch.
+TCS is authoritative: `follow_runs` binds the selected sources and stores the
+union of every consumed RAR/REV URL. Clearing **Log JSON**, deleting historical
+files or revoking the local log-folder permission does not reset a remote chain
+and does not make an already consumed link new again. Inspect, pause or remove
+the chain from the TCS WebUI.
 
 [Follow episode-log schema and operator trial](follow-log.md) · [Complete JSON example](follow-log.example.json).
 
@@ -345,9 +340,9 @@ In phase 2, **Confronta con altri siti** keeps your checked versions as the refe
 
 ## Remote TCS Follow
 
-This section supersedes the legacy local-log subtraction instructions. **Follow
-season** is available only when TCS Follow is configured, Autodownload is enabled,
-and the log folder is authorized. It works from both an article and Global Search;
+**Follow season** is available when TCS Follow is configured and Autodownload is
+enabled. The local log folder is optional diagnostic storage and cannot block
+remote registration. Follow works from both an article and Global Search;
 Global Search keeps each quality bound to its own article, version and landing.
 
 1. Select one 1080p release, or one 2160p plus one 1080p release. The qualities
