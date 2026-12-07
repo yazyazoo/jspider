@@ -2934,14 +2934,23 @@ ${value}
 
   // src/search/article-publication.ts
   function normalizedDate(value) {
-    const match = String(value ?? "").trim().match(
-      /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+    if (typeof value !== "string") return void 0;
+    const match = value.trim().match(
+      /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:(Z)|([+-])(\d{2}):(\d{2}))?)?$/
     );
     if (!match) return void 0;
     const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
     const date = new Date(Date.UTC(year, month - 1, day));
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
       return void 0;
+    }
+    if (match[4] !== void 0) {
+      const hour = Number(match[4]), minute = Number(match[5]), second = Number(match[6] ?? 0);
+      if (hour > 23 || minute > 59 || second > 59) return void 0;
+      if (match[9] !== void 0) {
+        const offsetHour = Number(match[9]), offsetMinute = Number(match[10]);
+        if (offsetHour > 14 || offsetMinute > 59 || offsetHour === 14 && offsetMinute !== 0) return void 0;
+      }
     }
     return `${match[1]}-${match[2]}-${match[3]}`;
   }
@@ -2952,15 +2961,24 @@ ${value}
     return [record, ...structuredRecords(record["@graph"])];
   }
   function readArticlePublishedOn(document2) {
+    const dates = /* @__PURE__ */ new Set();
+    const add = (value) => {
+      const date = normalizedDate(value);
+      if (date) dates.add(date);
+    };
     for (const selector of [
       'meta[property="article:published_time"]',
-      'meta[name="article:published_time"]',
-      '[itemprop="datePublished"]'
+      'meta[name="article:published_time"]'
     ]) {
       for (const node of document2.querySelectorAll(selector)) {
-        const date = normalizedDate(node.getAttribute("content") ?? node.getAttribute("datetime"));
-        if (date) return date;
+        add(node.getAttribute("content") ?? node.getAttribute("datetime"));
       }
+    }
+    for (const node of document2.querySelectorAll('[itemprop="datePublished"]')) {
+      const scope = node.closest("[itemscope]");
+      const types = scope?.getAttribute("itemtype")?.split(/\s+/).filter(Boolean) ?? [];
+      if (!types.some((type) => articleType.test(type))) continue;
+      add(node.getAttribute("content") ?? node.getAttribute("datetime"));
     }
     for (const script of document2.querySelectorAll('script[type="application/ld+json"]')) {
       let records = [];
@@ -2970,23 +2988,22 @@ ${value}
         continue;
       }
       for (const record of records) {
-        const types = (Array.isArray(record["@type"]) ? record["@type"] : [record["@type"]]).map(String);
-        if (!types.some((type) => articleTypes.has(type))) continue;
-        const date = normalizedDate(record.datePublished);
-        if (date) return date;
+        const types = (Array.isArray(record["@type"]) ? record["@type"] : [record["@type"]]).filter((type) => typeof type === "string");
+        if (!types.some((type) => articleType.test(type))) continue;
+        add(record.datePublished);
       }
     }
-    return void 0;
+    return dates.size === 1 ? dates.values().next().value : void 0;
   }
   function withArticlePublishedOn(snapshot, document2) {
     const articlePublishedOn = readArticlePublishedOn(document2) ?? snapshot.articlePublishedOn;
     return articlePublishedOn ? { ...snapshot, articlePublishedOn } : snapshot;
   }
-  var articleTypes;
+  var articleType;
   var init_article_publication = __esm({
     "src/search/article-publication.ts"() {
       "use strict";
-      articleTypes = /* @__PURE__ */ new Set(["Article", "NewsArticle", "BlogPosting"]);
+      articleType = /^(?:https?:\/\/schema\.org\/)?(?:Article|NewsArticle|BlogPosting)$/;
     }
   });
 
@@ -3351,6 +3368,9 @@ ${value}
         if (result.context.variants.some((variant) => refreshedKeys.includes(variant.key) && !matchesGlobalIdentity(message.expectedQuery, result.context, variant).matches)) {
           const freshPage = await read(url);
           result.context = withTitleAliases(site.article.readPage(freshPage.document, url), freshPage.document);
+        }
+        if (articlePublishedOn && !result.context.articlePublishedOn) {
+          result.context = { ...result.context, articlePublishedOn };
         }
         return result;
       }

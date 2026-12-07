@@ -55,6 +55,22 @@ describe('authenticated document transport',()=>{
  expect(matchesGlobalIdentity(expectedQuery,result.context,result.context.variants[0]!).matches).toBe(true);
  });
 
+ it('retains the initially discovered article date after an identity-mismatch reread omits it',async()=>{
+ const adapter=siteModules.find(site=>site.definition.siteId==='titanhd')!.article!;
+ const url='https://titanhd.space/catalogo/12';
+ const base=adapter.readPage(new DOMParser().parseFromString(fixture,'text/html'),url);
+ const expectedQuery={title:base.title,year:base.year,mediaKind:base.mediaKind||'movie',profile:'4k1080',limitMbps:0} as const;
+ vi.spyOn(adapter,'thankSelected').mockResolvedValue({context:{...base,title:'Other title'},thanks:{thanked:[base.variants[0]!.key],already:[],failed:[]}});
+ const dated='<meta property="article:published_time" content="2026-12-07">'+fixture;
+ const fetcher=vi.fn().mockResolvedValueOnce(new Response(dated)).mockResolvedValueOnce(new Response(fixture));
+ vi.stubGlobal('fetch',fetcher);
+
+ const result=await handleSearchContent({action:'search.article',siteId:'titanhd',url,thank:true,variantKeys:[base.variants[0]!.key],expectedQuery},'https://titanhd.space') as ThanksResult;
+
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ expect(result.context.articlePublishedOn).toBe('2026-12-07');
+ });
+
  it('reloads an already unlocked container without issuing another thanks',async()=>{
   const adapter=siteModules.find(site=>site.definition.siteId==='laforestaincantata')!.article!;
   const url='https://laforestaincantata.me/index.php?newsid=123';

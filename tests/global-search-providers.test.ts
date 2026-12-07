@@ -149,6 +149,21 @@ describe('global internal title providers', () => {
     expect(mediaDateOnly.offers[0]!.snapshot.articlePublishedOn).toBeUndefined();
   });
 
+  it('keeps offers available when article publication metadata belong to a Movie or conflict', async () => {
+    const url = 'https://titanhd.space/catalogo/123';
+    const movieMicrodata = '<div itemscope itemtype="https://schema.org/Movie">'
+      + '<time itemprop="datePublished" datetime="1988-01-08"></time></div>' + article('titanhd');
+    const movie = await searchSite('titanhd', query, reader(result(url), { [url]: movieMicrodata }));
+    expect(movie.offers).toHaveLength(1);
+    expect(movie.offers[0]!.snapshot.articlePublishedOn).toBeUndefined();
+
+    const conflicts = '<meta property="article:published_time" content="2026-12-07">'
+      + '<meta property="article:published_time" content="2026-12-08">' + article('titanhd');
+    const ambiguous = await searchSite('titanhd', query, reader(result(url), { [url]: conflicts }));
+    expect(ambiguous.offers).toHaveLength(1);
+    expect(ambiguous.offers[0]!.snapshot.articlePublishedOn).toBeUndefined();
+  });
+
   it.each(sites)('uses the declared origin and site title search for %s', (id, origin) => {
     const url = new URL(buildSearchUrl(id, query, 2));
     expect(url.origin).toBe(origin);

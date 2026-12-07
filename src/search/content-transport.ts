@@ -81,6 +81,9 @@ export async function handleSearchContent(message: Request, currentOrigin: strin
         const freshPage = await read(url);
         result.context = withTitleAliases(site.article.readPage(freshPage.document, url), freshPage.document);
       }
+      if (articlePublishedOn && !result.context.articlePublishedOn) {
+        result.context = { ...result.context, articlePublishedOn };
+      }
       return result;
     }
     if (snapshot.variants.some(variant => keys.includes(variant.key) && variant.locked)) throw new Error('Sblocca prima le versioni sul sito.');
