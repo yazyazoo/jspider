@@ -704,6 +704,13 @@ function linkDeliveryLabels(variant) {
 }
 
 // src/search/article-publication.ts
+function calendarDate(year2, month, day) {
+  const date = new Date(Date.UTC(year2, month - 1, day));
+  if (date.getUTCFullYear() !== year2 || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return void 0;
+  }
+  return `${String(year2).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 function normalizedDate(value2) {
   if (typeof value2 !== "string") return void 0;
   const match = value2.trim().match(
@@ -711,10 +718,8 @@ function normalizedDate(value2) {
   );
   if (!match) return void 0;
   const year2 = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-  const date = new Date(Date.UTC(year2, month - 1, day));
-  if (date.getUTCFullYear() !== year2 || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-    return void 0;
-  }
+  const date = calendarDate(year2, month, day);
+  if (!date) return void 0;
   if (match[4] !== void 0) {
     const hour = Number(match[4]), minute = Number(match[5]), second = Number(match[6] ?? 0);
     if (hour > 23 || minute > 59 || second > 59) return void 0;
@@ -723,7 +728,7 @@ function normalizedDate(value2) {
       if (offsetHour > 14 || offsetMinute > 59 || offsetHour === 14 && offsetMinute !== 0) return void 0;
     }
   }
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  return date;
 }
 function formatArticlePublishedOn(value2) {
   const normalized = normalizedDate(value2);

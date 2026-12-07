@@ -2933,6 +2933,13 @@ ${value}
   });
 
   // src/search/article-publication.ts
+  function calendarDate(year, month, day) {
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+      return void 0;
+    }
+    return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
   function normalizedDate(value) {
     if (typeof value !== "string") return void 0;
     const match = value.trim().match(
@@ -2940,10 +2947,8 @@ ${value}
     );
     if (!match) return void 0;
     const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-      return void 0;
-    }
+    const date = calendarDate(year, month, day);
+    if (!date) return void 0;
     if (match[4] !== void 0) {
       const hour = Number(match[4]), minute = Number(match[5]), second = Number(match[6] ?? 0);
       if (hour > 23 || minute > 59 || second > 59) return void 0;
@@ -2952,7 +2957,48 @@ ${value}
         if (offsetHour > 14 || offsetMinute > 59 || offsetHour === 14 && offsetMinute !== 0) return void 0;
       }
     }
-    return `${match[1]}-${match[2]}-${match[3]}`;
+    return date;
+  }
+  function visibleDate(value, now) {
+    const numeric = value.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})\b/);
+    if (numeric) {
+      const rawYear = Number(numeric[3]);
+      return calendarDate(rawYear < 100 ? 2e3 + rawYear : rawYear, Number(numeric[2]), Number(numeric[1]));
+    }
+    const named = value.toLocaleLowerCase("it-IT").match(
+      /\b(\d{1,2})\s+(gen(?:naio)?|feb(?:braio)?|mar(?:zo)?|apr(?:ile)?|mag(?:gio)?|giu(?:gno)?|lug(?:lio)?|ago(?:sto)?|set(?:tembre)?|ott(?:obre)?|nov(?:embre)?|dic(?:embre)?)\s+(\d{4})\b/
+    );
+    if (named) return calendarDate(Number(named[3]), italianMonths[named[2]], Number(named[1]));
+    const relative = value.match(/\b(today|oggi|yesterday|ieri)\b/i)?.[1]?.toLocaleLowerCase("it-IT");
+    if (!relative || Number.isNaN(now.getTime())) return void 0;
+    const offset = relative === "yesterday" || relative === "ieri" ? -1 : 0;
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return calendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  }
+  function linkedDate(anchor) {
+    const href = anchor.getAttribute("href");
+    if (!href) return void 0;
+    let url;
+    try {
+      url = new URL(href, "https://publication.invalid/");
+    } catch {
+      return void 0;
+    }
+    const path = url.pathname.match(/\/(\d{4})\/(\d{1,2})\/(\d{1,2})\/?$/);
+    if (path) return calendarDate(Number(path[1]), Number(path[2]), Number(path[3]));
+    const year = Number(url.searchParams.get("year"));
+    const month = Number(url.searchParams.get("month"));
+    const day = Number(url.searchParams.get("day"));
+    return year && month && day ? calendarDate(year, month, day) : void 0;
+  }
+  function clockText(icon) {
+    if (icon.parentElement?.matches("a,time")) return icon.parentElement.textContent ?? "";
+    let text = "";
+    for (let node = icon.nextSibling; node && text.length < 100; node = node.nextSibling) {
+      if (node instanceof Element && /^(?:I|HR)$/i.test(node.tagName)) break;
+      text += " " + (node.textContent ?? "");
+    }
+    return text;
   }
   function structuredRecords(value) {
     if (Array.isArray(value)) return value.flatMap(structuredRecords);
@@ -2960,7 +3006,7 @@ ${value}
     const record = value;
     return [record, ...structuredRecords(record["@graph"])];
   }
-  function readArticlePublishedOn(document2) {
+  function readArticlePublishedOn(document2, now = /* @__PURE__ */ new Date()) {
     const dates = /* @__PURE__ */ new Set();
     const add = (value) => {
       const date = normalizedDate(value);
@@ -2993,17 +3039,66 @@ ${value}
         add(record.datePublished);
       }
     }
+    for (const selector of visiblePublicationSelectors) {
+      for (const region of document2.querySelectorAll(selector)) {
+        const date = visibleDate(region.textContent ?? "", now);
+        if (date) dates.add(date);
+        for (const anchor of region.querySelectorAll("a[href]")) {
+          const linked = linkedDate(anchor);
+          if (linked) dates.add(linked);
+        }
+      }
+    }
+    for (const icon of document2.querySelectorAll("#dle-content > .Dwrapper:first-child .section_bg > i.fa-clock-o")) {
+      const date = visibleDate(clockText(icon), now);
+      if (date) dates.add(date);
+    }
     return dates.size === 1 ? dates.values().next().value : void 0;
   }
   function withArticlePublishedOn(snapshot, document2) {
     const articlePublishedOn = readArticlePublishedOn(document2) ?? snapshot.articlePublishedOn;
     return articlePublishedOn ? { ...snapshot, articlePublishedOn } : snapshot;
   }
-  var articleType;
+  var articleType, visiblePublicationSelectors, italianMonths;
   var init_article_publication = __esm({
     "src/search/article-publication.ts"() {
       "use strict";
       articleType = /^(?:https?:\/\/schema\.org\/)?(?:Article|NewsArticle|BlogPosting)$/;
+      visiblePublicationSelectors = [
+        ".storyheader",
+        "#dle-content > .general_box.lfi-story-card--full > .headerbar.lfi-story-meta",
+        ".short-head .short-metas",
+        "#maincontent > .postpadding > .desc",
+        "article.story.full .story_inf",
+        "#dle-content article.full .mw-info",
+        "article.page .page__subcol-main"
+      ];
+      italianMonths = {
+        gen: 1,
+        gennaio: 1,
+        feb: 2,
+        febbraio: 2,
+        mar: 3,
+        marzo: 3,
+        apr: 4,
+        aprile: 4,
+        mag: 5,
+        maggio: 5,
+        giu: 6,
+        giugno: 6,
+        lug: 7,
+        luglio: 7,
+        ago: 8,
+        agosto: 8,
+        set: 9,
+        settembre: 9,
+        ott: 10,
+        ottobre: 10,
+        nov: 11,
+        novembre: 11,
+        dic: 12,
+        dicembre: 12
+      };
     }
   });
 

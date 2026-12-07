@@ -2,6 +2,30 @@ import type { PageSnapshot } from '../domain/models';
 
 const articleType = /^(?:https?:\/\/schema\.org\/)?(?:Article|NewsArticle|BlogPosting)$/;
 
+const visiblePublicationSelectors = [
+  '.storyheader',
+  '#dle-content > .general_box.lfi-story-card--full > .headerbar.lfi-story-meta',
+  '.short-head .short-metas',
+  '#maincontent > .postpadding > .desc',
+  'article.story.full .story_inf',
+  '#dle-content article.full .mw-info',
+  'article.page .page__subcol-main',
+];
+
+const italianMonths: Readonly<Record<string, number>> = {
+  gen: 1, gennaio: 1, feb: 2, febbraio: 2, mar: 3, marzo: 3, apr: 4, aprile: 4,
+  mag: 5, maggio: 5, giu: 6, giugno: 6, lug: 7, luglio: 7, ago: 8, agosto: 8,
+  set: 9, settembre: 9, ott: 10, ottobre: 10, nov: 11, novembre: 11, dic: 12, dicembre: 12,
+};
+
+function calendarDate(year: number, month: number, day: number): string | undefined {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return undefined;
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function normalizedDate(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const match = value.trim().match(
@@ -9,10 +33,8 @@ function normalizedDate(value: unknown): string | undefined {
   );
   if (!match) return undefined;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-    return undefined;
-  }
+  const date = calendarDate(year, month, day);
+  if (!date) return undefined;
   if (match[4] !== undefined) {
     const hour = Number(match[4]), minute = Number(match[5]), second = Number(match[6] ?? 0);
     if (hour > 23 || minute > 59 || second > 59) return undefined;
@@ -21,7 +43,47 @@ function normalizedDate(value: unknown): string | undefined {
       if (offsetHour > 14 || offsetMinute > 59 || (offsetHour === 14 && offsetMinute !== 0)) return undefined;
     }
   }
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  return date;
+}
+
+function visibleDate(value: string, now: Date): string | undefined {
+  const numeric = value.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})\b/);
+  if (numeric) {
+    const rawYear = Number(numeric[3]);
+    return calendarDate(rawYear < 100 ? 2000 + rawYear : rawYear, Number(numeric[2]), Number(numeric[1]));
+  }
+  const named = value.toLocaleLowerCase('it-IT').match(
+    /\b(\d{1,2})\s+(gen(?:naio)?|feb(?:braio)?|mar(?:zo)?|apr(?:ile)?|mag(?:gio)?|giu(?:gno)?|lug(?:lio)?|ago(?:sto)?|set(?:tembre)?|ott(?:obre)?|nov(?:embre)?|dic(?:embre)?)\s+(\d{4})\b/,
+  );
+  if (named) return calendarDate(Number(named[3]), italianMonths[named[2]!]!, Number(named[1]));
+  const relative = value.match(/\b(today|oggi|yesterday|ieri)\b/i)?.[1]?.toLocaleLowerCase('it-IT');
+  if (!relative || Number.isNaN(now.getTime())) return undefined;
+  const offset = relative === 'yesterday' || relative === 'ieri' ? -1 : 0;
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  return calendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+function linkedDate(anchor: Element): string | undefined {
+  const href = anchor.getAttribute('href');
+  if (!href) return undefined;
+  let url: URL;
+  try { url = new URL(href, 'https://publication.invalid/'); } catch { return undefined; }
+  const path = url.pathname.match(/\/(\d{4})\/(\d{1,2})\/(\d{1,2})\/?$/);
+  if (path) return calendarDate(Number(path[1]), Number(path[2]), Number(path[3]));
+  const year = Number(url.searchParams.get('year'));
+  const month = Number(url.searchParams.get('month'));
+  const day = Number(url.searchParams.get('day'));
+  return year && month && day ? calendarDate(year, month, day) : undefined;
+}
+
+function clockText(icon: Element): string {
+  if (icon.parentElement?.matches('a,time')) return icon.parentElement.textContent ?? '';
+  let text = '';
+  for (let node = icon.nextSibling; node && text.length < 100; node = node.nextSibling) {
+    if (node instanceof Element && /^(?:I|HR)$/i.test(node.tagName)) break;
+    text += ' ' + (node.textContent ?? '');
+  }
+  return text;
 }
 
 function structuredRecords(value: unknown): Record<string, unknown>[] {
@@ -31,7 +93,7 @@ function structuredRecords(value: unknown): Record<string, unknown>[] {
   return [record, ...structuredRecords(record['@graph'])];
 }
 
-export function readArticlePublishedOn(document: Document): string | undefined {
+export function readArticlePublishedOn(document: Document, now = new Date()): string | undefined {
   const dates = new Set<string>();
   const add = (value: unknown) => {
     const date = normalizedDate(value);
@@ -61,6 +123,20 @@ export function readArticlePublishedOn(document: Document): string | undefined {
       if (!types.some(type => articleType.test(type))) continue;
       add(record.datePublished);
     }
+  }
+  for (const selector of visiblePublicationSelectors) {
+    for (const region of document.querySelectorAll(selector)) {
+      const date = visibleDate(region.textContent ?? '', now);
+      if (date) dates.add(date);
+      for (const anchor of region.querySelectorAll('a[href]')) {
+        const linked = linkedDate(anchor);
+        if (linked) dates.add(linked);
+      }
+    }
+  }
+  for (const icon of document.querySelectorAll('#dle-content > .Dwrapper:first-child .section_bg > i.fa-clock-o')) {
+    const date = visibleDate(clockText(icon), now);
+    if (date) dates.add(date);
   }
   return dates.size === 1 ? dates.values().next().value : undefined;
 }
