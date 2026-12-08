@@ -222,6 +222,27 @@ describe('global search page behavior', () => {
     expect(send.mock.calls.find(call => call[0].action === 'search.import')?.[0].offerIds).toEqual([known.id]);
   });
 
+  it('keeps the best 4K and 1080p releases visibly marked in the table after deselection', async () => {
+    const best4k = offer('best:4k', { resolution: 2160, videoBitrate: 18e6 });
+    const best1080 = offer('best:1080', { resolution: 1080, videoBitrate: 9e6 });
+    send.mockResolvedValue({ ok: true, data: result('Film', [best4k, best1080], true) });
+    await loadPage(); await submit('Film');
+
+    const renderer = get<HTMLSelectElement>('result-renderer');
+    renderer.value = 'table';
+    renderer.dispatchEvent(new Event('change'));
+    document.querySelector<HTMLInputElement>(`[data-offer-id="${best4k.id}"] input`)!.click();
+    document.querySelector<HTMLInputElement>(`[data-offer-id="${best1080.id}"] input`)!.click();
+
+    expect(get('selection-count').textContent).toContain('0 versioni selezionate');
+    const row4k = document.querySelector(`[data-offer-id="${best4k.id}"]`)!;
+    const row1080 = document.querySelector(`[data-offer-id="${best1080.id}"]`)!;
+    expect(row4k.classList.contains('recommended-global')).toBe(true);
+    expect(row1080.classList.contains('recommended-global')).toBe(true);
+    expect(row4k.querySelector('.global-recommendation-mark')?.textContent).toBe('★ Migliore 4K');
+    expect(row1080.querySelector('.global-recommendation-mark')?.textContent).toBe('★ Migliore 1080p');
+  });
+
 
   it('reselects the best global versions after each successful article unlock', async () => {
     const known = offer('known:1080');

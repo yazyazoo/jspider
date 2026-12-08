@@ -36,9 +36,11 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
     table.append(head, body);
     for (const offer of sortTableOffers(input.sites.flatMap(site => site.offers), display.sort, input.ranking, input.selected)) {
         const tr = doc.createElement('tr'), v = offer.variant, t = v.technical;
+        const isGlobalRecommendation = input.ranking.global.keys.includes(offer.id);
         tr.dataset.offerId = offer.id;
         tr.classList.toggle('selected', input.selected.has(offer.id));
-        tr.classList.toggle('recommended-site', !input.ranking.global.keys.includes(offer.id) && Boolean(input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)));
+        tr.classList.toggle('recommended-global', isGlobalRecommendation);
+        tr.classList.toggle('recommended-site', !isGlobalRecommendation && Boolean(input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)));
         const cell = (text = '') => { const td = doc.createElement('td'); td.textContent = text; tr.append(td); return td; };
         const checkbox = doc.createElement('input');
         checkbox.type = 'checkbox';
@@ -65,9 +67,11 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         identity.append(link);
-        if (input.ranking.global.keys.includes(offer.id)) {
+        if (isGlobalRecommendation) {
             const star = doc.createElement('span');
-            star.textContent = ' ★';
+            const quality = t.resolution === 2160 ? '4K' : t.resolution ? `${t.resolution}p` : 'globale';
+            star.className = 'global-recommendation-mark';
+            star.textContent = `★ Migliore ${quality}`;
             star.title = 'Proposta automatica globale';
             identity.append(star);
         }

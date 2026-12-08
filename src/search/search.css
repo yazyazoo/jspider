@@ -158,6 +158,7 @@ h1, h2, #search-status { overflow-wrap:anywhere; }
 .comparison-table .table-version { min-width:260px; max-width:370px; overflow-wrap:anywhere; }
 .table-version > strong { display:block; }
 .table-version > a { display:inline-block; margin:3px 4px 0 0; }
+.global-recommendation-mark { display:inline-block; margin:3px 0 0 5px; padding:2px 6px; border:1px solid var(--recommend-border); border-radius:999px; color:#ffe99f; font-size:13px; font-weight:700; line-height:1.2; }
 .comparison-table td small { display:block; color:var(--muted); }
 .comparison-table details { font-size:11px; margin-top:3px; }
 .comparison-table summary { cursor:pointer; color:var(--muted); }
@@ -166,6 +167,7 @@ h1, h2, #search-status { overflow-wrap:anywhere; }
 .comparison-table .unlock-article { display:block; font-size:11px; padding:5px 8px; margin-top:5px; }
 .audio-line { display:block; font-weight:normal; }
 
+.comparison-table tr.recommended-global:not(.selected) td { background:var(--recommend-bg); }
 .comparison-table tr.recommended-site:not(.selected) td { background:#25463f; }
 
 .table-row-warning { display:block; font-size:11px; color:#e0c78c; }

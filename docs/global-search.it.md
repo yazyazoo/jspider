@@ -59,7 +59,7 @@ Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità**
 Il selettore **Colonne** consente 1, 2, 3 o 4 colonne. La pagina usa tutta la larghezza disponibile; su finestre strette il numero si riduce per mantenere leggibili i nomi. Vista e numero scelto vengono ricordati localmente. I gruppi con poche versioni occupano l’intera larghezza invece di lasciare colonne vuote.
 
 ## Candidati
-- Verde scuro con cornice gialla: proposta globale, inizialmente selezionata.
+- Verde scuro con badge **★ Migliore**: proposta globale 4K/1080p. La cornice gialla indica separatamente che la versione è selezionata.
 - Verde chiaro: proposta migliore del singolo sito.
 - Grigio: alternativa.
 - **Identità da verificare**: dati insufficienti per una selezione automatica; selezione manuale consentita.
