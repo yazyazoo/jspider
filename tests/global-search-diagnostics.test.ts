@@ -11,6 +11,14 @@ describe('read-only global page diagnostics',()=>{
  expect(result.html).not.toContain('secret');expect(result.html).not.toContain('api-token');expect(result.html).not.toContain('credential');expect(result.html).toContain('selected');
  expect(input.value).toBe('Coutures');expect(document.querySelector('script')).not.toBeNull();
  });
+ it('removes secret containers without shifting later public control values',()=>{
+  document.documentElement.innerHTML='<head><title>Search</title></head><body><div data-secret><input id="opaque" value="nested-secret"></div><input id="public-query" value="old"></body>';
+  const publicInput=document.querySelector<HTMLInputElement>('#public-query')!;publicInput.value='Piedone';
+  const result=diagnosticSnapshot(document,'chrome-extension://'+'a'.repeat(32)+'/search.html',null);
+  expect(result.html).toContain('id="public-query" value="Piedone"');
+  expect(result.html).not.toContain('nested-secret');
+  expect(result.html).not.toContain('data-secret');
+ });
  it('ignores commands outside the fixed read-only protocol',()=>{
  let handler:Parameters<typeof chrome.runtime.onMessageExternal.addListener>[0]|undefined;
  const api={runtime:{onMessageExternal:{addListener:(value:typeof handler)=>{handler=value;}}}} as unknown as typeof chrome;

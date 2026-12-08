@@ -2223,13 +2223,14 @@ function requestProwlarrAccess(baseUrl, permissions = chrome.permissions) {
 
 // src/diagnostics/page.ts
 var sensitiveControl = (element2) => {
+  if (element2.closest("[data-secret]")) return true;
   if (element2 instanceof HTMLInputElement && element2.type === "password") return true;
   const identity = ["id", "name", "autocomplete", "placeholder", "aria-label"].map((name) => element2.getAttribute(name) ?? "").join(" ");
   return /(?:password|passphrase|token|secret|credential|api[-_ ]?key|authorization|bearer)/i.test(identity);
 };
 function sanitizeDiagnosticHtml(root) {
   const copy = root.documentElement.cloneNode(true);
-  copy.querySelectorAll("script,[data-secret]").forEach((node) => node.remove());
+  copy.querySelectorAll("script").forEach((node) => node.remove());
   const actual = [...root.querySelectorAll("input,textarea,select")];
   const cloned = [...copy.querySelectorAll("input,textarea,select")];
   actual.forEach((control, index) => {
@@ -2248,6 +2249,7 @@ function sanitizeDiagnosticHtml(root) {
       [...clone.options].forEach((option) => option.toggleAttribute("selected", option.value === control.value));
     }
   });
+  copy.querySelectorAll("[data-secret]").forEach((node) => node.remove());
   return "<!doctype html>\n" + copy.outerHTML;
 }
 function installPageDiagnostics(options, api = chrome, root = document) {

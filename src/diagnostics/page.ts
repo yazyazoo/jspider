@@ -6,6 +6,7 @@ export interface PageDiagnosticsOptions<T> {
 }
 
 const sensitiveControl = (element: Element): boolean => {
+  if (element.closest('[data-secret]')) return true;
   if (element instanceof HTMLInputElement && element.type === 'password') return true;
   const identity = ['id', 'name', 'autocomplete', 'placeholder', 'aria-label']
     .map(name => element.getAttribute(name) ?? '').join(' ');
@@ -14,7 +15,7 @@ const sensitiveControl = (element: Element): boolean => {
 
 export function sanitizeDiagnosticHtml(root: Document): string {
   const copy = root.documentElement.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('script,[data-secret]').forEach(node => node.remove());
+  copy.querySelectorAll('script').forEach(node => node.remove());
   const actual = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select')];
   const cloned = [...copy.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select')];
   actual.forEach((control, index) => {
@@ -30,6 +31,7 @@ export function sanitizeDiagnosticHtml(root: Document): string {
       [...clone.options].forEach(option => option.toggleAttribute('selected', option.value === control.value));
     }
   });
+  copy.querySelectorAll('[data-secret]').forEach(node => node.remove());
   return '<!doctype html>\n' + copy.outerHTML;
 }
 
