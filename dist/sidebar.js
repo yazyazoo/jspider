@@ -1290,6 +1290,86 @@ async function openTaskFlowCreate(ui, seed, configuration, wait = waitForCatalog
   ui.requestUpdate();
 }
 
+// src/diagnostics/page.ts
+var sensitiveControl = (element2) => {
+  if (element2 instanceof HTMLInputElement && element2.type === "password") return true;
+  const identity = ["id", "name", "autocomplete", "placeholder", "aria-label"].map((name) => element2.getAttribute(name) ?? "").join(" ");
+  return /(?:password|passphrase|token|secret|credential|api[-_ ]?key|authorization|bearer)/i.test(identity);
+};
+function sanitizeDiagnosticHtml(root) {
+  const copy = root.documentElement.cloneNode(true);
+  copy.querySelectorAll("script,[data-secret]").forEach((node) => node.remove());
+  const actual = [...root.querySelectorAll("input,textarea,select")];
+  const cloned = [...copy.querySelectorAll("input,textarea,select")];
+  actual.forEach((control, index) => {
+    const clone = cloned[index];
+    if (!clone) return;
+    if (sensitiveControl(control)) {
+      clone.remove();
+      return;
+    }
+    if (control instanceof HTMLInputElement && clone instanceof HTMLInputElement) {
+      clone.setAttribute("value", control.value);
+      clone.toggleAttribute("checked", control.checked);
+    } else if (control instanceof HTMLTextAreaElement && clone instanceof HTMLTextAreaElement) {
+      clone.textContent = control.value;
+    } else if (control instanceof HTMLSelectElement && clone instanceof HTMLSelectElement) {
+      [...clone.options].forEach((option) => option.toggleAttribute("selected", option.value === control.value));
+    }
+  });
+  return "<!doctype html>\n" + copy.outerHTML;
+}
+function installPageDiagnostics(options, api = chrome, root = document) {
+  if (!api.runtime.onMessageExternal) return;
+  api.runtime.onMessageExternal.addListener((message, sender, reply) => {
+    if (!options.actions.includes(String(message?.action ?? ""))) return void 0;
+    void (async () => {
+      const url = new URL(root.location.href);
+      if (url.protocol !== "chrome-extension:" || url.hostname !== api.runtime.id || url.pathname !== options.path) {
+        throw new Error("diagnostic_page_not_allowed");
+      }
+      if (!sender.id || !/^[a-p]{32}$/.test(sender.id)) throw new Error("bridge_not_authorized");
+      const response = await fetch(api.runtime.getURL("config.local.json"), { cache: "no-store" });
+      if (!response.ok) throw new Error("bridge_not_authorized");
+      const config = await response.json();
+      if (config.diagnosticBridgeExtensionId !== sender.id) throw new Error("bridge_not_authorized");
+      const tab = await api.tabs.getCurrent();
+      if (!tab?.id || tab.id !== message.tabId) return null;
+      return options.snapshot(url.href);
+    })().then(
+      (data) => {
+        if (data !== null) reply({ ok: true, data });
+      },
+      () => reply({ ok: false, error: { message: options.error } })
+    );
+    return true;
+  });
+}
+
+// src/sidebar/diagnostics.ts
+var texts = (root, selector) => [...new Set(
+  [...root.querySelectorAll(selector)].filter((element2) => !element2.hidden && element2.getAttribute("aria-hidden") !== "true").map((element2) => (element2.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean)
+)];
+function sidebarDiagnosticSnapshot(root, url) {
+  return {
+    url,
+    title: root.title,
+    source: "extension-dom",
+    page: "sidebar",
+    html: sanitizeDiagnosticHtml(root),
+    statuses: texts(root, '[role="status"],[role="alert"],#status,#page-error,.collector-error'),
+    collectors: texts(root, ".collector-unlock")
+  };
+}
+function installSidebarDiagnostics(api = chrome, root = document) {
+  installPageDiagnostics({
+    path: "/sidebar.html",
+    actions: ["jspider.page.read"],
+    snapshot: (url) => sidebarDiagnosticSnapshot(root, url),
+    error: "sidebar_read_not_authorized_or_available"
+  }, api, root);
+}
+
 // src/sidebar/tooltips.ts
 function triggerFrom(target) {
   return target instanceof Element ? target.closest("[data-tooltip]") : null;
@@ -2176,6 +2256,7 @@ async function buildRemoteFollowPreparation(input2) {
 }
 
 // src/sidebar/index.ts
+installSidebarDiagnostics();
 var element = (id) => document.getElementById(id);
 var input = (id) => element(id);
 var select = (id) => element(id);

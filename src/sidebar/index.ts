@@ -49,6 +49,7 @@ import {
   type TaskFlowCreateSeed,
   type TaskFlowUiConfiguration,
 } from './taskflow-create-bridge';
+import { installSidebarDiagnostics } from './diagnostics';
 import { initializeTooltips } from './tooltips';
 import { initializeDismissiblePopover } from './popover';
 import { renderCandidateCards } from './candidates';
@@ -75,6 +76,7 @@ import {
   copyText,
   initializeQuickWorkflowLog,
 } from './quick-workflow-log';
+
 import type { QuickWorkflowLogDocument } from '../background/quick-workflow-log';
 import {
   initializeLogDirectorySettings,
@@ -92,6 +94,8 @@ import {
   type RemoteFollowPreparation,
 } from './follow-season';
 import type { FollowDeliveryPath, FollowSourceSelection } from '../domain/tcs-follow-sources';
+
+installSidebarDiagnostics();
 
 interface RuntimeResponse<T> { ok: boolean; data?: T; error?: { message?: string; [key: string]: unknown } }
 interface WorkflowPreset extends CleanupPreset { name: string; tasks: string[] }

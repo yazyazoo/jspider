@@ -2221,27 +2221,69 @@ function requestProwlarrAccess(baseUrl, permissions = chrome.permissions) {
   return permissions.request({ origins: [origin2(baseUrl)] });
 }
 
+// src/diagnostics/page.ts
+var sensitiveControl = (element2) => {
+  if (element2 instanceof HTMLInputElement && element2.type === "password") return true;
+  const identity = ["id", "name", "autocomplete", "placeholder", "aria-label"].map((name) => element2.getAttribute(name) ?? "").join(" ");
+  return /(?:password|passphrase|token|secret|credential|api[-_ ]?key|authorization|bearer)/i.test(identity);
+};
+function sanitizeDiagnosticHtml(root) {
+  const copy = root.documentElement.cloneNode(true);
+  copy.querySelectorAll("script,[data-secret]").forEach((node) => node.remove());
+  const actual = [...root.querySelectorAll("input,textarea,select")];
+  const cloned = [...copy.querySelectorAll("input,textarea,select")];
+  actual.forEach((control, index) => {
+    const clone = cloned[index];
+    if (!clone) return;
+    if (sensitiveControl(control)) {
+      clone.remove();
+      return;
+    }
+    if (control instanceof HTMLInputElement && clone instanceof HTMLInputElement) {
+      clone.setAttribute("value", control.value);
+      clone.toggleAttribute("checked", control.checked);
+    } else if (control instanceof HTMLTextAreaElement && clone instanceof HTMLTextAreaElement) {
+      clone.textContent = control.value;
+    } else if (control instanceof HTMLSelectElement && clone instanceof HTMLSelectElement) {
+      [...clone.options].forEach((option) => option.toggleAttribute("selected", option.value === control.value));
+    }
+  });
+  return "<!doctype html>\n" + copy.outerHTML;
+}
+function installPageDiagnostics(options, api = chrome, root = document) {
+  if (!api.runtime.onMessageExternal) return;
+  api.runtime.onMessageExternal.addListener((message, sender, reply) => {
+    if (!options.actions.includes(String(message?.action ?? ""))) return void 0;
+    void (async () => {
+      const url = new URL(root.location.href);
+      if (url.protocol !== "chrome-extension:" || url.hostname !== api.runtime.id || url.pathname !== options.path) {
+        throw new Error("diagnostic_page_not_allowed");
+      }
+      if (!sender.id || !/^[a-p]{32}$/.test(sender.id)) throw new Error("bridge_not_authorized");
+      const response = await fetch(api.runtime.getURL("config.local.json"), { cache: "no-store" });
+      if (!response.ok) throw new Error("bridge_not_authorized");
+      const config = await response.json();
+      if (config.diagnosticBridgeExtensionId !== sender.id) throw new Error("bridge_not_authorized");
+      const tab = await api.tabs.getCurrent();
+      if (!tab?.id || tab.id !== message.tabId) return null;
+      return options.snapshot(url.href);
+    })().then(
+      (data) => {
+        if (data !== null) reply({ ok: true, data });
+      },
+      () => reply({ ok: false, error: { message: options.error } })
+    );
+    return true;
+  });
+}
+
 // src/search/diagnostics.ts
 function diagnosticSnapshot(root, url, state2) {
-  const copy = root.documentElement.cloneNode(true);
-  copy.querySelectorAll('script,input[type="password"]').forEach((node) => node.remove());
-  const actualInputs = [...root.querySelectorAll('input:not([type="password"])')];
-  const clonedInputs = [...copy.querySelectorAll("input")];
-  actualInputs.forEach((input, index) => {
-    const clone = clonedInputs[index];
-    if (!clone) return;
-    clone.setAttribute("value", input.value);
-    clone.toggleAttribute("checked", input.checked);
-  });
-  root.querySelectorAll("select").forEach((select, index) => {
-    const clone = copy.querySelectorAll("select")[index];
-    if (clone) [...clone.options].forEach((option) => option.toggleAttribute("selected", option.value === select.value));
-  });
   return {
     url,
     title: root.title,
     source: "extension-dom",
-    html: "<!doctype html>\n" + copy.outerHTML,
+    html: sanitizeDiagnosticHtml(root),
     search: state2 ? { id: state2.id, query: state2.query, done: state2.done, sites: state2.sites.map((site) => ({
       siteId: site.siteId,
       siteName: site.siteName,
@@ -2252,23 +2294,12 @@ function diagnosticSnapshot(root, url, state2) {
   };
 }
 function installSearchDiagnostics(getState, api = chrome, root = document) {
-  if (!api.runtime.onMessageExternal) return;
-  api.runtime.onMessageExternal.addListener((message, sender, reply) => {
-    if (message?.action !== "jspider.search.read") return void 0;
-    void (async () => {
-      const url = new URL(root.location.href);
-      if (url.protocol !== "chrome-extension:" || url.hostname !== api.runtime.id || url.pathname !== "/search.html") throw new Error("diagnostic_page_not_allowed");
-      if (!sender.id || !/^[a-p]{32}$/.test(sender.id)) throw new Error("bridge_not_authorized");
-      const response = await fetch(api.runtime.getURL("config.local.json"), { cache: "no-store" });
-      if (!response.ok) throw new Error("bridge_not_authorized");
-      const config = await response.json();
-      if (config.diagnosticBridgeExtensionId !== sender.id) throw new Error("bridge_not_authorized");
-      const tab = await api.tabs.getCurrent();
-      if (!tab?.id || tab.id !== message.tabId) return;
-      reply({ ok: true, data: diagnosticSnapshot(root, url.href, getState()) });
-    })().catch(() => reply({ ok: false, error: { message: "global_search_read_not_authorized_or_available" } }));
-    return true;
-  });
+  installPageDiagnostics({
+    path: "/search.html",
+    actions: ["jspider.page.read", "jspider.search.read"],
+    snapshot: (url) => diagnosticSnapshot(root, url, getState()),
+    error: "global_search_read_not_authorized_or_available"
+  }, api, root);
 }
 
 // src/search/results.ts
