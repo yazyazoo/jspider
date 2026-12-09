@@ -1,4 +1,3 @@
-import {videoBitrate} from '../../domain/video-comparison';
 import type {PageSnapshot} from '../../domain/models';
 import {siteModules} from '../../sites/registry';
 import type {GlobalOffer,GlobalQuery} from '../contracts';
@@ -10,6 +9,8 @@ export function createComparisonReference(query:GlobalQuery,snapshot:PageSnapsho
  const url=site.article.normalizeUrl(snapshot.sourceUrl);
  const reference=offersFromSnapshot(query,{...snapshot,variants:snapshot.variants.filter(variant=>keys.includes(variant.key))},url,'',true);
  if(reference.length!==new Set(keys).size)throw new Error('Il titolo o le versioni selezionate non corrispondono alla scheda. Rileggi la pagina.');
- if(reference.some(ref=>ref.metadataLocked||!ref.variant.technical.resolution||!videoBitrate(ref.variant.technical)))throw new Error('Carica prima le versioni e i MediaInfo della scheda, poi seleziona quelle da confrontare.');
+ const hasMediaInfo=(ref:GlobalOffer)=>[ref.variant.technical.videoBitrate,ref.variant.technical.overallBitrate,ref.variant.technical.videoBytes,ref.variant.technical.totalBytes,ref.variant.technical.duration,ref.variant.technical.width]
+  .some(value=>typeof value==='number'&&Number.isFinite(value)&&value>0);
+ if(reference.some(ref=>ref.metadataLocked||!ref.variant.technical.resolution||!hasMediaInfo(ref)))throw new Error('Carica prima le versioni e i MediaInfo della scheda, poi seleziona quelle da confrontare.');
  return structuredClone(reference);
 }

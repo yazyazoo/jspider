@@ -84,3 +84,10 @@ it('never authorizes automatic thanks from a different season year without match
  const input=state([ref],[hidden]);input.query={...query,mediaKind:'tv'};
  expect(canAutoUnlock(input,hidden)).toBe(false);
 });
+
+it('keeps an unmeasurable reference and never declares a candidate better without its video average',()=>{
+ const current=offer('current',0);current.variant.technical.videoBitrate=null;current.variant.technical.overallBitrate=10.4e6;current.variant.technical.width=1920;
+ const result=analyzeComparison(state([current],[current,offer('candidate',20)]));
+ expect(result.improvedIds).toEqual([]);expect(result.suggestedIds).toEqual(['current']);
+ expect(result.marks.candidate).toBe('Non confrontabile');expect(result.complete).toBe(false);
+});

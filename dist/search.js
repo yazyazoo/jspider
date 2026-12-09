@@ -340,7 +340,7 @@ function renderComparisonPanel(root, state2, analysis, busy) {
   if (!state2?.comparison || !analysis) return;
   const doc = root.ownerDocument;
   root.querySelector("[data-comparison-status]").textContent = (analysis.complete ? "Confronto completato" : "Confronto parziale") + " \xB7 " + analysis.improvedIds.length + (analysis.improvedIds.length === 1 ? " miglioramento disponibile" : " miglioramenti disponibili");
-  root.querySelector("[data-comparison-progress]").textContent = state2.comparison.stopped ? "Letture automatiche interrotte. Puoi scegliere e importare i risultati disponibili." : busy ? "Ringraziamento e rilettura MediaInfo in corso\u2026" : analysis.complete ? "Lettura conclusa. Conferma la selezione prima di importare." : "Gli articoli corrispondenti con MediaInfo nascosti vengono letti uno alla volta. Il sito pu\xF2 consumare crediti.";
+  root.querySelector("[data-comparison-progress]").textContent = state2.comparison.stopped ? "Letture automatiche interrotte. Puoi scegliere e importare i risultati disponibili." : busy ? "Ringraziamento e rilettura MediaInfo in corso\u2026" : state2.done && state2.comparison.reference.some((ref) => !videoBitrate(ref.variant.technical)) ? "Bitrate video medio non disponibile per alcune versioni attuali. Per queste versioni scegli i risultati manualmente." : analysis.complete ? "Lettura conclusa. Conferma la selezione prima di importare." : "Gli articoli corrispondenti con MediaInfo nascosti vengono letti uno alla volta. Il sito pu\xF2 consumare crediti.";
   const list = root.querySelector("[data-comparison-slots]");
   list.replaceChildren();
   for (const slot of analysis.slots) {

@@ -37,3 +37,12 @@ it('transfers excluded seasons in the comparison page URL without adding release
  expect(JSON.parse(url.searchParams.get('seasonExclusions')!)).toEqual([1,null]);expect(url.searchParams.get('comparison')).toBe('search1');
  expect(url.href).not.toContain('private-password');
 });
+
+it('opens the global comparison even when the source reports total bitrate but no video average',async()=>{
+ const source=structuredClone(snapshot);source.variants[0]!.technical.videoBitrate=null;
+ source.variants[0]!.technical.overallBitrate=10.4e6;source.variants[0]!.technical.width=1920;
+ await handleComparison({action:'comparison.open',query,snapshot:source,keys:['r']},{url:'chrome-extension://qa/sidebar.html'});
+ expect(chrome.tabs.create).toHaveBeenCalledWith({url:'chrome-extension://qa/search.html?comparison=search1'});
+ expect(mocks.start.mock.calls[0]?.[1][0].variant.technical.videoBitrate).toBeNull();
+ expect(mocks.unlock).not.toHaveBeenCalled();
+});

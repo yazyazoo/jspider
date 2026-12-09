@@ -21,3 +21,14 @@ it('keeps reference checks and MediaInfo when a site reread has incomplete metad
  const merged=mergeReference(state,ref.siteId,[fresh])[0]!;
  expect(merged.variant.technical).toEqual(ref.variant.technical);expect(merged.variant.links).toEqual(fresh.variant.links);
 });
+
+it('opens comparison for a readable MediaInfo without average video bitrate',()=>{
+ const source=fixture();
+ source.variants[0]!.technical={...source.variants[0]!.technical,videoBitrate:null,videoBytes:null,width:1920,height:1080,duration:7320,overallBitrate:10.4e6};
+ const refs=createComparisonReference(query,source,['r']);
+ expect(refs).toHaveLength(1);expect(refs[0]!.variant.technical.videoBitrate).toBeNull();
+});
+it('still blocks title-only releases without any readable MediaInfo metrics',()=>{
+ const source=fixture();source.variants[0]!.technical={...parseTechnicalReport(''),resolution:1080};
+ expect(()=>createComparisonReference(query,source,['r'])).toThrow(/Carica prima/);
+});
