@@ -40,7 +40,7 @@ it('stops future unlocks and a new normal search never inherits automatic thanks
  await loaded();(document.querySelector('[data-comparison-stop]') as HTMLButtonElement).click();resolveUnlock(fresh());
  await vi.waitFor(()=>expect(document.querySelector('[data-comparison-progress]')!.textContent).toContain('interrotte'));
  await vi.waitFor(()=>expect((document.getElementById('start-search') as HTMLButtonElement).disabled).toBe(false));
- (document.getElementById('search-form') as HTMLFormElement).requestSubmit();await vi.waitFor(()=>expect(sent.find(m=>m.action==='search.start')).toBeDefined());
+ (document.getElementById('start-search') as HTMLButtonElement).click();await vi.waitFor(()=>expect(sent.find(m=>m.action==='search.start')).toBeDefined());
  expect(location.search).toBe('');expect(document.getElementById('reference-comparison')!.hidden).toBe(true);expect(sent.filter(m=>m.action==='comparison.unlock')).toHaveLength(1);
 });
 it('shows persisted errors as partial and never automatically retries on reload',async()=>{

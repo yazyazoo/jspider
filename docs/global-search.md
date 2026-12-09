@@ -1,5 +1,14 @@
 # Global search (prototype)
 
+## Content validation and search: two phases
+
+**1 · Find and validate the title.** Enter title, year and type, or a full IMDb/TMDB ID or link. **Cerca su IMDb** uses the available IMDb ID; **Cerca su TMDB** looks up title or ID metadata. Enter runs metadata lookup only. Candidates show poster and plot: choose **Valida questo titolo**, or explicitly confirm title and year without a TMDB ID.
+
+**2 · Search Sites, Prowlarr and aMule.** Controls unlock only after validation. Profile, bitrate limit and season belong to this phase; each engine runs only from its own button, including ITA variants. Engines share the confirmed identity without repeating metadata lookup. Editing title, year, type or ID invalidates confirmation; phase-two options do not. Invalid season/bitrate options preserve previous search results and selections.
+
+An ordinary empty or prefilled page never auto-starts engines. **Confronta con altri siti** is an explicit sidebar command: it requires a confirmed title and hands its reference to the comparison page.
+
+
 ## Sites and Prowlarr
 
 Title, year, type, season and ID fields are shared. **Cerca nei siti** updates only the **Siti** collapsible section; **Cerca su Prowlarr** starts and updates only **Prowlarr**. Starting a search opens its own section. Both may stay open. Collapsing preserves results and selections without cancelling the search. Headers retain the searched title/year, progress and errors. Collection-import controls belong only to Sites.

@@ -701,7 +701,7 @@ function renderCreateState(): void {
   element('quick-workflow-retry').hidden = !quickRetry.available;
   input('quick-workflow-resume').disabled = quickRetry.busy;
   element('compare-sites-control').hidden=Boolean(collectionId);
-  input('compare-sites').disabled=createMode.locked||!snapshot||!selectedVariants().length;
+  input('compare-sites').disabled=createMode.locked||!snapshot||!metadata||!selectedVariants().length;
   if(snapshot)seasonFilter.update(collectionId??snapshot.siteId+':'+snapshot.sourceUrl,snapshot.variants,createMode.locked);
   applyCreateModeView(createMode, {
     quickPanel: element('quick-panel'),
@@ -847,7 +847,7 @@ element('global-search').addEventListener('click', () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL('search.html?' + params.toString()) });
 });
 element('compare-sites').addEventListener('click',()=>{
-  if(!snapshot||createMode.locked||collectionId)return;
+  if(!snapshot||!metadata||createMode.locked||collectionId)return;
   const button=input('compare-sites');button.disabled=true;
   const sameTitle=input('title').value.trim()===snapshot.title.trim()&&input('year').value.trim()===snapshot.year&&select('kind').value===snapshot.mediaKind;
   const validated=metadata?.mode==='validated'?metadata:null;

@@ -4,7 +4,7 @@ import html from '../../src/search/search.html?raw';
 import {initializeProwlarrPanel} from '../../src/prowlarr/panel';
 const query={title:'Silo',year:'2023',mediaKind:'tv' as const};
 const rows=[{title:'Silo S01 1080p',indexer:'One',size:1024,seeders:4,publishDate:'',infoUrl:'https://tracker.example/1'},{title:'Silo S02 2160p',indexer:'Two',size:2048,seeders:2,publishDate:'',infoUrl:''}];
-beforeEach(()=>{document.documentElement.innerHTML=html;});
+beforeEach(()=>{document.documentElement.innerHTML=html;(document.getElementById('search-controls') as HTMLFieldSetElement).disabled=false;});
 function setup(search=vi.fn(async()=>rows)) {
  const ports={readQuery:vi.fn(async()=>query),loadConnection:vi.fn(async()=>({prowlarrBaseUrl:'https://prowlarr.example',prowlarrApiKey:'test-key'})),hasAccess:vi.fn(async()=>true),requestAccess:vi.fn(async()=>true),search};
  const controller=initializeProwlarrPanel(document,ports);

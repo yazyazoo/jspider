@@ -7,6 +7,7 @@ let dispose:(()=>void)|undefined;
 afterEach(()=>{dispose?.();dispose=undefined;});
 function setup(allowed=true){
  document.documentElement.innerHTML=markup;
+ (document.getElementById('search-controls') as HTMLFieldSetElement).disabled=false;
  const client={webUiUrl:'https://amule.example/#/search',connect:vi.fn(async()=>{})};
  const ports={readQuery:vi.fn(async()=>({title:'Alien',year:'1979',mediaKind:'movie' as const})),loadConnection:vi.fn(async()=>({amuleBaseUrl:'https://amule.example',amulePassword:'secret'})),hasAccess:vi.fn(async()=>allowed),requestAccess:vi.fn(async()=>true),createClient:vi.fn(()=>client),showWebUi:vi.fn(async(frame:HTMLIFrameElement,url:string,_query:string|null,_signal:AbortSignal)=>{frame.src=url;frame.hidden=false;})};
  dispose=initializeAmulePanel(document,ports).dispose;

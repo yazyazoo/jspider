@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {confirmGlobalTitle} from './helpers/global-title';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import markup from '../src/search/search.html?raw';
 import {parseTechnicalReport} from '../src/domain/technical';
@@ -12,7 +13,7 @@ beforeEach(async()=>{
  const state=(query:GlobalQuery)=>({id:'search1',query,done:true,sites:[{siteId:'titanhd',siteName:'TitanHD',status:'complete',offers:liveOffers}]});
  vi.stubGlobal('chrome',{runtime:{getURL:(p:string)=>'chrome-extension://qa/'+p,sendMessage:vi.fn(async(m:Record<string,any>)=>{sent.push(m);if(m.action==='search.start')return {ok:true,data:state(m.query)};if(m.action==='search.unlock'){liveOffers[3]!.canThank=false;liveOffers.push(offer('S03-4k',3,2160),offer('S03-1080',3,1080));const query=sent.find(x=>x.action==='search.start')!.query;return {ok:true,data:state(query)};}if(m.action==='search.import')return {ok:false,error:{message:'Captured import'}};return {ok:true,data:{}};})},permissions:{contains:async()=>true,request:async()=>true}});
  await import('../src/search/page');(document.getElementById('title') as HTMLInputElement).value='Series';(document.getElementById('year') as HTMLInputElement).value='2025';(document.getElementById('media-kind') as HTMLSelectElement).value='tv';
- (document.getElementById('search-form') as HTMLFormElement).requestSubmit();await vi.waitFor(()=>expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(4));
+ await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();await vi.waitFor(()=>expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(4));
 });
 afterEach(()=>{window.dispatchEvent(new Event('pagehide'));vi.unstubAllGlobals();});
 it('filters ranking, both renderers and final import with one shared season scope',async()=>{
@@ -46,7 +47,7 @@ it('preserves eligible manual choices on filtering/unlock and resets all seasons
  await vi.waitFor(()=>expect(document.querySelectorAll('#season-filter input')).toHaveLength(3));
  expect(document.querySelectorAll('.offer-checkbox:checked')).toHaveLength(1);
  expect(document.querySelector<HTMLInputElement>('[data-offer-id="S02-1080"] input')!.checked).toBe(true);
- (document.getElementById('search-form') as HTMLFormElement).requestSubmit();
+ (document.getElementById('start-search') as HTMLButtonElement).click();
  await vi.waitFor(()=>expect(document.querySelectorAll('#season-filter input:checked')).toHaveLength(3));
  expect(document.querySelectorAll('.offer-checkbox:checked')).toHaveLength(6);
 });

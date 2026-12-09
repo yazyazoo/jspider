@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {confirmGlobalTitle} from './helpers/global-title';
 import {parseTechnicalReport} from '../src/domain/technical';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import html from '../src/search/search.html?raw';
@@ -22,7 +23,7 @@ it('keeps both searches independent and scopes collection controls inside Sites'
  expect(sites.contains(document.getElementById('import-selected'))).toBe(true);
  expect(prowlarr.contains(document.getElementById('import-selected'))).toBe(false);
  (document.getElementById('title') as HTMLInputElement).value='Silo';(document.getElementById('year') as HTMLInputElement).value='2023';
- document.getElementById('search-form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+ await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();
  await vi.waitFor(()=>expect(document.getElementById('search-status')!.textContent).toContain('terminata'));
  expect(sites.open).toBe(true);expect(prowlarr.open).toBe(false);expect(fetch).not.toHaveBeenCalled();
  document.getElementById('sites')!.innerHTML='<label><input id="preserved" type="checkbox" checked>Versione conservata</label>';
@@ -32,31 +33,20 @@ it('keeps both searches independent and scopes collection controls inside Sites'
  expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(1);
  expect(prowlarr.open).toBe(true);expect(document.getElementById('sites-query')!.textContent).toContain('Silo (2023)');
 });
-it('runs only site search for the existing seeded-page auto-start',async()=>{
+it('prefills a normal page without starting any motor',async()=>{
  history.replaceState(null,'','/?title=Silo&year=2023&mediaKind=tv');await import('../src/search/page');
- await vi.waitFor(()=>expect(send.mock.calls.some(([m])=>m.action==='search.start')).toBe(true));expect(fetch).not.toHaveBeenCalled();
+ expect(send).not.toHaveBeenCalled();expect(fetch).not.toHaveBeenCalled();
 });
 
 it('preserves previous site results when a new manual query is invalid',async()=>{
  await import('../src/search/page');(document.getElementById('title') as HTMLInputElement).value='Silo';
- document.getElementById('search-form')!.dispatchEvent(new Event('submit',{cancelable:true}));
+ await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();
  await vi.waitFor(()=>expect(document.getElementById('search-status')!.textContent).toContain('terminata'));
  document.getElementById('sites')!.innerHTML='<p id="retained">Keep results</p>';
- (document.getElementById('title') as HTMLInputElement).value='';document.getElementById('search-form')!.dispatchEvent(new Event('submit',{cancelable:true}));
+ (document.getElementById('title') as HTMLInputElement).value='';document.getElementById('title')!.dispatchEvent(new Event('input'));
  await Promise.resolve();expect(document.getElementById('retained')).not.toBeNull();
  expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(1);
 });
-it('does not reuse the seeded article IMDb after resolving and clearing another explicit ID',async()=>{
- history.replaceState(null,'','/?sourceImdbId=tt0078748');await import('../src/search/page');
- send.mockImplementation(async(message:Record<string,unknown>)=>message.action==='tmdb.search'?{ok:true,data:{candidates:[{id:125988,title:'Silo',year:'2023',mediaKind:'tv',imdbUrl:'https://www.imdb.com/title/tt14688458/'}]}}:{ok:true,data:{id:'s',query:message.query,done:true,sites:[]}});
- const id=document.getElementById('media-id') as HTMLInputElement;id.value='tt14688458';
- document.getElementById('search-form')!.dispatchEvent(new Event('submit',{cancelable:true}));
- await vi.waitFor(()=>expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(1));
- id.value='';document.getElementById('search-form')!.dispatchEvent(new Event('submit',{cancelable:true}));
- await vi.waitFor(()=>expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(2));
- expect(send.mock.calls.filter(([m])=>m.action==='search.start').at(-1)?.[0].query).not.toHaveProperty('imdbId');
-});
-
 it('preserves real offer selections through Prowlarr filtering and independent cancellations, then imports the same IDs',async()=>{
  const offers=['a','b'].map((id,index)=>({id,siteId:'titanhd',siteName:'TitanHD',articleUrl:'https://titanhd.space/catalogo/'+(index+1),sourceKey:id,
  snapshot:{title:'Silo',year:'2023',mediaKind:'tv',imdbId:''},host:'available',variant:{key:id,packageName:'Silo 1080p '+id,password:'',links:['https://terabytez.org/'+id+'/Silo.rar'],linksLoaded:true,technical:parseTechnicalReport('','1080p H264')}}));
@@ -71,7 +61,7 @@ it('preserves real offer selections through Prowlarr filtering and independent c
  let resolve!:(value:Response)=>void;let signal!:AbortSignal;
  vi.stubGlobal('fetch',vi.fn((request:Request)=>{signal=request.signal;return new Promise<Response>((done,reject)=>{resolve=done;signal.addEventListener('abort',()=>reject(new DOMException('abort','AbortError')));});}));
  await import('../src/search/page');(document.getElementById('title') as HTMLInputElement).value='Silo';
- (document.getElementById('media-kind') as HTMLSelectElement).value='tv';document.getElementById('search-form')!.dispatchEvent(new Event('submit',{cancelable:true}));
+ (document.getElementById('media-kind') as HTMLSelectElement).value='tv';await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();
  await vi.waitFor(()=>expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(2));
  while(document.querySelector('.offer-checkbox:checked')) (document.querySelector('.offer-checkbox:checked') as HTMLInputElement).click();
  (document.querySelector('[data-offer-id="b"] .offer-checkbox') as HTMLInputElement).click();
@@ -88,7 +78,19 @@ it('preserves real offer selections through Prowlarr filtering and independent c
 
 it('starts with season empty even when the source article has a season hint',async()=>{
  history.replaceState(null,'','/?title=Silo&year=2023&mediaKind=tv&season=1');await import('../src/search/page');
- await vi.waitFor(()=>expect(send.mock.calls.some(([m])=>m.action==='search.start')).toBe(true));
+ expect(send).not.toHaveBeenCalled();await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();await vi.waitFor(()=>expect(send.mock.calls.some(([m])=>m.action==='search.start')).toBe(true));
  expect((document.getElementById('season') as HTMLInputElement).value).toBe('');
  expect(send.mock.calls.find(([m])=>m.action==='search.start')?.[0].query).not.toHaveProperty('season');
+});
+
+it.each([['season','S00'],['limit','-1']])('preserves the current site search when %s is invalid',async(field,value)=>{
+ send.mockImplementation(async(message:Record<string,any>)=>message.action==='search.start'?{ok:true,data:{id:'old',query:message.query,done:false,sites:[]}}:{ok:true,data:{}});
+ await import('../src/search/page');(document.getElementById('title') as HTMLInputElement).value='Silo';await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();
+ await vi.waitFor(()=>expect(send.mock.calls.some(([m])=>m.action==='search.start')).toBe(true));
+ await vi.waitFor(()=>expect((document.getElementById('start-search') as HTMLButtonElement).disabled).toBe(false));
+ document.getElementById('sites')!.innerHTML='<p id="retained-options">Keep current results</p>';
+ (document.getElementById(field!) as HTMLInputElement).value=value!;(document.getElementById('start-search') as HTMLButtonElement).click();
+ await vi.waitFor(()=>expect(document.getElementById('page-error')!.textContent).not.toBe(''));
+ expect(document.getElementById('retained-options')).not.toBeNull();
+ expect(send.mock.calls.some(([m])=>m.action==='search.cancel')).toBe(false);expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(1);
 });

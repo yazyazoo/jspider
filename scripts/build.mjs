@@ -76,6 +76,7 @@ await Promise.all([
   copyFile(resolve(root, 'config.example.json'), resolve(output, 'config.example.json')),
   copyFile(resolve(root, 'src/sidebar/sidebar.html'), resolve(output, 'sidebar.html')),
   copyFile(resolve(root, 'src/sidebar/sidebar.css'), resolve(output, 'sidebar.css')),
+  copyFile(resolve(root, 'src/ui/media-candidate.css'), resolve(output, 'media-candidate.css')),
   copyFile(resolve(root, 'src/log-directory/log-directory.html'), resolve(output, 'log-directory.html')),
   copyFile(resolve(root, 'src/log-directory/log-directory.css'), resolve(output, 'log-directory.css')),
   copyFile(resolve(root, 'vendor/taskflow-ui/taskflow-ui.es.js'), resolve(output, 'taskflow-ui.es.js')),

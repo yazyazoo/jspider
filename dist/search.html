@@ -5,28 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ricerca globale · JSpider</title>
   <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="media-candidate.css">
   <script type="module" src="search.js"></script>
   <link rel="stylesheet" href="season-filter.css">
 </head>
 <body>
   <header class="page-header">
     <div><span class="eyebrow">JSPIDER <span class="dot">●</span></span><h1>Ricerca globale</h1></div>
-    <p class="muted">Confronta le versioni di tutti i siti, poi continua nella raccolta.</p>
+    <p class="muted">Convalida il titolo, poi cerca sui siti, Prowlarr e aMule.</p>
   </header>
   <main>
-    <form id="search-form" novalidate class="search-panel" aria-label="Ricerca su tutti i siti">
-      <div class="query-fields">
-        <label class="title-field">Titolo<input id="title" name="title" required maxlength="200" autocomplete="off" placeholder="Titolo del film o della serie"></label>
-        <label>Anno<input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}|" maxlength="4" placeholder="Qualsiasi"></label>
-        <label>Tipo<select id="media-kind" name="mediaKind"><option value="movie">Film</option><option value="tv">Serie TV</option></select></label>
-        <label>Stagione<input id="season" name="season" type="text" pattern="(?:[sS])?0*[1-9][0-9]*" maxlength="8" autocomplete="off" placeholder="Tutte (es. S01)"></label>
+    <section id="title-validation" class="search-panel validation-phase" aria-labelledby="validation-heading">
+      <h2 id="validation-heading" class="phase-heading"><span class="phase-step">1</span>Trova e convalida il titolo</h2>
+      <form id="search-form" novalidate aria-label="Convalida del contenuto">
+        <div class="query-fields validation-fields">
+          <label class="title-field">Titolo<input id="title" name="title" required maxlength="200" autocomplete="off" placeholder="Titolo del film o della serie"></label>
+          <label>Anno<input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}|" maxlength="4" placeholder="Qualsiasi"></label>
+          <label>Tipo<select id="media-kind" name="mediaKind"><option value="movie">Film</option><option value="tv">Serie TV</option></select></label>
+        </div>
+        <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" name="identifier" maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo" title="Accetta ID o link IMDb/TMDB, anche senza titolo e anno."></label><div class="metadata-buttons"><button type="button" class="secondary" id="imdb-search">Cerca su IMDb</button><button type="submit" id="tmdb-search">Cerca su TMDB</button></div></div>
+      </form>
+      <p id="title-status" class="muted small" role="status" aria-live="polite"></p>
+      <div id="title-results"></div>
+    </section>
+    <section id="search-phase" class="search-phase" aria-labelledby="engines-heading">
+      <div class="search-panel">
+        <h2 id="engines-heading" class="phase-heading"><span class="phase-step">2</span>Cerca sui siti, Prowlarr e aMule</h2>
+        <p id="engines-state" class="muted small">Convalida il titolo nella fase 1 per abilitare le ricerche.</p>
+        <fieldset id="search-controls" disabled>
+          <div class="option-fields">
+            <label>Profilo<select id="profile" name="profile"><option value="4k1080">4K + 1080p</option><option value="manual">Scelta manuale</option></select></label>
+            <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
+            <label>Stagione<input id="season" name="season" type="text" pattern="(?:[sS])?0*[1-9][0-9]*" maxlength="8" autocomplete="off" placeholder="Tutte (es. S01)"></label>
+          </div>
+          <div class="actions engine-buttons"><button type="button" id="start-search">Cerca nei siti</button><button type="button" id="search-prowlarr">Cerca su Prowlarr</button><button type="button" id="search-prowlarr-ita" class="secondary">Cerca su Prowlarr ITA</button><button type="button" id="search-amule">Cerca su aMule</button><button type="button" id="search-amule-ita" class="secondary">Cerca su aMule ITA</button></div>
+        </fieldset>
       </div>
-      <div class="option-fields">
-        <label>Profilo<select id="profile" name="profile"><option value="4k1080">4K + 1080p</option><option value="manual">Scelta manuale</option></select></label>
-        <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
-      </div>
-      <div class="actions metadata-search"><label class="identifier-field">ID IMDb / TMDB<input id="media-id" title="Incolla un ID o un link IMDb/TMDB. Per un numero TMDB scegli Film o Serie TV; un link completo determina il tipo." name="identifier" maxlength="2048" autocomplete="off" placeholder="tt1234567, ID TMDB o link completo"></label><div class="metadata-buttons"><button type="submit" id="start-search">Cerca nei siti</button><button type="button" id="search-prowlarr">Cerca su Prowlarr</button><button type="button" id="search-prowlarr-ita" class="secondary" title="Cerca titolo anno con ita su Prowlarr">Cerca su Prowlarr ITA</button><button type="button" id="search-amule">Cerca su aMule</button><button type="button" id="search-amule-ita" class="secondary" title="Cerca titolo anno con ita su tutte le reti aMule">Cerca su aMule ITA</button></div></div>
-    </form>
+      <div id="engine-results" inert>
     <details id="sites-results" class="source-spoiler">
       <summary><strong>Siti</strong><span id="sites-query">Ricerca non ancora avviata</span><span id="search-status" class="source-state" role="status" aria-live="polite"></span></summary>
       <div class="source-content">
@@ -83,6 +98,8 @@
         <iframe id="amule-frame" title="WebUI originale aMule" class="amule-frame" referrerpolicy="no-referrer" hidden></iframe>
       </div>
     </details>
+      </div>
+    </section>
   </main>
 </body>
 </html>

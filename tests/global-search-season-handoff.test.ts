@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {confirmGlobalTitle} from './helpers/global-title';
 import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 import markup from '../src/search/search.html?raw';
 import type {GlobalOffer,GlobalQuery,GlobalSearchState} from '../src/search/contracts';
@@ -21,6 +22,7 @@ afterEach(()=>{window.dispatchEvent(new Event('pagehide'));vi.unstubAllGlobals()
 async function boot(mode:'normal'|'comparison'){
  comparison=mode==='comparison';const params=new URLSearchParams(comparison?{comparison:'search1'}:{title:'Series',year:'2025',mediaKind:'tv'});
  params.set('seasonExclusions',JSON.stringify([1]));history.replaceState(null,'','?'+params);await import('../src/search/page');
+ if(!comparison){await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();}
  await vi.waitFor(()=>expect(document.querySelectorAll('#season-filter input')).toHaveLength(2));
 }
 it.each(['normal','comparison'] as const)('restores sidebar season flags in %s search and keeps them after article unlock/import',async mode=>{
@@ -33,7 +35,8 @@ it.each(['normal','comparison'] as const)('restores sidebar season flags in %s s
 });
 it('resets inherited sidebar exclusions only when a new search is explicitly launched',async()=>{
  await boot('normal');expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(2);
- (document.getElementById('search-form') as HTMLFormElement).requestSubmit();await vi.waitFor(()=>expect(sent.filter(m=>m.action==='search.start')).toHaveLength(2));
+ (document.getElementById('start-search') as HTMLButtonElement).click();await vi.waitFor(()=>expect(sent.filter(m=>m.action==='search.start')).toHaveLength(2));
+ await vi.waitFor(()=>expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(4));
  expect(document.querySelectorAll('#season-filter input:checked')).toHaveLength(2);expect(document.querySelectorAll('.offer-checkbox')).toHaveLength(4);
 });
 

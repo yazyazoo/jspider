@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {confirmGlobalTitle} from './helpers/global-title';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import markup from '../src/search/search.html?raw';
 import config from '../src/search/config.json';
@@ -172,7 +173,8 @@ describe('global search page behavior', () => {
   }
   async function submit(title: string): Promise<void> {
     get<HTMLInputElement>('title').value = title;
-    get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await confirmGlobalTitle();
+    get<HTMLButtonElement>('start-search').click();
     await Promise.resolve();
     await Promise.resolve();
   }
@@ -267,84 +269,6 @@ describe('global search page behavior', () => {
     expect(get('selection-mode').textContent).toContain('aggiornate');
   });
 
-
-  it.each(['tt1234567','https://www.themoviedb.org/tv/42-title'])('resolves %s without requiring title/year before searching sites',async(identifier)=>{
-    const candidate={id:42,title:'Resolved series',year:'2025',mediaKind:'tv',overview:'Plot',poster:'',voteAverage:null,voteCount:0,url:'https://www.themoviedb.org/tv/42',imdbUrl:'https://www.imdb.com/title/tt1234567/'};
-    send.mockImplementation(async(request:{action:string})=>({ok:true,data:request.action==='tmdb.search'
-      ?{method:'imdb',candidates:[candidate]}:result('Resolved series',[],true)}));
-    await loadPage();
-    get<HTMLInputElement>('media-id').value=identifier;get('media-id').dispatchEvent(new Event('input'));
-    get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send.mock.calls.map(call=>call[0].action)).toEqual(['tmdb.search','search.start']);
-    expect(send.mock.calls[0]?.[0]).toMatchObject({input:{identifier,title:'',year:''}});
-    expect(send.mock.calls[1]?.[0]).toMatchObject({query:{title:'Resolved series',year:'2025',mediaKind:'tv',imdbId:'tt1234567'}});
-    expect([get<HTMLInputElement>('title').value,get<HTMLInputElement>('year').value,get<HTMLSelectElement>('media-kind').value]).toEqual(['Resolved series','2025','tv']);
-  });
-  it('does not contact sites when an ID lookup fails',async()=>{
-    send.mockResolvedValue({ok:false,error:{message:'ID non trovato'}});
-    await loadPage();get<HTMLInputElement>('media-id').value='tt1234567';
-    get('media-id').dispatchEvent(new Event('input'));get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send.mock.calls.map(call=>call[0].action)).toEqual(['tmdb.search']);
-    expect(get('page-error').textContent).toBe('ID non trovato');
-  });
-
-  it.each(['media-id', 'title', 'year', 'media-kind'])('discards a late ID lookup after editing %s', async field => {
-    let finish!: (value: unknown) => void;
-    send.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-    await loadPage();
-    get<HTMLInputElement>('media-id').value = 'tt1234567';
-    get('media-id').dispatchEvent(new Event('input'));
-    get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    get<HTMLInputElement>(field).value = field === 'media-kind' ? 'tv' : 'edited';
-    get(field).dispatchEvent(new Event('input'));
-    finish({ ok: true, data: { method: 'imdb', candidates: [{ id: 42, title: 'Old response', year: '2025', mediaKind: 'movie', imdbUrl: '' }] } });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send.mock.calls.map(call => call[0].action)).toEqual(['tmdb.search']);
-    expect(get('page-error').textContent).toContain('Dati modificati');
-    expect(get<HTMLInputElement>('title').value).not.toBe('Old response');
-    expect(get<HTMLButtonElement>('start-search').disabled).toBe(false);
-  });
-
-  it('rejects malformed links before any request and retains normal title-only validation', async () => {
-    await loadPage();
-    get<HTMLInputElement>('media-id').value = 'https://other.example/movie/42';
-    get('media-id').dispatchEvent(new Event('input'));
-    get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send).not.toHaveBeenCalled();
-    expect(get('page-error').textContent).toContain('Inserisci un ID');
-    get<HTMLInputElement>('media-id').value = '';
-    get('media-id').dispatchEvent(new Event('input'));
-    get<HTMLFormElement>('search-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('automatically resolves a full ID link passed without a title from the sidebar', async () => {
-    window.history.replaceState(null, '', '/?identifier=' + encodeURIComponent('https://www.themoviedb.org/movie/348-alien'));
-    send.mockImplementation(async (request: { action: string }) => ({ ok: true, data: request.action === 'tmdb.search'
-      ? { method: 'tmdb', candidates: [{ id: 348, title: 'Alien', year: '1979', mediaKind: 'movie', imdbUrl: 'https://www.imdb.com/title/tt0078748/' }] }
-      : result('Alien', [], true) }));
-    await loadPage();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send.mock.calls.map(call => call[0].action)).toEqual(['tmdb.search', 'search.start']);
-    expect(send.mock.calls[1]?.[0]).toMatchObject({ query: { title: 'Alien', year: '1979', imdbId: 'tt0078748' } });
-  });
-
-  it('keeps the page-derived IMDb as a title-search filter without making it an explicit ID lookup', async () => {
-    window.history.replaceState(null, '', '/?title=Alien&year=1979&sourceImdbId=tt0078748');
-    send.mockResolvedValue({ ok: true, data: result('Alien', [], true) });
-    await loadPage();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(send.mock.calls.map(call => call[0].action)).toEqual(['search.start']);
-    expect(send.mock.calls[0]?.[0]).toMatchObject({ query: { title: 'Alien', imdbId: 'tt0078748' } });
-    expect(get<HTMLInputElement>('media-id').value).toBe('');
-    get<HTMLInputElement>('title').value = 'New title';
-    get('title').dispatchEvent(new Event('input'));
-    await submit('New title');
-    expect(send.mock.calls.at(-1)?.[0].query).not.toHaveProperty('imdbId');
-  });
 
   it('shows thanks failures inside the original card and permits retry', async () => {
     const hidden = { ...offer('a:hidden'), host: 'locked' as const, metadataLocked: true, canThank: true };

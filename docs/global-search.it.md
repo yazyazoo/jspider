@@ -1,12 +1,21 @@
 # Ricerca globale (prototipo)
 
+## Convalida del contenuto e ricerca: due fasi
+
+**1 · Trova e convalida il titolo.** Inserisci titolo, anno e tipo oppure un ID/link completo IMDb/TMDB. **Cerca su IMDb** usa l’ID disponibile; **Cerca su TMDB** cerca i metadati per titolo o ID. Invio avvia soltanto questa ricerca metadati. I candidati mostrano locandina e trama: scegli **Valida questo titolo**, oppure conferma esplicitamente titolo e anno senza TMDB ID.
+
+**2 · Cerca sui siti, Prowlarr e aMule.** Si abilita solo dopo la convalida. Profilo, limite bitrate e stagione appartengono a questa fase; ogni motore parte soltanto dal proprio pulsante, comprese le varianti ITA. I motori condividono l’identità convalidata senza ripetere il lookup. Cambiare titolo, anno, tipo o ID annulla la convalida; modificare le opzioni della fase 2 la conserva. Una stagione o un limite non validi non cancellano la ricerca o le selezioni precedenti.
+
+La pagina normale aperta vuota o precompilata non avvia ricerche automaticamente. **Confronta con altri siti** è un comando esplicito dalla sidebar: richiede prima il titolo convalidato e trasferisce il suo riferimento alla pagina di confronto.
+
+
 ## Siti e Prowlarr
 
-I campi titolo, anno, tipo, stagione e ID sono comuni. **Cerca nei siti** aggiorna soltanto lo spoiler **Siti**; **Cerca su Prowlarr** avvia e aggiorna soltanto **Prowlarr**. Ogni ricerca apre il proprio spoiler. Puoi lasciarli aperti entrambi: chiuderli conserva risultati e selezioni, senza interrompere le ricerche. Titolo/anno cercati, avanzamento ed eventuali errori restano leggibili nelle intestazioni. I comandi per importare nella raccolta appartengono solo ai Siti.
+Il titolo convalidato è condiviso dai tre motori; stagione, profilo e limite si impostano nella fase 2. **Cerca nei siti** aggiorna soltanto lo spoiler **Siti**; **Cerca su Prowlarr** avvia e aggiorna soltanto **Prowlarr**. Ogni ricerca apre il proprio spoiler. Puoi lasciarli aperti entrambi: chiuderli conserva risultati e selezioni, senza interrompere le ricerche. Titolo/anno cercati, avanzamento ed eventuali errori restano leggibili nelle intestazioni. I comandi per importare nella raccolta appartengono solo ai Siti.
 
 Configura URL e API key nella sezione Prowlarr delle impostazioni. Al primo uso compare **Autorizza e cerca**: premilo per concedere a Chromium accesso al solo server configurato. Sono supportati server HTTPS e HTTP su localhost/127.0.0.1; per server remoti usa HTTPS. Prowlarr viene interrogato via API nella pagina estensione, senza iframe e senza dipendere dal Local Bridge. Non viene interrogato all’apertura della pagina o quando premi Cerca nei siti.
 
-Gli ID/link IMDb e TMDB vengono prima risolti con TMDB. Prowlarr riceve sempre il testo **titolo anno**, senza parentesi, sia per film sia per serie. **Stagione** parte vuoto, anche arrivando da un articolo: lascia vuoto per tutte le stagioni oppure inserisci **S01** o **1** per aggiungere S01 alla query. **Cerca su Prowlarr ITA**, accanto a Cerca su Prowlarr, avvia soltanto quella ricerca aggiungendo **ita** in fondo: titolo anno ita, oppure titolo anno S01 ita. Il titolo nei campi comuni resta invariato; il pulsante normale non conserva ITA. Nell’intestazione dello spoiler si vede il testo esatto inviato. La richiesta è limitata alla categoria video Movies o TV.
+Gli ID/link IMDb e TMDB vengono risolti e convalidati nella fase 1. Prowlarr riceve sempre il testo **titolo anno**, senza parentesi, sia per film sia per serie. **Stagione** parte vuoto, anche arrivando da un articolo: lascia vuoto per tutte le stagioni oppure inserisci **S01** o **1** per aggiungere S01 alla query. **Cerca su Prowlarr ITA**, accanto a Cerca su Prowlarr, avvia soltanto quella ricerca aggiungendo **ita** in fondo: titolo anno ita, oppure titolo anno S01 ita. Il titolo nei campi comuni resta invariato; il pulsante normale non conserva ITA. Nell’intestazione dello spoiler si vede il testo esatto inviato. La richiesta è limitata alla categoria video Movies o TV.
 
 La tabella Prowlarr mostra nome completo, indexer, dimensione, seeders e data quando presenti. Il titolo apre la pagina del tracker in una nuova scheda quando disponibile. **Filtra risultati…** filtra immediatamente i nomi già ricevuti, senza distinguere maiuscole/minuscole: ad esempio S01 o HEVC. Il contatore indica visibili/totali. **Svuota filtro** ripristina tutta la tabella. Il filtro non viene salvato e riparte vuoto alla ricerca successiva. La tabella usa l’intestazione fissa e scorrimento interno; gli errori di rete/autenticazione sono distinti dai risultati vuoti. **Interrompi ricerca Prowlarr** annulla soltanto quel ramo.
 

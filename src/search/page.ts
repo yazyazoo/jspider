@@ -16,7 +16,7 @@ import type { AmuleConnection } from '../amule/contracts';
 import { initializeProwlarrPanel } from '../prowlarr/panel';
 import { hasProwlarrAccess, requestProwlarrAccess } from '../prowlarr/permissions';
 import type { ProwlarrConnection } from '../prowlarr/contracts';
-import { createMediaIdField } from '../ui/media-id-field';
+import { initializeTitleValidation } from './title-validation';
 import type { TmdbSearchResult } from '../domain/tmdb';
 import { installSearchDiagnostics } from './diagnostics';
 import { renderSearchResults } from './results';
@@ -39,7 +39,6 @@ const element = <T extends HTMLElement>(id: string) => {
   if (!result) throw new Error(`Elemento mancante: ${id}`);
   return result as T;
 };
-const form = element<HTMLFormElement>('search-form');
 const title = element<HTMLInputElement>('title');
 const year = element<HTMLInputElement>('year');
 const mediaKind = element<HTMLSelectElement>('media-kind');
@@ -47,7 +46,6 @@ const season = element<HTMLInputElement>('season');
 const profile = element<HTMLSelectElement>('profile');
 const limit = element<HTMLInputElement>('limit');
 const identifier = element<HTMLInputElement>('media-id');
-const mediaId = createMediaIdField({ form, title, year, kind: mediaKind, identifier });
 let sourceImdbId = '';
 const start = element<HTMLButtonElement>('start-search');
 const cancel = element<HTMLButtonElement>('cancel-search');
@@ -123,11 +121,12 @@ function showError(message: string): void {
   error.hidden = !message;
 }
 
-const readQuery = () => {
-  const explicit = Boolean(identifier.value.trim());
-  const result = readSearchQuery(document, input => background<TmdbSearchResult>('tmdb.search', {input}), sourceImdbId);
-  return explicit ? result.then(query => { sourceImdbId = ''; return query; }) : result;
-};
+const titleValidation = initializeTitleValidation(document, {
+ lookup: input => background<TmdbSearchResult>('tmdb.search', {input}),
+ sourceImdbId: () => sourceImdbId,
+ changed: () => render(),
+});
+const readQuery = async () => readSearchQuery(document, titleValidation.identity());
 const prowlarrPanel = initializeProwlarrPanel(document, {
   readQuery,
   loadConnection: () => background<ProwlarrConnection>('settings.get', {}),
@@ -163,10 +162,13 @@ function render(): void {
   renderComparisonPanel(comparisonRoot,state,comparison,Boolean(unlocking)||importing);
   if (ranking) selection = reconcileGlobalSelection(selection, offers, ranking);
   const selected = new Set(selection?.selectedIds ?? []);
-  start.disabled = starting || importing || Boolean(unlocking);
+  element<HTMLFieldSetElement>('search-controls').disabled = !titleValidation.valid;
+  element('engine-results').inert = !titleValidation.valid;
+  element('engines-state').textContent = titleValidation.valid ? 'Titolo convalidato. Avvia il motore desiderato con il suo pulsante.' : 'Convalida il titolo nella fase 1 per abilitare le ricerche.';
+  start.disabled = !titleValidation.valid || starting || importing || Boolean(unlocking);
   cancel.disabled = !state || state.done || interrupted || importing || Boolean(unlocking);
   reset.disabled = !ranking || !selection?.manuallyAdjusted || importing;
-  importButton.disabled = !selected.size || importing || starting || Boolean(unlocking);
+  importButton.disabled = !titleValidation.valid || !selected.size || importing || starting || Boolean(unlocking);
   importButton.textContent = importing ? 'Importazione in corso…' : 'Importa nella raccolta';
   const visibleIds=new Set(filterDisplayOffers(offers,display).map(offer=>offer.id));
   const hidden=[...selected].filter(id=>!visibleIds.has(id)).length;
@@ -201,7 +203,7 @@ function render(): void {
   element('empty-results').textContent=noSeasons?'Nessuna versione nelle stagioni selezionate.':'Nessuna versione trovata per questa ricerca.';
   if(noSeasons)element('empty-results').hidden=false;
   const signature = JSON.stringify([comparison,scopedSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
-  if (signature === renderedSites){if(!unlocking&&!starting&&!importing)comparisonQueue.update(scopedComparison);return;}
+  if (signature === renderedSites){if(!unlocking&&!starting&&!importing)comparisonQueue.update(titleValidation.valid?scopedComparison:null);return;}
   renderedSites = signature;
   if (ranking) renderSearchResults(document, sites, {
     ...(comparison?{comparisonMarks:comparison.marks}:{}),
@@ -209,11 +211,11 @@ function render(): void {
     onToggle(id, checked) { selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, scopedOffers(), id, checked); render(); },
   });
   else sites.replaceChildren();
-  if(!unlocking&&!starting&&!importing)comparisonQueue.update(scopedComparison);
+  if(!unlocking&&!starting&&!importing)comparisonQueue.update(titleValidation.valid?scopedComparison:null);
 }
 
 async function unlockArticle(offerId: string): Promise<void> {
-  if (!state || unlocking || importing || starting) return;
+  if (!titleValidation.valid || !state || unlocking || importing || starting) return;
   const id = state.id;
   const token = ++generation;
   clearTimeout(timer);
@@ -255,11 +257,11 @@ function schedulePoll(token: number): void {
   }, config.pollIntervalMs);
 }
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  mediaId.sync();
-  if (importing || unlocking || starting) return;
-  if (!identifier.value.trim() && (!form.reportValidity() || !title.value.trim())) return;
+start.addEventListener('click', async () => {
+  if (!titleValidation.valid || importing || unlocking || starting) return;
+  let query:ReturnType<typeof readSearchQuery>;
+  try { query=readSearchQuery(document,titleValidation.identity()); }
+  catch(cause){sitesSpoiler.open=true;showError(cause instanceof Error?cause.message:String(cause));return;}
   const oldId = state && (!state.done||state.comparison) ? state.id : null;
   comparisonQueue.dispose();
   const inheritedExclusions=initialSeasonExclusions;initialSeasonExclusions=[];
@@ -277,7 +279,6 @@ form.addEventListener('submit', async event => {
   status.textContent = identifier.value.trim() ? 'Risoluzione ID IMDb / TMDB…' : 'Avvio ricerca…';
   if (oldId) void background('search.cancel', { id: oldId }).catch(() => undefined);
   try {
-    const query = await readQuery();
     if (token !== generation) return;
     sitesCaption.textContent = query.title + (query.year ? ' (' + query.year + ')' : '');
     const result = await background<GlobalSearchState>('search.start', { query });
@@ -321,7 +322,7 @@ for (const control of [viewControl, columnControl]) control.addEventListener('ch
 });
 reset.addEventListener('click', () => { selection = null; render(); });
 importButton.addEventListener('click', async () => {
-  if (!state || !selection?.selectedIds.length || importing || unlocking) return;
+  if (!titleValidation.valid || !state || !selection?.selectedIds.length || importing || unlocking) return;
   const id = state.id;
   const allowed=new Set(scopedOffers().map(offer=>offer.id));
   const offerIds = selection.selectedIds.filter(id=>allowed.has(id));
@@ -360,13 +361,11 @@ const initialLimit = Number(params.get('limitMbps'));
 if (Number.isFinite(initialLimit) && initialLimit >= 0) limit.value = String(initialLimit);
 identifier.value = params.get('identifier') ?? params.get('imdbId') ?? '';
 sourceImdbId = /^tt\d{5,12}$/.test(params.get('sourceImdbId') ?? '') ? params.get('sourceImdbId')! : '';
-const seededImdb = params.has('identifier') ? '' : identifier.value;
-for (const field of [title, year, mediaKind]) field.addEventListener('input', () => {
+for (const field of [title, year, mediaKind, identifier]) field.addEventListener('input', () => {
   sourceImdbId = '';
-  if (seededImdb && identifier.value === seededImdb) { identifier.value = ''; mediaId.sync(); }
 });
-mediaId.sync();
-window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); prowlarrPanel.dispose(); amulePanel.dispose(); });
+titleValidation.sync();
+window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); });
 installSearchDiagnostics(() => state);
 render();
 const comparisonId=params.get('comparison');
@@ -377,8 +376,8 @@ if(!validSeasonSeed){starting=false;}else if(comparisonId){
   if(!result?.comparison)throw new Error('Confronto scaduto: riaprilo dalla sidebar.');
   seasonFilter.restore(result.id,initialSeasonExclusions);initialSeasonExclusions=[];
   state=result;starting=false;const query=result.query;
-  title.value=query.title;year.value=query.year;mediaKind.value=query.mediaKind;profile.value=query.profile;limit.value=String(query.limitMbps);sourceImdbId=query.imdbId??'';mediaId.sync();
+  title.value=query.title;year.value=query.year;mediaKind.value=query.mediaKind;profile.value=query.profile;limit.value=String(query.limitMbps);sourceImdbId=query.imdbId??'';titleValidation.acceptReference(query);
   selection={selectedIds:result.comparison.reference.filter(isOfferSelectable).map(ref=>ref.id),manuallyAdjusted:true};sitesSpoiler.open=true;
   render();schedulePoll(generation);
  }).catch(cause=>{if(token!==generation)return;starting=false;showError(cause.message);render();});
-}else if (title.value.trim() || identifier.value.trim()) form.requestSubmit();
+}

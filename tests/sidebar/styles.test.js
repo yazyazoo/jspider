@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../../src/sidebar/sidebar.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/sidebar/sidebar.css', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../../src/ui/media-candidate.css', import.meta.url), 'utf8');
 
 describe('responsive sidebar layout', () => {
   it('reserves a compact minimum height for the Emby status', () => {

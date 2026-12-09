@@ -185,3 +185,16 @@ h1, h2, #search-status { overflow-wrap:anywhere; }
 .comparison-mark[data-comparison="Attuale"] { border-color:var(--accent); color:var(--accent); }
 .comparison-mark[data-comparison="Migliore dell’attuale"] { border-color:var(--recommend-border); color:var(--recommend-border); }
 .reference-comparison .actions { flex-wrap:wrap; }
+
+.validation-phase { margin-bottom:22px; }
+.validated-phase { border-color:var(--accent); }
+.phase-heading { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+.phase-step { display:inline-grid; place-items:center; flex:none; width:27px; height:27px; border:1px solid var(--accent); border-radius:50%; color:var(--accent); font-size:14px; }
+.validation-fields { grid-template-columns:minmax(220px,3fr) minmax(90px,1fr) minmax(130px,1fr); }
+#search-form > .metadata-search { margin-top:16px; }
+#search-controls { min-width:0; margin:0; padding:0; border:0; }
+#search-controls:disabled { opacity:.55; }
+#search-controls .option-fields { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:12px; }
+.engine-buttons { margin-top:16px; }
+#engine-results[inert] { opacity:.55; }
+@media (max-width:719px) { .validation-fields, #search-controls .option-fields { grid-template-columns:minmax(0,1fr); } .validation-fields .title-field { grid-column:auto; } }

@@ -1,0 +1,74 @@
+import {renderCandidateCards} from '../sidebar/candidates';
+import {createMediaIdField,candidateImdbId} from '../ui/media-id-field';
+import {parseMediaIdentifier} from '../domain/media-id';
+import type {TmdbCandidate,TmdbSearchInput,TmdbSearchResult} from '../domain/tmdb';
+import type {ConfirmedSearchTitle} from './query-form';
+interface Ports {
+ lookup(input:TmdbSearchInput):Promise<TmdbSearchResult>;
+ sourceImdbId():string;
+ changed():void;
+}
+export function initializeTitleValidation(root:Document,ports:Ports){
+ const element=<T extends HTMLElement>(id:string)=>root.getElementById(id) as T;
+ const form=element<HTMLFormElement>('search-form');
+ const fields={form,title:element<HTMLInputElement>('title'),year:element<HTMLInputElement>('year'),kind:element<HTMLSelectElement>('media-kind'),identifier:element<HTMLInputElement>('media-id')};
+ const mediaId=createMediaIdField(fields),phase=element('title-validation'),results=element('title-results'),status=element('title-status');
+ const imdb=element<HTMLButtonElement>('imdb-search'),tmdb=element<HTMLButtonElement>('tmdb-search');
+ let confirmed:ConfirmedSearchTitle|null=null,candidates:TmdbCandidate[]=[],selected:TmdbCandidate|null=null;
+ let generation=0,busy=false,confirmedSignature='',resultsSignature='',lookupImdb='';
+ const signature=()=>JSON.stringify([fields.title.value,fields.year.value,fields.kind.value,fields.identifier.value]);
+ const valid=()=>confirmed!==null&&confirmedSignature===signature();
+ function render(){
+  phase.classList.toggle('validated-phase',valid());
+  imdb.disabled=busy;tmdb.disabled=busy;
+  renderCandidateCards(results,candidates,valid()?selected?.id??null:null,{validate:c=>accept(c,false),fallback:c=>accept(c,true)});
+ }
+ function invalidate(){generation++;busy=false;confirmed=null;selected=null;candidates=[];lookupImdb='';mediaId.sync();status.textContent='Convalida il titolo per abilitare la fase 2.';render();ports.changed();}
+ function accept(candidate:TmdbCandidate,fallback:boolean){
+  if(busy||resultsSignature!==signature()||!candidates.includes(candidate))return;
+  if(fallback&&!/^\d{4}$/.test(candidate.year))return;
+  mediaId.apply(candidate);selected=candidate;
+  const imdbId=candidateImdbId(candidate)||lookupImdb;
+  confirmed={title:candidate.title,year:candidate.year,mediaKind:candidate.mediaKind,...(!fallback?{tmdbId:candidate.id,...(imdbId?{imdbId}:{})}:{})};
+  confirmedSignature=signature();resultsSignature=confirmedSignature;
+  status.textContent='Convalidato: '+candidate.title+(candidate.year?' ('+candidate.year+')':'')+(fallback?' · titolo e anno':' · TMDB '+candidate.id);
+  render();ports.changed();
+ }
+ async function search(mode:TmdbSearchInput['mode']){
+  let input:TmdbSearchInput;
+  try {input=mediaId.read(mode,ports.sourceImdbId());}
+  catch(reason){status.textContent=reason instanceof Error?reason.message:String(reason);return;}
+  if(!input.identifier&&(!fields.title.value.trim()||!form.reportValidity())){status.textContent='Inserisci un titolo o un ID IMDb/TMDB.';return;}
+  const before=signature(),token=++generation;confirmed=null;selected=null;candidates=[];busy=true;
+  status.textContent=input.identifier?'Ricerca dell’ID in corso…':'Ricerca del titolo in corso…';render();ports.changed();
+  try{
+   const result=await ports.lookup(input);
+   if(token!==generation||before!==signature())return;
+   if(!Array.isArray(result?.candidates))throw new Error('Risposta metadati non valida. Riprova la ricerca del titolo.');
+   candidates=result.candidates;lookupImdb='';
+   if(result.method==='imdb')lookupImdb=input.imdbId;
+   if(input.identifier){const parsed=parseMediaIdentifier(input.identifier,input.mediaKind);if(parsed.source==='imdb')lookupImdb=parsed.id;}
+   if(input.identifier&&candidates.length===1)mediaId.apply(candidates[0]!);
+   resultsSignature=signature();
+   status.textContent=candidates.length?candidates.length+' candidati trovati · convalida il titolo corretto.':'Nessun candidato trovato. Modifica titolo o anno e ripeti la ricerca.';
+  }catch(reason){if(token===generation)status.textContent=reason instanceof Error?reason.message:String(reason);}
+  finally{if(token===generation){busy=false;render();ports.changed();}}
+ }
+ const submit=(event:Event)=>{event.preventDefault();void search('title');};
+ const fromImdb=()=>{void search('auto');};
+ form.addEventListener('submit',submit);imdb.addEventListener('click',fromImdb);
+ const identityFields=[fields.title,fields.year,fields.kind,fields.identifier];
+ for(const field of identityFields)field.addEventListener('input',invalidate);
+ status.textContent='Convalida il titolo per abilitare la fase 2.';render();
+ return {
+  get valid(){return valid();},
+  identity():ConfirmedSearchTitle|null{return valid()?{...confirmed!}:null;},
+  sync(){mediaId.sync();},
+  acceptReference(identity:ConfirmedSearchTitle){
+   generation++;busy=false;fields.title.value=identity.title;fields.year.value=identity.year;fields.kind.value=identity.mediaKind;fields.identifier.value='';mediaId.sync();
+   confirmed={...identity};confirmedSignature=signature();candidates=[];selected=null;
+   status.textContent='Convalidato nella sidebar: '+identity.title+(identity.year?' ('+identity.year+')':'');render();ports.changed();
+  },
+  dispose(){generation++;form.removeEventListener('submit',submit);imdb.removeEventListener('click',fromImdb);for(const field of identityFields)field.removeEventListener('input',invalidate);},
+ };
+}
