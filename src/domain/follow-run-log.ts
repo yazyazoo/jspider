@@ -59,6 +59,10 @@ function submittedEpisodes(log: Pick<FollowRunLog, 'versions'>): ProcessedFollow
   return [...episodes.values()].sort((a,b) => a.versionKey.localeCompare(b.versionKey) || a.season-b.season || a.episode-b.episode);
 }
 
+export function submittedEpisodeNumbers(log: Pick<FollowRunLog, 'versions'>): number[] {
+  return [...new Set(submittedEpisodes(log).map(item => item.episode))].sort((a,b) => a-b);
+}
+
 export function createFollowRunLog(
   follow: FollowSeasonLogContext,
   input: {
@@ -98,7 +102,7 @@ export function createFollowRunLog(
     season: { number: follow.season, status: 'active', expectedEpisodeCount: null, nextOnAirDate: null, completedAt: null },
     versions,
     counts: { availableLinks, submittedLinks, skippedLinks: availableLinks-submittedLinks,
-      submittedEpisodes: new Set(submittedEpisodes({versions}).map(item => item.season + ':' + item.episode)).size,
+      submittedEpisodes: submittedEpisodeNumbers({versions}).length,
       submittedEpisodeVersions: submittedEpisodes({versions}).length, unresolvedFiles },
     progress: { phase: 'prepared', status: 'pending', workflowId: null, processedAt: null, processedEpisodes: [] },
   };

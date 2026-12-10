@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFollowRunLog, advanceFollowRunLog } from '../../src/domain/follow-run-log';
+import { createFollowRunLog, advanceFollowRunLog, submittedEpisodeNumbers } from '../../src/domain/follow-run-log';
 import { prepareFollowVariants, readProcessedFollowLinks, type FollowSeasonLogContext } from '../../src/domain/follow-season';
 const sourceUrl='https://laforestaincantata.me/index.php?newsid=505040';
 const context:FollowSeasonLogContext={mediaKind:'tv',tmdbId:12345,season:1,title:'La famiglia Panini',sourceUrl,hosts:['terabytez.org']};
@@ -29,6 +29,25 @@ describe('Follow run log snapshot',()=>{
    expect(log.counts.submittedEpisodeVersions).toBe(2);
    const started=advanceFollowRunLog(log,{phase:'start',kind:'response',payload:{id:'wf-1'}},'2026-11-29T19:00:02Z');
    expect(started.progress.processedEpisodes).toEqual([{versionKey:'1080p',season:1,episode:2},{versionKey:'2160p',season:1,episode:2}]);
+ });
+
+ it('returns sorted unique episode numbers from only the current submission',()=>{
+   const current1080=variant([url(2),url(1)],'1080p');
+   const current2160=variant([
+     url(1).replace('aaaaaaaaaaaa','bbbbbbbbbbbb'),
+     url(3).replace('aaaaaaaaaaaa','bbbbbbbbbbbb'),
+   ],'2160p');
+   const selected1080=variant([url(1),url(2),url(4)],'1080p');
+   const log=createFollowRunLog(context,{
+     variants:[current1080,current2160],workflow,
+     selection:{siteId:'laforestaincantata',siteName:'La Foresta Incantata',
+       variants:[selected1080,current2160]},
+   });
+   expect(submittedEpisodeNumbers(log)).toEqual([1,2,3]);
+ });
+
+ it('omits selected episodes whose archives are not in the current submission',()=>{
+   expect(submittedEpisodeNumbers(make())).toEqual([2]);
  });
 
  it('records the complete selection separately from the submitted delta',()=>{

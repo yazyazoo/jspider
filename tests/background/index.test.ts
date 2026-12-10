@@ -178,6 +178,7 @@ describe('background Quick Workflow log actions', () => {
   it('registers a remote Follow once after Start', async () => {
     failLogSet = true;
     const paths: string[] = [];
+    let followRegistration: Record<string, unknown> | undefined;
     vi.mocked(fetch).mockImplementation(async request => {
       const outbound = request instanceof Request ? request : new Request(request);
       const url = new URL(outbound.url);
@@ -191,9 +192,10 @@ describe('background Quick Workflow log actions', () => {
       if (url.pathname.endsWith('/submission')) return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
       if (url.pathname.endsWith('/api/v1/workflows')) return json({id:'workflow-1',status:'created'},201);
       if (url.pathname.endsWith('/api/v1/workflows/workflow-1/start')) return json({id:'workflow-1',status:'waiting_packages',started_at:'2026-12-05T12:00:00.000Z'});
-      if (url.pathname.endsWith('/api/follow/follows')) return json({
-        rootWorkflowId:'workflow-1',created:true,followEnabled:true,status:'active',lastError:null,
-      },201);
+      if (url.pathname.endsWith('/api/follow/follows')) {
+        followRegistration = await outbound.json() as Record<string, unknown>;
+        return json({rootWorkflowId:'workflow-1',created:true,followEnabled:true,status:'active',lastError:null},201);
+      }
       return json({},404);
     });
 
@@ -204,6 +206,7 @@ describe('background Quick Workflow log actions', () => {
     expect(paths.filter(path=>path==='POST /api/v1/workflows')).toHaveLength(1);
     expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(1);
     expect(paths.filter(path=>path.endsWith('/api/follow/follows'))).toHaveLength(1);
+    expect(followRegistration).toMatchObject({submittedEpisodes:[1]});
   });
 
   it('surfaces a TCS registration error without retrying it', async () => {
@@ -333,7 +336,7 @@ function remoteQuickWorkflowData(): Record<string, unknown> {
   const sourceId = 'a'.repeat(64);
   return {
     variants: [{ key: '1080p', packageName: 'Show S02 1080p', password: '', season: 2,
-      links: ['https://terabytez.org/a/show.part1.rar'] }],
+      links: ['https://terabytez.org/a/show.S02E01.part1.rar'] }],
     hosts: ['terabytez.org'], autodownload: true,
     remoteFollow: {
       show: { tmdbId: 12345, title: 'Show', season: 2 },

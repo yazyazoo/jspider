@@ -12,6 +12,7 @@ export interface TcsFollowRegistrationDraft {
   show: {tmdbId: number; title: string; season: number};
   sources: FollowSource[];
   selection: {hosts: string[]; versions: TcsFollowSelectionVersion[]};
+  submittedEpisodes?: number[];
   submittedLinks: string[];
 }
 
@@ -22,6 +23,7 @@ export interface TcsFollowRegistration {
   title: string;
   collaborator: string | null;
   rootWorkflowId: string;
+  submittedEpisodes?: number[];
   selectedQualities: Array<'1080p' | '2160p'>;
   hosts: string[];
   versions: Array<{
@@ -77,6 +79,7 @@ export function buildTcsFollowRegistration({
     title: required(draft.show.title, 'Titolo Follow'),
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
+    ...(draft.submittedEpisodes ? {submittedEpisodes: [...draft.submittedEpisodes]} : {}),
     selectedQualities: versions.map(version => version.quality),
     hosts: [...draft.selection.hosts],
     versions,

@@ -4,7 +4,8 @@ import { receiveSearchProgress } from '../search/browser-transport';
 import { startGlobalSearch, getGlobalSearch, cancelGlobalSearch } from '../search/background';
 import { collectionFollowSelections, getCollection, importSearchSelection, handleCollectionPage, validateCollectionSubmission } from '../search/collection-background';
 import { collectionSources } from '../search/collection';
-import { createFollowRunLog, type FollowLogSelection, type FollowLogVariant } from '../domain/follow-run-log';
+import { createFollowRunLog, submittedEpisodeNumbers, type FollowLogSelection,
+  type FollowLogVariant, type FollowRunLog } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import {
   buildSubmissionBatch,
@@ -252,12 +253,13 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       sources = await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
     }
     let logRunId: string | null = null;
+    let followRun: FollowRunLog | undefined;
     const workflowName = message.workflow !== null && typeof message.workflow === 'object'
       && typeof (message.workflow as Record<string, unknown>).workflowName === 'string'
       ? (message.workflow as Record<string, unknown>).workflowName as string
       : 'Quick Workflow';
     try {
-      const followRun = follow ? createFollowRunLog(follow, {
+      followRun = follow ? createFollowRunLog(follow, {
         variants: message.variants as FollowLogVariant[], workflow: message.workflow as never,
         ...(isRecord(message.followSelection) && Array.isArray(message.followSelection.variants)
           ? { selection: message.followSelection as unknown as FollowLogSelection } : {}),
@@ -276,6 +278,11 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     };
     let pipelineStarted = false;
     try {
+      if (remoteFollow) {
+        const episodes = followRun ? submittedEpisodeNumbers(followRun) : [];
+        if (!episodes.length) throw new Error('TCS Follow remoto richiede episodi identificabili.');
+        remoteFollow.draft.submittedEpisodes = episodes;
+      }
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts)
         || typeof message.autodownload !== 'boolean'
         || (message.autodownload && (!message.workflow || typeof message.workflow !== 'object'))) {

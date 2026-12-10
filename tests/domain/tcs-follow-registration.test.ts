@@ -30,6 +30,7 @@ const draft: TcsFollowRegistrationDraft = {
         packageName: 'Serie S01 FHD'},
     ],
   },
+  submittedEpisodes: [1, 2],
   submittedLinks: ['https://terabytez.org/show/e01.part1.rar'],
 };
 
@@ -44,6 +45,7 @@ describe('simple TCS Follow registration', () => {
       title: 'Serie di esempio',
       collaborator: '@operator',
       rootWorkflowId: '4469927',
+      submittedEpisodes: [1, 2],
       selectedQualities: ['2160p', '1080p'],
       hosts: ['terabytez.org'],
       versions: [
