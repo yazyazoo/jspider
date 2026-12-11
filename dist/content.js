@@ -1413,7 +1413,7 @@ ${value}
     "src/sites/mondowarezz/profile.json"() {
       profile_default4 = {
         titleSelector: "#dle-content article.full .fone",
-        bodySelector: "#dle-content article.full .locandina-short > #thx",
+        bodySelector: "#dle-content article.full .locandina-short > div:first-child",
         relatedSelector: "#dle-content article.full ul.relate2 > li > a",
         thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
         categorySelector: "#dle-content article.full .mw-info a",

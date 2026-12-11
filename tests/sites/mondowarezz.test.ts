@@ -26,6 +26,26 @@ describe('MondoWarezz article adapter', () => {
     expect(variant.locked).toBe(true);
   });
 
+  it('reads an unlocked article when MondoWarezz separates content from the thanks list', () => {
+    const page = doc(filmFixture);
+    const wrapper = page.querySelector('.locandina-short')!;
+    const thanks = wrapper.querySelector<HTMLElement>(':scope > #thx')!;
+    const content = page.createElement('div');
+    content.innerHTML = thanks.innerHTML + '<div>https://terabytez.org/abcdefghijkl/film.part1.rar</div>';
+    content.querySelector('.push_button')?.closest('center')?.remove();
+    content.querySelector('.quote')?.remove();
+    thanks.innerHTML = '<div class="title_spoiler">Thanks: 4</div><div class="text_spoiler">user1, user2</div>';
+    wrapper.prepend(content);
+
+    const variant = adapter.readPage(page, filmUrl).variants[0]!;
+    expect(variant).toMatchObject({
+      locked: false,
+      linksLoaded: true,
+      links: ['https://terabytez.org/abcdefghijkl/film.part1.rar'],
+      technical: {resolution: 1080, audio: [{language: 'Italian', codec: 'AC-3', channels: '', bitrate: 640_000}]},
+    });
+  });
+
   it('retains TV season and treats its episode report as a technical sample', () => {
     const result = adapter.readPage(doc(tvFixture), tvUrl);
     expect(result).toMatchObject({title: 'Blade Runner 2099', year: '2026', mediaKind: 'tv'});

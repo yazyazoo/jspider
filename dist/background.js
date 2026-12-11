@@ -1420,7 +1420,7 @@ var init_profile4 = __esm({
   "src/sites/mondowarezz/profile.json"() {
     profile_default4 = {
       titleSelector: "#dle-content article.full .fone",
-      bodySelector: "#dle-content article.full .locandina-short > #thx",
+      bodySelector: "#dle-content article.full .locandina-short > div:first-child",
       relatedSelector: "#dle-content article.full ul.relate2 > li > a",
       thanksSelector: '#thx .push_button[onclick*="tanksForNews"]',
       categorySelector: "#dle-content article.full .mw-info a",
@@ -3939,6 +3939,9 @@ function submittedEpisodes(log) {
   }
   return [...episodes.values()].sort((a, b) => a.versionKey.localeCompare(b.versionKey) || a.season - b.season || a.episode - b.episode);
 }
+function submittedEpisodeNumbers(log) {
+  return [...new Set(submittedEpisodes(log).map((item2) => item2.episode))].sort((a, b) => a - b);
+}
 function createFollowRunLog(follow, input) {
   const selection = input.selection;
   const sent = new Map(input.variants.map((variant) => [variant.key, variant]));
@@ -3981,7 +3984,7 @@ function createFollowRunLog(follow, input) {
       availableLinks,
       submittedLinks,
       skippedLinks: availableLinks - submittedLinks,
-      submittedEpisodes: new Set(submittedEpisodes({ versions }).map((item2) => item2.season + ":" + item2.episode)).size,
+      submittedEpisodes: submittedEpisodeNumbers({ versions }).length,
       submittedEpisodeVersions: submittedEpisodes({ versions }).length,
       unresolvedFiles
     },
@@ -5168,6 +5171,7 @@ function buildTcsFollowRegistration({
     title: required(draft.show.title, "Titolo Follow"),
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
+    ...draft.submittedEpisodes ? { submittedEpisodes: [...draft.submittedEpisodes] } : {},
     selectedQualities: versions.map((version) => version.quality),
     hosts: [...draft.selection.hosts],
     versions,
@@ -6231,9 +6235,10 @@ async function handle(message, sender) {
       sources = await validateCollectionSubmission(message.collectionId, message.variants, message.hosts);
     }
     let logRunId = null;
+    let followRun;
     const workflowName = message.workflow !== null && typeof message.workflow === "object" && typeof message.workflow.workflowName === "string" ? message.workflow.workflowName : "Quick Workflow";
     try {
-      const followRun = follow ? createFollowRunLog(follow, {
+      followRun = follow ? createFollowRunLog(follow, {
         variants: message.variants,
         workflow: message.workflow,
         ...isRecord8(message.followSelection) && Array.isArray(message.followSelection.variants) ? { selection: message.followSelection } : {}
@@ -6256,6 +6261,11 @@ async function handle(message, sender) {
     };
     let pipelineStarted = false;
     try {
+      if (remoteFollow) {
+        const episodes = followRun ? submittedEpisodeNumbers(followRun) : [];
+        if (!episodes.length) throw new Error("TCS Follow remoto richiede episodi identificabili.");
+        remoteFollow.draft.submittedEpisodes = episodes;
+      }
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts) || typeof message.autodownload !== "boolean" || message.autodownload && (!message.workflow || typeof message.workflow !== "object")) {
         throw new Error("Dati Quick Workflow non validi.");
       }
