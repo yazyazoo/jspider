@@ -166,6 +166,9 @@ h1, h2, #search-status { overflow-wrap:anywhere; }
 .comparison-table [aria-sort="ascending"] .table-sort,.comparison-table [aria-sort="descending"] .table-sort { color:var(--accent); }
 .comparison-table .unlock-article { display:block; font-size:11px; padding:5px 8px; margin-top:5px; }
 .audio-line { display:block; font-weight:normal; }
+.offer-audio-details { margin:5px 0 0; font-size:12px; }
+.offer-audio-details summary { width:max-content; cursor:pointer; color:var(--accent); font-weight:700; }
+.offer-audio-details .audio-line { margin-top:3px; }
 
 .comparison-table tr.recommended-global:not(.selected) td { background:var(--recommend-bg); }
 .comparison-table tr.recommended-site:not(.selected) td { background:#25463f; }

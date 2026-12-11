@@ -43,7 +43,7 @@ export function formatTechnicalSummary(technical: TechnicalInfo): string {
   return `${metadata} ·\n${fileDetails}\n${videoDetails}`;
 }
 
-export function renderTechnicalSummary(document: Document, technical: TechnicalInfo): HTMLParagraphElement {
+export function renderTechnicalSummary(document: Document, technical: TechnicalInfo, includeAudio = true): HTMLParagraphElement {
   const paragraph = document.createElement('p');
   paragraph.className = 'version-technical muted small';
   const lines = formatTechnicalSummary(technical).split('\n');
@@ -54,8 +54,27 @@ export function renderTechnicalSummary(document: Document, technical: TechnicalI
     strong.textContent = line;
     paragraph.append(strong);
   });
-  for(const track of technical.audio??[]){const line=document.createElement('span');line.className='audio-line';line.textContent='Audio: '+formatAudioTrack(track);paragraph.append(line);}
+  if (includeAudio) {
+    for(const track of technical.audio??[]){const line=document.createElement('span');line.className='audio-line';line.textContent='Audio: '+formatAudioTrack(track);paragraph.append(line);}
+  }
   return paragraph;
+}
+
+export function renderAudioDetails(document: Document, technical: TechnicalInfo): HTMLDetailsElement | null {
+  const tracks = technical.audio ?? [];
+  if (!tracks.length) return null;
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  details.className = 'offer-audio-details';
+  summary.textContent = `Audio · ${tracks.length} ${tracks.length === 1 ? 'traccia' : 'tracce'}`;
+  details.append(summary);
+  for (const track of tracks) {
+    const line = document.createElement('span');
+    line.className = 'audio-line';
+    line.textContent = formatAudioTrack(track);
+    details.append(line);
+  }
+  return details;
 }
 
 function declaredResolution(label: string): { value: number; text: string } | null {

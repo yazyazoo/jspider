@@ -245,6 +245,25 @@ describe('global search page behavior', () => {
     expect(row1080.querySelector('.global-recommendation-mark')?.textContent).toBe('★ Migliore 1080p');
   });
 
+  it('keeps card audio tracks inside a collapsed spoiler', async () => {
+    const item = offer('audio:1080', {
+      audio: [
+        {language: 'ITA', codec: 'E-AC-3', channels: '6', bitrate: 640_000},
+        {language: 'ENG', codec: 'E-AC-3', channels: '6', bitrate: 768_000},
+      ],
+    });
+    send.mockResolvedValue({ok: true, data: result('Film', [item], true)});
+    await loadPage(); await submit('Film');
+
+    const card = document.querySelector(`[data-offer-id="${item.id}"]`)!;
+    const details = card.querySelector<HTMLDetailsElement>('.offer-audio-details')!;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent).toBe('Audio · 2 tracce');
+    expect(details.textContent).toContain('ITA · E-AC-3 · 6 ch · 640 kb/s');
+    expect(card.querySelector('.version-technical')?.textContent).not.toContain('Audio:');
+  });
+
 
   it('reselects the best global versions after each successful article unlock', async () => {
     const known = offer('known:1080');

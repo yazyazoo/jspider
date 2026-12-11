@@ -492,7 +492,7 @@ function formatTechnicalSummary(technical) {
 ${fileDetails}
 ${videoDetails}`;
 }
-function renderTechnicalSummary(document2, technical) {
+function renderTechnicalSummary(document2, technical, includeAudio = true) {
   const paragraph = document2.createElement("p");
   paragraph.className = "version-technical muted small";
   const lines = formatTechnicalSummary(technical).split("\n");
@@ -503,13 +503,31 @@ function renderTechnicalSummary(document2, technical) {
     strong.textContent = line;
     paragraph.append(strong);
   });
-  for (const track of technical.audio ?? []) {
-    const line = document2.createElement("span");
-    line.className = "audio-line";
-    line.textContent = "Audio: " + formatAudioTrack(track);
-    paragraph.append(line);
+  if (includeAudio) {
+    for (const track of technical.audio ?? []) {
+      const line = document2.createElement("span");
+      line.className = "audio-line";
+      line.textContent = "Audio: " + formatAudioTrack(track);
+      paragraph.append(line);
+    }
   }
   return paragraph;
+}
+function renderAudioDetails(document2, technical) {
+  const tracks = technical.audio ?? [];
+  if (!tracks.length) return null;
+  const details = document2.createElement("details");
+  const summary = document2.createElement("summary");
+  details.className = "offer-audio-details";
+  summary.textContent = `Audio \xB7 ${tracks.length} ${tracks.length === 1 ? "traccia" : "tracce"}`;
+  details.append(summary);
+  for (const track of tracks) {
+    const line = document2.createElement("span");
+    line.className = "audio-line";
+    line.textContent = formatAudioTrack(track);
+    details.append(line);
+  }
+  return details;
 }
 function declaredResolution(label) {
   const named = label.match(/\b(2160|1440|1080|720|576|540|480|360)p\b/i)?.[1];
@@ -808,7 +826,11 @@ function renderOffer(document2, offer, input) {
   if (offer.identityUncertain) badges.append(badge(document2, "Identit\xE0 da verificare", "provisional"));
   if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document2, "Stessi archivi di un\u2019altra fonte"));
   body.append(name, meta, badges);
-  if (!offer.metadataLocked) body.append(renderTechnicalSummary(document2, offer.variant.technical));
+  if (!offer.metadataLocked) {
+    body.append(renderTechnicalSummary(document2, offer.variant.technical, false));
+    const audio = renderAudioDetails(document2, offer.variant.technical);
+    if (audio) body.append(audio);
+  }
   const ambiguity = renderResolutionAmbiguity(document2, offer.variant.packageName, offer.variant.technical);
   if (ambiguity && !offer.metadataLocked) body.append(ambiguity);
   const reason = input.ranking.global.reasons[offer.id] || input.ranking.bySite[offer.siteId]?.reasons[offer.id];

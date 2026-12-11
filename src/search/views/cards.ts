@@ -1,6 +1,6 @@
 import {comparisonBadge} from '../comparison/presentation';
 import type { GlobalOffer, SiteProgress } from '../contracts';
-import { renderResolutionAmbiguity, renderTechnicalSummary } from '../../sidebar/technical-summary';
+import { renderAudioDetails, renderResolutionAmbiguity, renderTechnicalSummary } from '../../sidebar/technical-summary';
 import { isOfferSelectable, type GlobalRanking } from '../selection';
 import { linkDeliveryLabels, offerTier, resultGroups, type Presentation } from '../presentation';
 import { formatArticlePublishedOn } from '../article-publication';
@@ -58,7 +58,11 @@ export function renderOffer(document: Document, offer: GlobalOffer, input: Resul
   if (offer.identityUncertain) badges.append(badge(document, 'Identità da verificare', 'provisional'));
   if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document, 'Stessi archivi di un’altra fonte'));
   body.append(name, meta, badges);
-  if (!offer.metadataLocked) body.append(renderTechnicalSummary(document, offer.variant.technical));
+  if (!offer.metadataLocked) {
+    body.append(renderTechnicalSummary(document, offer.variant.technical, false));
+    const audio = renderAudioDetails(document, offer.variant.technical);
+    if (audio) body.append(audio);
+  }
   const ambiguity = renderResolutionAmbiguity(document, offer.variant.packageName, offer.variant.technical);
   if (ambiguity && !offer.metadataLocked) body.append(ambiguity);
   const reason = input.ranking.global.reasons[offer.id] || input.ranking.bySite[offer.siteId]?.reasons[offer.id];

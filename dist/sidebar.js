@@ -1776,7 +1776,7 @@ function formatTechnicalSummary(technical) {
 ${fileDetails}
 ${videoDetails}`;
 }
-function renderTechnicalSummary(document2, technical) {
+function renderTechnicalSummary(document2, technical, includeAudio = true) {
   const paragraph = document2.createElement("p");
   paragraph.className = "version-technical muted small";
   const lines = formatTechnicalSummary(technical).split("\n");
@@ -1787,11 +1787,13 @@ function renderTechnicalSummary(document2, technical) {
     strong.textContent = line;
     paragraph.append(strong);
   });
-  for (const track of technical.audio ?? []) {
-    const line = document2.createElement("span");
-    line.className = "audio-line";
-    line.textContent = "Audio: " + formatAudioTrack(track);
-    paragraph.append(line);
+  if (includeAudio) {
+    for (const track of technical.audio ?? []) {
+      const line = document2.createElement("span");
+      line.className = "audio-line";
+      line.textContent = "Audio: " + formatAudioTrack(track);
+      paragraph.append(line);
+    }
   }
   return paragraph;
 }
