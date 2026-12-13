@@ -77,7 +77,7 @@ it('passes the sidebar season filter through the normal global search button',()
  expect(url.searchParams.get('title')).toBe('Series');
 });
 
-it('submits remote Follow with all selected first-run links and never sends legacy local Follow',async()=>{
+it('requests the TCS origin and submits remote Follow with all selected first-run links',async()=>{
  const toggle=document.getElementById('follow-season') as HTMLInputElement;
  await vi.waitFor(()=>expect(toggle.disabled).toBe(false));
  toggle.click();
@@ -96,6 +96,7 @@ it('submits remote Follow with all selected first-run links and never sends lega
  });
  expect(request.remoteFollow.sources).toHaveLength(1);
  expect(request.variants.flatMap((item:{links:string[]})=>item.links)).toHaveLength(2);
+ expect(permissionRequest).toHaveBeenCalledWith({origins:['https://tcs.example/*']});
  expect(sent.some(m=>m.action==='taskflow.followSeason.prepare')).toBe(false);
 });
 

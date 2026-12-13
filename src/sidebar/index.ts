@@ -1021,6 +1021,13 @@ element('quick-workflow').addEventListener('click', () => {
     const hosts = selectedHosts();
     let remoteFollow: RemoteFollowPreparation | undefined;
     if (input('follow-season').checked) {
+      if (!settings?.tcsFollowConfigured || !settings.tcsFollowBaseUrl) {
+        throw new Error('Configura TCS Follow prima di seguire la stagione.');
+      }
+      const origin = tcsFollowOriginPattern(settings.tcsFollowBaseUrl);
+      if (!await chrome.permissions.request({origins: [origin]})) {
+        throw new Error('Permesso di collegamento a TCS Follow non concesso.');
+      }
       const prepared = await refreshFollowPreparation();
       if (!prepared) throw new Error('La provenienza TCS Follow è cambiata: riprova Quick Workflow.');
       remoteFollow = prepared;
