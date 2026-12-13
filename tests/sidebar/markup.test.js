@@ -45,12 +45,13 @@ describe('sidebar fallback action', () => {
     expect(text).toContain('Chromium può interrompere');
   });
 
-  it('uses a right-aligned title action group and a full-width settings panel', () => {
+  it('keeps only page actions in the header and retains menu-addressable panels', () => {
     const document = sidebar();
     const actions = document.querySelector('#header-actions');
-    expect(actions?.querySelector('#overlay-width-control')).not.toBeNull();
-    expect(actions?.querySelector('#settings-button')?.textContent).toBe('Impostazioni');
-    expect(actions?.querySelector('#quick-log-button')?.textContent).toBe('Log JSON');
+    expect(actions?.querySelector('#overlay-width-control')).toBeNull();
+    expect(actions?.querySelector('#settings-button')).toBeNull();
+    expect(actions?.querySelector('#quick-log-button')).toBeNull();
+    expect(actions?.querySelector('#global-search')?.textContent).toBe('Ricerca globale');
     expect(actions?.querySelector('#refresh')).not.toBeNull();
     expect(document.querySelector('#settings-panel form#settings-form')).not.toBeNull();
     expect(document.querySelector('#settings-panel #log-directory-state')).not.toBeNull();
@@ -100,9 +101,35 @@ describe('sidebar fallback action', () => {
     expect(manifest.host_permissions).not.toContain('https://laforestaincantata.org/*');
     expect(manifest.host_permissions).toContain('https://www.ddlitalia.biz/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.fans/*');
+    expect(manifest.host_permissions).toContain('https://oltreilparadiso.tel/*');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/*.html');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.tel/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://www.ddlitalia.biz/*.html');
     expect(manifest.host_permissions).not.toContain('https://www.rottentomatoes.com/*');
+    expect(manifest.icons).toEqual({
+      16: 'icons/jspider-16.png',
+      32: 'icons/jspider-32.png',
+      48: 'icons/jspider-48.png',
+      128: 'icons/jspider.png',
+    });
+    expect(manifest.action.default_icon).toEqual(manifest.icons);
+    expect(manifest.web_accessible_resources[0].resources).toContain('icons/jspider.png');
+  });
+
+  it('keeps the Oltre il Paradiso password-file origins synchronized', () => {
+    const expected = [
+      'https://oltreilparadiso.tel',
+      'https://oltreilparadiso.link',
+      'https://oltreilparadiso.fans',
+    ];
+    for (const relative of [
+      '../../YMM/follow/config/tcs-follow-sites.credentials.json',
+      '../../YMM/follow/tcs-follow-sites.credentials.json',
+    ]) {
+      const credentials = JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
+      expect(credentials.sites.oltreilparadiso.origins).toEqual(expected);
+      expect(credentials.sites.oltreilparadiso.login).toBeTypeOf('object');
+    }
   });
 
   it('labels the two explicit metadata searches and removes the global fallback button', () => {

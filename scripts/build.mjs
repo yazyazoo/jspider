@@ -20,6 +20,7 @@ for (const [name, config] of [['keeplinks', keeplinksConfig], ['filecrypt', file
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
+await mkdir(resolve(output, 'icons'), { recursive: true });
 
 await Promise.all([
   build({ entryPoints: [resolve(root, 'src/amule/webui-entry.ts')], outfile: resolve(output, 'amule-webui.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', sourcemap: false }),
@@ -84,6 +85,10 @@ await Promise.all([
   copyFile(resolve(root, 'vendor/taskflow-ui/LICENSE'), resolve(output, 'TASKFLOW-WEBUI-LICENSE')),
   copyFile(resolve(root, 'LICENSE'), resolve(output, 'LICENSE')),
   copyFile(resolve(root, 'NOTICE'), resolve(output, 'NOTICE')),
+  copyFile(resolve(root, 'src/assets/icons/jspider-16.png'), resolve(output, 'icons/jspider-16.png')),
+  copyFile(resolve(root, 'src/assets/icons/jspider-32.png'), resolve(output, 'icons/jspider-32.png')),
+  copyFile(resolve(root, 'src/assets/icons/jspider-48.png'), resolve(output, 'icons/jspider-48.png')),
+  copyFile(resolve(root, 'src/assets/icons/jspider.png'), resolve(output, 'icons/jspider.png')),
 ]);
 
 await copyRatingAssets(root, output);

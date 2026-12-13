@@ -3,90 +3,6 @@ var __esm = (fn, res) => function __init() {
   return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
 };
 
-// src/search/config.json
-var config_default;
-var init_config = __esm({
-  "src/search/config.json"() {
-    config_default = {
-      parallelSites: 3,
-      requestTimeoutMs: 3e4,
-      siteTimeoutMs: 12e4,
-      tabReadyTimeoutMs: 3e4,
-      pollIntervalMs: 1e3,
-      maxArticlesPerSite: 24,
-      maxSearchPages: 3,
-      sessionLifetimeMs: 36e5,
-      existingTabProbeTimeoutMs: 2e3
-    };
-  }
-});
-
-// src/domain/release-identity.ts
-function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
-  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
-  const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
-  const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
-  let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
-  if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
-    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
-  }
-  seasons = [...new Set(seasons)].sort((a, b) => a - b);
-  const aliases = [title];
-  const originals = [];
-  const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
-  for (const line of intro.split("\n")) {
-    const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
-    if (alias) aliases.push(alias);
-    const original = line.match(/^\s*Titolo\s+originale\s*:\s*(.+)$/i)?.[1];
-    if (original) originals.push(normalize(original));
-  }
-  const bilingual = title.split(/\s+[-–—]\s+/).map(clean);
-  if (bilingual.length === 2 && bilingual.some((part) => originals.includes(normalize(part)))) aliases.push(...bilingual);
-  return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
-}
-function sameScope(left, right) {
-  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && left.seasons.join(",") === right.seasons.join(","));
-}
-function sameIdentity(left, right) {
-  if (!sameScope(left, right) || left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
-  return Boolean(left.imdbId && left.imdbId === right.imdbId) || left.aliases.some((alias) => right.aliases.includes(alias));
-}
-function potentialMatch(left, right) {
-  return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
-}
-var clean, normalize;
-var init_release_identity = __esm({
-  "src/domain/release-identity.ts"() {
-    "use strict";
-    clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
-    normalize = (value) => clean(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  }
-});
-
-// src/search/identity.ts
-function matchesGlobalIdentity(query2, snapshot, variant, body = "") {
-  const reject = { matches: false, provisional: false };
-  const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query2.mediaKind).seasons;
-  const sameImdb = Boolean(query2.imdbId && query2.imdbId === snapshot.imdbId);
-  const yearConflict = Boolean(query2.year && snapshot.year && query2.year !== snapshot.year);
-  const provisionalSeasonYear = query2.mediaKind === "tv" && seasons.length > 0;
-  if (yearConflict && !sameImdb && !provisionalSeasonYear && !(query2.mediaKind === "tv" && query2.season !== void 0 && seasons.includes(query2.season))) return reject;
-  if (snapshot.mediaKind && query2.mediaKind !== snapshot.mediaKind) return reject;
-  if (query2.imdbId && snapshot.imdbId && query2.imdbId !== snapshot.imdbId) return reject;
-  const candidate2 = identityFromLabel(snapshot.title, query2.mediaKind, body, snapshot.imdbId);
-  const reference = identityFromLabel(query2.title, query2.mediaKind);
-  if (![...candidate2.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query2.imdbId && query2.imdbId === snapshot.imdbId)) return reject;
-  if (query2.mediaKind === "movie" && seasons.length) return reject;
-  if (query2.mediaKind === "tv" && query2.season !== void 0 && seasons.length && !seasons.includes(query2.season)) return reject;
-  return { matches: true, provisional: !sameImdb && (yearConflict || !snapshot.year) || !snapshot.mediaKind || query2.mediaKind === "tv" && !seasons.length };
-}
-var init_identity = __esm({
-  "src/search/identity.ts"() {
-    "use strict";
-    init_release_identity();
-  }
-});
-
 // src/sites/catalog.json
 var catalog_default;
 var init_catalog = __esm({
@@ -147,14 +63,17 @@ var init_catalog = __esm({
         siteId: "oltreilparadiso",
         siteName: "Oltre il Paradiso",
         origins: [
+          "https://oltreilparadiso.tel",
           "https://oltreilparadiso.link",
           "https://oltreilparadiso.fans"
         ],
         articleMatches: [
+          "https://oltreilparadiso.tel/*.html",
           "https://oltreilparadiso.link/*.html",
           "https://oltreilparadiso.fans/*.html"
         ],
         searchMatches: [
+          "https://oltreilparadiso.tel/*",
           "https://oltreilparadiso.link/*",
           "https://oltreilparadiso.fans/*"
         ],
@@ -273,6 +192,48 @@ var init_catalog2 = __esm({
     "use strict";
     init_catalog();
     siteDefinitions = catalog_default;
+  }
+});
+
+// src/domain/release-identity.ts
+function identityFromLabel(raw, mediaKind, body = "", imdbId = "") {
+  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}|\s+\bS\d{1,2}(?:E\d+)?\b/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+  const year = raw.match(/\((19\d{2}|20\d{2})\b/)?.[1] ?? "";
+  const seasonText = raw.match(/\bstagion[ei]\s+(\d+(?:\s*(?:[-–,/&+]|\be\b)\s*\d+)*)/i)?.[1] ?? raw.match(/\bS(\d{1,2})(?:E\d+)?\b/i)?.[1] ?? "";
+  let seasons = seasonText.match(/\d+/g)?.map(Number) ?? [];
+  if (seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
+    seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, n) => seasons[0] + n);
+  }
+  seasons = [...new Set(seasons)].sort((a, b) => a - b);
+  const aliases = [title];
+  const originals = [];
+  const intro = body.split(/^\s*(?:General|Generale)\s*$|\[\s*(?:Info sul file|About file)\s*\]/im)[0] ?? "";
+  for (const line of intro.split("\n")) {
+    const alias = line.match(/^\s*Titolo(?:\s+(?:originale|italiano))?\s*:\s*(.+)$/i)?.[1];
+    if (alias) aliases.push(alias);
+    const original = line.match(/^\s*Titolo\s+originale\s*:\s*(.+)$/i)?.[1];
+    if (original) originals.push(normalize(original));
+  }
+  const bilingual = title.split(/\s+[-–—]\s+/).map(clean);
+  if (bilingual.length === 2 && bilingual.some((part) => originals.includes(normalize(part)))) aliases.push(...bilingual);
+  return { title, year, mediaKind, seasons, aliases: [...new Set(aliases.map(normalize).filter(Boolean))], imdbId };
+}
+function sameScope(left, right) {
+  return Boolean(left.title && right.title && left.year && left.year === right.year && left.mediaKind === right.mediaKind && left.seasons.join(",") === right.seasons.join(","));
+}
+function sameIdentity(left, right) {
+  if (!sameScope(left, right) || left.imdbId && right.imdbId && left.imdbId !== right.imdbId) return false;
+  return Boolean(left.imdbId && left.imdbId === right.imdbId) || left.aliases.some((alias) => right.aliases.includes(alias));
+}
+function potentialMatch(left, right) {
+  return sameScope(left, right) && left.aliases.some((a) => right.aliases.some((b) => a === b || a.startsWith(b + " ") || b.startsWith(a + " ")));
+}
+var clean, normalize;
+var init_release_identity = __esm({
+  "src/domain/release-identity.ts"() {
+    "use strict";
+    clean = (value) => String(value ?? "").replace(/[\t \u00a0]+/g, " ").trim();
+    normalize = (value) => clean(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
 });
 
@@ -425,10 +386,10 @@ var init_archive_links = __esm({
 });
 
 // src/collectors/keeplinks/config.json
-var config_default2;
-var init_config2 = __esm({
+var config_default;
+var init_config = __esm({
   "src/collectors/keeplinks/config.json"() {
-    config_default2 = {
+    config_default = {
       origins: [
         "https://www.keeplinks.org",
         "https://keeplinks.org"
@@ -456,8 +417,8 @@ function normalizeKeeplinksUrl(value) {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
-    return config_default2.origins[0] + url.pathname;
+    if (!config_default.origins.includes(url.origin) || url.username || url.password || url.port || url.search || url.hash || !new RegExp(config_default.containerPath, "i").test(url.pathname)) return null;
+    return config_default.origins[0] + url.pathname;
   } catch {
     return null;
   }
@@ -465,16 +426,16 @@ function normalizeKeeplinksUrl(value) {
 var init_protocol = __esm({
   "src/collectors/keeplinks/protocol.ts"() {
     "use strict";
-    init_config2();
+    init_config();
     init_archive_links();
   }
 });
 
 // src/collectors/filecrypt/config.json
-var config_default3;
-var init_config3 = __esm({
+var config_default2;
+var init_config2 = __esm({
   "src/collectors/filecrypt/config.json"() {
-    config_default3 = {
+    config_default2 = {
       origins: [
         "https://filecrypt.cc",
         "https://www.filecrypt.cc",
@@ -506,7 +467,7 @@ function normalizeFilecryptUrl(value) {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    if (!config_default3.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default3.containerPath, "i").test(url.pathname)) return null;
+    if (!config_default2.origins.includes(url.origin) || url.username || url.password || url.port || !new RegExp(config_default2.containerPath, "i").test(url.pathname)) return null;
     return url.origin + url.pathname;
   } catch {
     return null;
@@ -520,7 +481,7 @@ function sameFilecryptContainer(left, right) {
 var init_protocol2 = __esm({
   "src/collectors/filecrypt/protocol.ts"() {
     "use strict";
-    init_config3();
+    init_config2();
   }
 });
 
@@ -973,10 +934,10 @@ var init_read = __esm({
 });
 
 // src/sites/dle/config.json
-var config_default4;
-var init_config4 = __esm({
+var config_default3;
+var init_config3 = __esm({
   "src/sites/dle/config.json"() {
-    config_default4 = {
+    config_default3 = {
       maxRelated: 20,
       concurrency: 3,
       timeoutMs: 3e4,
@@ -1003,7 +964,7 @@ function createDleClient(document, value, definition9, profile, reader = parseDl
       credentials: "same-origin",
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(config_default4.timeoutMs)
+      signal: AbortSignal.timeout(config_default3.timeoutMs)
     });
     if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
     if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
@@ -1021,7 +982,7 @@ var init_network = __esm({
     "use strict";
     init_urls();
     init_read();
-    init_config4();
+    init_config3();
   }
 });
 
@@ -1072,7 +1033,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
     const client3 = createDleClient(document, value, definition9, profile, reader);
     if (canDiscover && !targets.size && profile.searchResultSelector) {
       let pages2 = 1;
-      for (let page = 1; page <= Math.min(pages2, config_default4.maxSearchPages); page++) {
+      for (let page = 1; page <= Math.min(pages2, config_default3.maxSearchPages); page++) {
         const url = new URL("/index.php", policy.canonicalOrigin);
         url.search = new URLSearchParams({
           do: "search",
@@ -1082,7 +1043,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
           full_search: "1",
           all_word_seach: "1",
           search_start: String(page),
-          result_from: String((page - 1) * config_default4.searchPageSize + 1)
+          result_from: String((page - 1) * config_default3.searchPageSize + 1)
         }).toString();
         try {
           const results2 = await client3.readDocument(url.href);
@@ -1091,16 +1052,16 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
             const number = Number(control.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
             if (Number.isInteger(number) && number > pages2) pages2 = number;
           }
-          if (targets.size >= config_default4.maxRelated) break;
+          if (targets.size >= config_default3.maxRelated) break;
         } catch (reason) {
           state.warnings.push("Ricerca codifiche del titolo non disponibile: " + (reason instanceof Error ? reason.message : "errore"));
           break;
         }
       }
-      if (pages2 > config_default4.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default4.maxSearchPages + " pagine.");
+      if (pages2 > config_default3.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default3.maxSearchPages + " pagine.");
     }
-    if (targets.size > config_default4.maxRelated) state.warnings.push("Lettura limitata a " + config_default4.maxRelated + " codifiche dello stesso titolo.");
-    const selected = [...targets.values()].slice(0, config_default4.maxRelated);
+    if (targets.size > config_default3.maxRelated) state.warnings.push("Lettura limitata a " + config_default3.maxRelated + " codifiche dello stesso titolo.");
+    const selected = [...targets.values()].slice(0, config_default3.maxRelated);
     const results = new Array(selected.length);
     let next = 0;
     async function worker() {
@@ -1114,7 +1075,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(config_default4.concurrency, selected.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(config_default3.concurrency, selected.length) }, worker));
     if (revisions2.get(document) !== revision || fingerprint(document) !== state.fingerprint) return readPage5(document, value);
     const pages = /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]);
     for (const page of results) if (page) pages.set(page.snapshot.sourceUrl, page);
@@ -1158,7 +1119,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
         if (locked) {
           let postError;
           try {
-            await client3.request(policy.canonicalOrigin + config_default4.thanksEndpoint, {
+            await client3.request(policy.canonicalOrigin + config_default3.thanksEndpoint, {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
               body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
@@ -1206,7 +1167,7 @@ var init_article = __esm({
     init_read();
     init_network();
     init_video_scope();
-    init_config4();
+    init_config3();
   }
 });
 
@@ -2885,6 +2846,48 @@ var init_registry2 = __esm({
   }
 });
 
+// src/search/config.json
+var config_default4;
+var init_config4 = __esm({
+  "src/search/config.json"() {
+    config_default4 = {
+      parallelSites: 3,
+      requestTimeoutMs: 3e4,
+      siteTimeoutMs: 12e4,
+      tabReadyTimeoutMs: 3e4,
+      pollIntervalMs: 1e3,
+      maxArticlesPerSite: 24,
+      maxSearchPages: 3,
+      sessionLifetimeMs: 36e5,
+      existingTabProbeTimeoutMs: 2e3
+    };
+  }
+});
+
+// src/search/identity.ts
+function matchesGlobalIdentity(query2, snapshot, variant, body = "") {
+  const reject = { matches: false, provisional: false };
+  const seasons = variant.season !== void 0 ? [variant.season] : identityFromLabel(variant.packageName, query2.mediaKind).seasons;
+  const sameImdb = Boolean(query2.imdbId && query2.imdbId === snapshot.imdbId);
+  const yearConflict = Boolean(query2.year && snapshot.year && query2.year !== snapshot.year);
+  const provisionalSeasonYear = query2.mediaKind === "tv" && seasons.length > 0;
+  if (yearConflict && !sameImdb && !provisionalSeasonYear && !(query2.mediaKind === "tv" && query2.season !== void 0 && seasons.includes(query2.season))) return reject;
+  if (snapshot.mediaKind && query2.mediaKind !== snapshot.mediaKind) return reject;
+  if (query2.imdbId && snapshot.imdbId && query2.imdbId !== snapshot.imdbId) return reject;
+  const candidate2 = identityFromLabel(snapshot.title, query2.mediaKind, body, snapshot.imdbId);
+  const reference = identityFromLabel(query2.title, query2.mediaKind);
+  if (![...candidate2.aliases, ...snapshot.titleAliases ?? []].some((alias) => reference.aliases.includes(alias)) && !(query2.imdbId && query2.imdbId === snapshot.imdbId)) return reject;
+  if (query2.mediaKind === "movie" && seasons.length) return reject;
+  if (query2.mediaKind === "tv" && query2.season !== void 0 && seasons.length && !seasons.includes(query2.season)) return reject;
+  return { matches: true, provisional: !sameImdb && (yearConflict || !snapshot.year) || !snapshot.mediaKind || query2.mediaKind === "tv" && !seasons.length };
+}
+var init_identity = __esm({
+  "src/search/identity.ts"() {
+    "use strict";
+    init_release_identity();
+  }
+});
+
 // src/search/offers.ts
 function hostAvailability(variant) {
   if (selectArchiveLinks(variant.links, ["terabytez.org"]).length) return "available";
@@ -2943,20 +2946,90 @@ var init_offers = __esm({
 var action_menu_config_default = {
   id: "jspider-global-search",
   title: "Ricerca globale",
-  page: "search.html"
+  page: "search.html",
+  logId: "jspider-quick-log",
+  settingsId: "jspider-settings",
+  widthId: "jspider-width",
+  widthStorageKey: "jspider.overlayWidth",
+  widths: [420, 520, 650, 780, 900]
 };
+
+// src/background/sidepanel.ts
+init_registry2();
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function isSupportedOverlayUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+    return resolveArticleModule(value) !== null;
+  } catch {
+    return false;
+  }
+}
+async function handleActionClick(tab, dependencies) {
+  if (tab.id === void 0 || !tab.url || !isSupportedOverlayUrl(tab.url)) return false;
+  try {
+    const response = await dependencies.sendMessage(tab.id, {
+      target: "content",
+      action: "overlay.reload"
+    });
+    return isRecord(response) && response.ok === true;
+  } catch {
+    return false;
+  }
+}
 
 // src/background/action-menu.ts
 function installActionSearchMenu(api = chrome) {
   if (!api.contextMenus) return;
-  const create = () => api.contextMenus.create({ id: action_menu_config_default.id, title: action_menu_config_default.title, contexts: ["action"] }, () => {
-    void api.runtime.lastError;
+  const add = (properties) => {
+    api.contextMenus.create(properties, () => {
+      void api.runtime.lastError;
+    });
+  };
+  const create = async () => {
+    await api.contextMenus.removeAll();
+    const stored = await api.storage.local.get(action_menu_config_default.widthStorageKey);
+    const storedWidth = Number(stored[action_menu_config_default.widthStorageKey]);
+    const selected = action_menu_config_default.widths.includes(storedWidth) ? storedWidth : null;
+    add({ id: action_menu_config_default.id, title: action_menu_config_default.title, contexts: ["action"] });
+    add({ id: "jspider-action-separator", type: "separator", contexts: ["action"] });
+    add({ id: action_menu_config_default.logId, title: "Log JSON", contexts: ["action"] });
+    add({ id: action_menu_config_default.settingsId, title: "Impostazioni", contexts: ["action"] });
+    add({ id: action_menu_config_default.widthId, title: "Larghezza pagina", contexts: ["action"] });
+    for (const width of action_menu_config_default.widths) add({
+      id: `${action_menu_config_default.widthId}-${width}`,
+      parentId: action_menu_config_default.widthId,
+      title: `${width} px`,
+      type: "radio",
+      checked: width === selected,
+      contexts: ["action"]
+    });
+  };
+  api.runtime.onInstalled.addListener(() => {
+    void create();
   });
-  api.runtime.onInstalled.addListener(create);
-  api.runtime.onStartup.addListener(create);
-  api.contextMenus.onClicked.addListener((info) => {
-    if (info.menuItemId !== action_menu_config_default.id) return;
-    void api.tabs.create({ url: api.runtime.getURL(action_menu_config_default.page) }).catch((error) => console.error("Apertura Ricerca globale non riuscita:", error));
+  api.runtime.onStartup.addListener(() => {
+    void create();
+  });
+  api.contextMenus.onClicked.addListener((info, tab) => {
+    const id = String(info.menuItemId);
+    if (id === action_menu_config_default.id) {
+      void api.tabs.create({ url: api.runtime.getURL(action_menu_config_default.page) }).catch((error) => console.error("Apertura Ricerca globale non riuscita:", error));
+      return;
+    }
+    if (tab?.id === void 0 || !tab.url || !isSupportedOverlayUrl(tab.url)) return;
+    let request2 = null;
+    if (id === action_menu_config_default.logId) request2 = { view: "log" };
+    else if (id === action_menu_config_default.settingsId) request2 = { view: "settings" };
+    else if (id.startsWith(`${action_menu_config_default.widthId}-`)) {
+      const width = Number(id.slice(action_menu_config_default.widthId.length + 1));
+      if (action_menu_config_default.widths.includes(width)) request2 = { width };
+    }
+    if (!request2) return;
+    void api.tabs.sendMessage(tab.id, { target: "content", action: "overlay.open", ...request2 }).catch((error) => console.error("Apertura JSpider non riuscita:", error));
   });
 }
 
@@ -2968,7 +3041,7 @@ function readSeasonExclusions(value) {
 }
 
 // src/search/background.ts
-init_config();
+init_config4();
 
 // src/domain/video-comparison.ts
 function videoBitrate(info) {
@@ -3026,7 +3099,7 @@ function mergeReference(state, siteId, offers) {
 init_catalog2();
 
 // src/search/browser-transport.ts
-init_config();
+init_config4();
 init_catalog2();
 var progressRequests = /* @__PURE__ */ new Map();
 function receiveSearchProgress(requestId, tabId) {
@@ -3119,7 +3192,7 @@ function interruptible(task, signal, timeoutMs) {
   });
 }
 async function readyTab(tabId, origins, siteId, signal) {
-  const deadline = Date.now() + config_default.tabReadyTimeoutMs;
+  const deadline = Date.now() + config_default4.tabReadyTimeoutMs;
   while (Date.now() < deadline) {
     checkAbort(signal);
     const tab = await chrome.tabs.get(tabId);
@@ -3127,14 +3200,14 @@ async function readyTab(tabId, origins, siteId, signal) {
     if (tab.status === "complete" && !allowed) throw new Error("Il sito ha reindirizzato a un indirizzo non autorizzato.");
     if (allowed) {
       try {
-        const response = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, Math.min(config_default.requestTimeoutMs, Math.max(1, deadline - Date.now())));
+        const response = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, Math.min(config_default4.requestTimeoutMs, Math.max(1, deadline - Date.now())));
         if (!response?.ok) throw new Error("Il contenuto del sito non supporta la ricerca. Ricarica la scheda.");
         return;
       } catch (error) {
         if (!/receiving end does not exist|could not establish connection/i.test(String(error))) throw error;
       }
     }
-    await delay(config_default.pollIntervalMs, signal);
+    await delay(config_default4.pollIntervalMs, signal);
   }
   throw new Error("Tempo massimo di caricamento del sito superato.");
 }
@@ -3142,7 +3215,7 @@ async function probeExistingTab(tabId, siteId, origins, signal) {
   try {
     const tab = await chrome.tabs.get(tabId);
     if (tab.discarded || tab.frozen || !tab.url || !origins.includes(new URL(tab.url).origin)) return false;
-    const reply = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, config_default.existingTabProbeTimeoutMs);
+    const reply = await interruptible(chrome.tabs.sendMessage(tabId, { target: "content", action: "search.ping", siteId }), signal, config_default4.existingTabProbeTimeoutMs);
     return reply?.ok === true && reply.data === true;
   } catch {
     checkAbort(signal);
@@ -3181,7 +3254,7 @@ async function withSiteTab(siteId, callback, options = {}) {
       await readyTab(tabId, definition9.origins, siteId, options.signal);
       checkAbort(options.signal);
       if (options.waitForCompletion) return await callback(tabId);
-      return await interruptible(callback(tabId), options.signal, options.timeoutMs ?? config_default.siteTimeoutMs);
+      return await interruptible(callback(tabId), options.signal, options.timeoutMs ?? config_default4.siteTimeoutMs);
     } finally {
       if (owned) {
         await removeUntouchedTab(owned);
@@ -3207,8 +3280,8 @@ async function browserSearchSite(siteId, query2, signal, onProgress = () => void
     signal?.addEventListener("abort", cancel, { once: true });
     let timer;
     try {
-      timer = setTimeout(cancel, config_default.siteTimeoutMs);
-      const deadline = Date.now() + config_default.tabReadyTimeoutMs;
+      timer = setTimeout(cancel, config_default4.siteTimeoutMs);
+      const deadline = Date.now() + config_default4.tabReadyTimeoutMs;
       let response;
       while (true) {
         checkAbort(signal);
@@ -3217,7 +3290,7 @@ async function browserSearchSite(siteId, query2, signal, onProgress = () => void
           break;
         } catch (error) {
           if (!/receiving end does not exist|could not establish connection/i.test(String(error)) || Date.now() >= deadline) throw error;
-          await delay(config_default.pollIntervalMs, signal);
+          await delay(config_default4.pollIntervalMs, signal);
         }
       }
       const envelope = response;
@@ -3462,9 +3535,9 @@ var sessions;
 function browserSessions() {
   sessions ??= new SearchSessions({
     sites: siteDefinitions,
-    parallelSites: config_default.parallelSites,
-    siteTimeoutMs: config_default.siteTimeoutMs,
-    sessionLifetimeMs: config_default.sessionLifetimeMs,
+    parallelSites: config_default4.parallelSites,
+    siteTimeoutMs: config_default4.siteTimeoutMs,
+    sessionLifetimeMs: config_default4.sessionLifetimeMs,
     read: async (id) => (await chrome.storage.session.get(`${keyPrefix}${id}`))[`${keyPrefix}${id}`],
     write: async (record4) => {
       await chrome.storage.session.set({ [`${keyPrefix}${record4.state.id}`]: record4 });
@@ -3479,7 +3552,7 @@ async function startGlobalSearch(query2, reference) {
   const stored = await chrome.storage.session.get(null);
   const expired = Object.entries(stored).filter(([key, value]) => {
     const record4 = value;
-    return key.startsWith(keyPrefix) && record4 && typeof record4.createdAt === "number" && Date.now() - record4.createdAt >= config_default.sessionLifetimeMs;
+    return key.startsWith(keyPrefix) && record4 && typeof record4.createdAt === "number" && Date.now() - record4.createdAt >= config_default4.sessionLifetimeMs;
   }).map(([key]) => key);
   if (expired.length) await chrome.storage.session.remove(expired);
   return browserSessions().start(query2, reference);
@@ -3843,7 +3916,7 @@ var follow_log_config_default = {
 
 // src/domain/follow-episodes.ts
 function parseEpisodeIdentity(value) {
-  const text = value.replace(/[‐‑–—]/g, "-");
+  const text = value.replace(/[‐‑–—]/g, "-").replace(/S(\d{2})3(\d{2})(?!\d)/gi, "S$1E$2");
   const matches = [...text.matchAll(/S(\d{1,2})[ ._-]*E(\d{1,3})(?!\d)/gi)];
   if (!matches.length) return null;
   const season = Number(matches[0][1]);
@@ -3897,8 +3970,9 @@ function groupFollowArchives(values, submittedLinks, packageName, season) {
       unresolvedFiles.push({ ...file, reason: "invalid_url" });
       continue;
     }
-    const explicitFile = Boolean(fileName && /S\d{1,2}[ ._-]*E\d/i.test(fileName));
-    const identity3 = parseEpisodeIdentity(explicitFile ? fileName : packageName);
+    const fileIdentity = fileName ? parseEpisodeIdentity(fileName) : null;
+    const explicitFile = fileIdentity !== null;
+    const identity3 = fileIdentity ?? parseEpisodeIdentity(packageName);
     if (!identity3) {
       unresolvedFiles.push({ ...file, reason: explicitFile ? "ambiguous_episode" : "missing_episode" });
       continue;
@@ -4050,7 +4124,7 @@ function buildSubmissionBatch(variants, hosts, autodownload = true) {
   });
   return { autodownload, packages };
 }
-function isRecord(value) {
+function isRecord2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function analyzeSubmissionResults(inputs, rawResults, requireTaskflowId = true) {
@@ -4059,7 +4133,7 @@ function analyzeSubmissionResults(inputs, rawResults, requireTaskflowId = true) 
   }
   const outcomes = rawResults.map((raw, index) => {
     const input = inputs[index];
-    if (!input || !isRecord(raw)) {
+    if (!input || !isRecord2(raw)) {
       throw new Error(`Risultato TaskFlow non valido in posizione ${index + 1}.`);
     }
     const actualName = typeof raw.name === "string" ? raw.name : null;
@@ -4291,11 +4365,11 @@ function parseMediaIdentifier(value, kind) {
 }
 
 // src/domain/tmdb.ts
-function isRecord2(value) {
+function isRecord3(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function candidate(value, mediaKind, imdbUrl = "") {
-  if (!isRecord2(value) || !Number.isSafeInteger(value.id) || Number(value.id) <= 0) return null;
+  if (!isRecord3(value) || !Number.isSafeInteger(value.id) || Number(value.id) <= 0) return null;
   const title = String(value.title ?? value.name ?? "");
   const date = String(value.release_date ?? value.first_air_date ?? "");
   const posterPath = typeof value.poster_path === "string" && /^\/[A-Za-z0-9._-]+$/.test(value.poster_path) ? value.poster_path : "";
@@ -4324,14 +4398,14 @@ function imdbSearchUrl(item2, fallbackYear) {
   return url.toString();
 }
 function arrayField(value, key) {
-  return isRecord2(value) && Array.isArray(value[key]) ? value[key] : [];
+  return isRecord3(value) && Array.isArray(value[key]) ? value[key] : [];
 }
 async function fillMissingEnglishOverviews(candidates2, request2) {
   return Promise.all(candidates2.map(async (item2) => {
     if (item2.overview.trim()) return item2;
     try {
       const details = await request2(`/${item2.mediaKind}/${item2.id}`, { language: "en-US" });
-      const overview = isRecord2(details) && typeof details.overview === "string" ? details.overview.trim() : "";
+      const overview = isRecord3(details) && typeof details.overview === "string" ? details.overview.trim() : "";
       return overview ? { ...item2, overview } : item2;
     } catch {
       return item2;
@@ -4346,12 +4420,12 @@ async function resolveMediaIdentifier(value, kind, request2) {
     candidates2 = ["movie", "tv"].flatMap((mediaKind) => arrayField(found, mediaKind + "_results").map((item2) => candidate(item2, mediaKind, "https://www.imdb.com/title/" + identifier.id + "/")).filter((item2) => item2 !== null));
   } else {
     const details = await request2("/" + identifier.mediaKind + "/" + identifier.id, { language: "it-IT", append_to_response: "external_ids" });
-    if (!isRecord2(details) || details.id !== identifier.id) throw new Error("Dettagli TMDB non validi per l\u2019ID richiesto.");
-    const external = isRecord2(details.external_ids) ? details.external_ids : {};
+    if (!isRecord3(details) || details.id !== identifier.id) throw new Error("Dettagli TMDB non validi per l\u2019ID richiesto.");
+    const external = isRecord3(details.external_ids) ? details.external_ids : {};
     const imdbId = typeof details.imdb_id === "string" ? details.imdb_id : external.imdb_id;
     const imdbUrl = typeof imdbId === "string" && /^tt\d{5,12}$/.test(imdbId) ? "https://www.imdb.com/title/" + imdbId + "/" : "";
     const genres = Array.isArray(details.genres) ? details.genres : [];
-    const normalized3 = candidate({ ...details, genre_ids: genres.flatMap((genre) => isRecord2(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
+    const normalized3 = candidate({ ...details, genre_ids: genres.flatMap((genre) => isRecord3(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
     candidates2 = normalized3 ? [{ ...normalized3, imdbUrl: imdbUrl || imdbSearchUrl(normalized3, "") }] : [];
   }
   if (!candidates2.length || !candidates2[0].title.trim()) throw new Error("Nessun film o serie trovato per questo ID.");
@@ -4497,11 +4571,11 @@ var SETTINGS_KEYS = [
   "prowlarrBaseUrl",
   "prowlarrApiKey"
 ];
-function isRecord3(value) {
+function isRecord4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function selectSettings(value) {
-  if (!isRecord3(value)) return {};
+  if (!isRecord4(value)) return {};
   return Object.fromEntries(SETTINGS_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(value, key)).map((key) => [key, value[key]]));
 }
 async function loadLocalConfig() {
@@ -4530,7 +4604,7 @@ function normalizeStoredBaseUrl(value) {
   }
 }
 function normalizeStored(value) {
-  const raw = isRecord3(value) ? value : {};
+  const raw = isRecord4(value) ? value : {};
   let tcsFollowBaseUrl = "";
   if (typeof raw.tcsFollowBaseUrl === "string" && raw.tcsFollowBaseUrl.trim()) {
     try {
@@ -4665,33 +4739,6 @@ async function forwardPageMessage(ownerTabId, request2, sendMessage) {
   return response.data;
 }
 
-// src/background/sidepanel.ts
-init_registry2();
-function isRecord4(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function isSupportedOverlayUrl(value) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
-    return resolveArticleModule(value) !== null;
-  } catch {
-    return false;
-  }
-}
-async function handleActionClick(tab, dependencies) {
-  if (tab.id === void 0 || !tab.url || !isSupportedOverlayUrl(tab.url)) return false;
-  try {
-    const response = await dependencies.sendMessage(tab.id, {
-      target: "content",
-      action: "overlay.toggle"
-    });
-    return isRecord4(response) && response.ok === true;
-  } catch {
-    return false;
-  }
-}
-
 // src/background/keeplinks.ts
 init_protocol();
 var storageKey = "jspider.keeplinksSessions";
@@ -4777,7 +4824,7 @@ var KeeplinksSessions = class {
 };
 
 // src/background/filecrypt.ts
-init_config3();
+init_config2();
 init_protocol2();
 var storageKey2 = "jspider.filecryptSessions";
 function browserFilecryptPorts() {
@@ -4848,7 +4895,7 @@ var FilecryptSessions = class {
       await close();
       throw new Error("La scheda Filecrypt \xE8 stata chiusa o ha cambiato pagina.");
     }
-    if (this.ports.now() - session.createdAt > config_default3.sessionTimeoutMs) {
+    if (this.ports.now() - session.createdAt > config_default2.sessionTimeoutMs) {
       await close();
       throw new Error("Verifica Filecrypt scaduta: premi Sblocca per ricominciare.");
     }
@@ -4860,7 +4907,7 @@ var FilecryptSessions = class {
     if (!response) {
       session.unavailableSince ??= this.ports.now();
       await this.ports.save(sessions2);
-      if (this.ports.now() - session.unavailableSince > config_default3.readyTimeoutMs) {
+      if (this.ports.now() - session.unavailableSince > config_default2.readyTimeoutMs) {
         throw new Error("Filecrypt non risponde. Ricarica JSpider e riprova lo sblocco.");
       }
       return { state: "waiting", message: "Attendo il caricamento della verifica Filecrypt\u2026" };

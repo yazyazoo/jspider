@@ -1,5 +1,10 @@
 {
   "id": "jspider-global-search",
   "title": "Ricerca globale",
-  "page": "search.html"
+  "page": "search.html",
+  "logId": "jspider-quick-log",
+  "settingsId": "jspider-settings",
+  "widthId": "jspider-width",
+  "widthStorageKey": "jspider.overlayWidth",
+  "widths": [420, 520, 650, 780, 900]
 }

@@ -18,6 +18,7 @@
     "https://titanhd.space/*",
     "https://laforestaincantata.me/*",
     "https://www.ddlitalia.biz/*",
+    "https://oltreilparadiso.tel/*",
     "https://oltreilparadiso.link/*",
     "https://oltreilparadiso.fans/*",
     "https://clubnews.biz/*",
@@ -45,8 +46,20 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "icons": {
+    "16": "icons/jspider-16.png",
+    "32": "icons/jspider-32.png",
+    "48": "icons/jspider-48.png",
+    "128": "icons/jspider.png"
+  },
   "action": {
-    "default_title": "Apri JSpider"
+    "default_title": "Apri JSpider",
+    "default_icon": {
+      "16": "icons/jspider-16.png",
+      "32": "icons/jspider-32.png",
+      "48": "icons/jspider-48.png",
+      "128": "icons/jspider.png"
+    }
   },
   "content_scripts": [
     {
@@ -57,8 +70,10 @@
         "https://laforestaincantata.me/*",
         "https://www.ddlitalia.biz/*.html",
         "https://www.ddlitalia.biz/*",
+        "https://oltreilparadiso.tel/*.html",
         "https://oltreilparadiso.link/*.html",
         "https://oltreilparadiso.fans/*.html",
+        "https://oltreilparadiso.tel/*",
         "https://oltreilparadiso.link/*",
         "https://oltreilparadiso.fans/*",
         "https://clubnews.biz/*.html",
@@ -116,12 +131,14 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "sidebar.html"
+        "sidebar.html",
+        "icons/jspider.png"
       ],
       "matches": [
         "https://titanhd.space/*",
         "https://laforestaincantata.me/*",
         "https://www.ddlitalia.biz/*",
+        "https://oltreilparadiso.tel/*",
         "https://oltreilparadiso.link/*",
         "https://oltreilparadiso.fans/*",
         "https://clubnews.biz/*",

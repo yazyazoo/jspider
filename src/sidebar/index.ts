@@ -27,9 +27,9 @@ import type { TmdbCandidate } from '../domain/tmdb';
 import { normalizeTaskFlowBaseUrl } from '../domain/taskflow-url';
 import {
   autoSearchSnapshot,
+  applySidebarEntryView,
   applyCreateModeView,
   clearTmdbView,
-  initializeOverlayWidthControl,
   LatestResultGate,
   loadCandidateEnrichments,
   renderUnlockPrompt,
@@ -832,13 +832,6 @@ async function taskFlowConfiguration(): Promise<TaskFlowUiConfiguration> {
   };
 }
 
-async function initializeOverlayWidth(): Promise<void> {
-  await initializeOverlayWidthControl(location.href, {
-    container: element('overlay-width-control'),
-    select: select('overlay-width'),
-  }, () => page('overlay.status'));
-}
-
 element('global-search').addEventListener('click', () => {
   const sameTitle = snapshot && input('title').value.trim() === snapshot.title.trim()
     && input('year').value.trim() === snapshot.year && select('kind').value === snapshot.mediaKind;
@@ -891,12 +884,6 @@ for (const [id, mode] of [['mode-quick', 'quick'], ['mode-taskflow', 'taskflow']
     renderCreateState();
   });
 }
-select('overlay-width').addEventListener('change', () => {
-  void page<{ open: boolean; width: number }>('overlay.resize', {
-    width: Number(select('overlay-width').value),
-  }).then((result) => { select('overlay-width').value = String(result.width); })
-    .catch((reason) => status(reason instanceof Error ? reason.message : 'Larghezza non aggiornata.', true));
-});
 for (const id of ['title', 'year', 'kind', 'media-id']) element<HTMLInputElement | HTMLSelectElement>(id)
   .addEventListener('input', () => {
     mediaId.sync();
@@ -1103,13 +1090,22 @@ void (async () => {
   input('limit').value = await bitrateLimitState.load().catch(() => '');
   await runSidebarStartup({
     loadSettings: loadSettingsSummary,
-    initializeOverlayWidth,
+    initializeOverlayWidth: async () => undefined,
     loadCatalog,
     refreshOptionalStatus: async () => {
       await logDirectorySettings.refresh();
       renderCreateState();
     },
     readSnapshot,
+  });
+  await applySidebarEntryView(location.href, {
+    async openLog() {
+      if (element('quick-log-panel').hidden) quickLogButton.click();
+      await quickLog.refresh();
+    },
+    async openSettings() {
+      if (element('settings-panel').hidden) element<HTMLButtonElement>('settings-button').click();
+    },
   });
 })().catch((reason) => status(reason instanceof Error ? reason.message : 'Avvio JSpider non riuscito.', true));
 

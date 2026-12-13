@@ -147,14 +147,17 @@ var init_catalog = __esm({
         siteId: "oltreilparadiso",
         siteName: "Oltre il Paradiso",
         origins: [
+          "https://oltreilparadiso.tel",
           "https://oltreilparadiso.link",
           "https://oltreilparadiso.fans"
         ],
         articleMatches: [
+          "https://oltreilparadiso.tel/*.html",
           "https://oltreilparadiso.link/*.html",
           "https://oltreilparadiso.fans/*.html"
         ],
         searchMatches: [
+          "https://oltreilparadiso.tel/*",
           "https://oltreilparadiso.link/*",
           "https://oltreilparadiso.fans/*"
         ],
@@ -3822,7 +3825,7 @@ var follow_log_config_default = {
 
 // src/domain/follow-episodes.ts
 function parseEpisodeIdentity(value) {
-  const text = value.replace(/[‐‑–—]/g, "-");
+  const text = value.replace(/[‐‑–—]/g, "-").replace(/S(\d{2})3(\d{2})(?!\d)/gi, "S$1E$2");
   const matches = [...text.matchAll(/S(\d{1,2})[ ._-]*E(\d{1,3})(?!\d)/gi)];
   if (!matches.length) return null;
   const season = Number(matches[0][1]);
@@ -3876,8 +3879,9 @@ function groupFollowArchives(values, submittedLinks, packageName, season) {
       unresolvedFiles.push({ ...file, reason: "invalid_url" });
       continue;
     }
-    const explicitFile = Boolean(fileName && /S\d{1,2}[ ._-]*E\d/i.test(fileName));
-    const identity3 = parseEpisodeIdentity(explicitFile ? fileName : packageName);
+    const fileIdentity = fileName ? parseEpisodeIdentity(fileName) : null;
+    const explicitFile = fileIdentity !== null;
+    const identity3 = fileIdentity ?? parseEpisodeIdentity(packageName);
     if (!identity3) {
       unresolvedFiles.push({ ...file, reason: explicitFile ? "ambiguous_episode" : "missing_episode" });
       continue;

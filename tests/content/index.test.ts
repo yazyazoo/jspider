@@ -24,4 +24,8 @@ describe('content site resolution', () => {
     expect(resolveContentArticle('https://titanhd.space/catalogo/14481')?.id).toBe('titanhd');
     expect(resolveContentArticle('https://example.com/title/1')).toBeNull();
   });
+
+  it('does not mount the handle on an unsupported page', () => {
+    expect(document.getElementById('jspider-overlay-handle-host')).toBeNull();
+  });
 });

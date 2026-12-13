@@ -12,6 +12,7 @@ import {
   renderUnlockPrompt,
   runSidebarStartup,
 } from '../../src/sidebar/controller';
+import * as controllerModule from '../../src/sidebar/controller';
 import { initialCreateModeState, lockCreateMode, selectCreateMode } from '../../src/domain/create-mode';
 
 const snapshot: PageSnapshot = {
@@ -340,5 +341,29 @@ describe('sidebar startup', () => {
     expect(calls).toContain('optional-status');
     expect(calls).toContain('snapshot');
     releaseOptionalStatus();
+  });
+});
+
+describe('sidebar context-menu entry view', () => {
+  it('opens only the requested existing panel', async () => {
+    const apply = (controllerModule as unknown as {
+      applySidebarEntryView?: (
+        url: string,
+        actions: { openLog(): Promise<void>; openSettings(): Promise<void> },
+      ) => Promise<boolean>;
+    }).applySidebarEntryView;
+    expect(typeof apply).toBe('function');
+    const calls: string[] = [];
+    await expect(apply!('chrome-extension://jspider/sidebar.html?surface=overlay&view=log', {
+      openLog: async () => { calls.push('log'); },
+      openSettings: async () => { calls.push('settings'); },
+    })).resolves.toBe(true);
+    expect(calls).toEqual(['log']);
+    calls.length = 0;
+    await expect(apply!('chrome-extension://jspider/sidebar.html?surface=overlay&view=settings', {
+      openLog: async () => { calls.push('log'); },
+      openSettings: async () => { calls.push('settings'); },
+    })).resolves.toBe(true);
+    expect(calls).toEqual(['settings']);
   });
 });

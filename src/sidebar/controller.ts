@@ -184,6 +184,19 @@ export async function initializeOverlayWidthControl(
   return true;
 }
 
+export async function applySidebarEntryView(
+  pageUrl: string,
+  actions: { openLog(): Promise<void>; openSettings(): Promise<void> },
+): Promise<boolean> {
+  let view: string | null = null;
+  try { view = new URL(pageUrl).searchParams.get('view'); }
+  catch { return false; }
+  if (view === 'log') await actions.openLog();
+  else if (view === 'settings') await actions.openSettings();
+  else return false;
+  return true;
+}
+
 export interface SidebarStartupDependencies {
   loadSettings(): Promise<void>;
   initializeOverlayWidth(): Promise<void>;

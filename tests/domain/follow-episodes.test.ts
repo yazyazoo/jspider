@@ -16,6 +16,7 @@ describe('Follow episode names',()=>{
   ['Series.S01E03-04.part01.rev',{season:1,episodes:[3,4]}],
   ['Series.S01E01-E03.part1.rar',{season:1,episodes:[1,2,3]}],
   ['Series.S01E01E03.part1.rar',{season:1,episodes:[1,3]}],
+  ['Scrubs.S02301.part1.rar',{season:2,episodes:[1]}],
  ])('reads explicit episode identities from %s',(name,expected)=>{
    expect(parseEpisodeIdentity(name)).toEqual(expected);
  });
@@ -31,6 +32,12 @@ describe('Follow episode names',()=>{
    expect(result.groups.map(g=>g.files.filter(f=>f.kind==='rar').length)).toEqual([9,8]);
    expect(result.groups.map(g=>g.files.filter(f=>f.kind==='rev').length)).toEqual([5,5]);
    expect(result.groups.every(g=>g.files.every(f=>f.inCurrentSubmission))).toBe(true);
+ });
+ it('groups Foresta filenames where 3 obfuscates the episode marker E',()=>{
+   const url='https://terabytez.org/aaaaaaaaaaaa/Scrubs.S02304.part1.rar';
+   const result=groupFollowArchives([url],new Set([url]),'Scrubs_2026',2);
+   expect(result.groups[0]).toMatchObject({season:2,episodes:[{number:4}],identifiedBy:'filename'});
+   expect(result.unresolvedFiles).toEqual([]);
  });
  it('records previously processed links without marking them submitted again',()=>{
    const submitted=new Set(paniniLinks.filter(url=>url.includes('S01E02')));

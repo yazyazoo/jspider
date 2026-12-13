@@ -30,7 +30,7 @@ export async function handleActionClick(
   if (tab.id === undefined || !tab.url || !isSupportedOverlayUrl(tab.url)) return false;
   try {
     const response = await dependencies.sendMessage(tab.id, {
-      target: 'content', action: 'overlay.toggle',
+      target: 'content', action: 'overlay.reload',
     });
     return isRecord(response) && response.ok === true;
   } catch {

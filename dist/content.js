@@ -480,14 +480,17 @@ ${value}
           siteId: "oltreilparadiso",
           siteName: "Oltre il Paradiso",
           origins: [
+            "https://oltreilparadiso.tel",
             "https://oltreilparadiso.link",
             "https://oltreilparadiso.fans"
           ],
           articleMatches: [
+            "https://oltreilparadiso.tel/*.html",
             "https://oltreilparadiso.link/*.html",
             "https://oltreilparadiso.fans/*.html"
           ],
           searchMatches: [
+            "https://oltreilparadiso.tel/*",
             "https://oltreilparadiso.link/*",
             "https://oltreilparadiso.fans/*"
           ],
@@ -3480,22 +3483,43 @@ ${value}
   init_registry2();
 
   // src/content/overlay.ts
-  var OVERLAY_WIDTHS = [420, 520, 650, 780, 900];
   var OVERLAY_STORAGE_KEY = "jspider.overlayWidth";
   var DEFAULT_WIDTH = 650;
+  var MIN_WIDTH = 320;
+  var MAX_WIDTH = 900;
+  var FRAME_MARGIN = 12;
+  var HANDLE_TOP = 0;
   var HOST_ID = "jspider-overlay-host";
+  var HANDLE_HOST_ID = "jspider-overlay-handle-host";
   function supportedWidth(value) {
-    return typeof value === "number" && OVERLAY_WIDTHS.includes(value) ? value : DEFAULT_WIDTH;
+    return typeof value === "number" && Number.isFinite(value) && value >= MIN_WIDTH && value <= MAX_WIDTH ? Math.round(value) : DEFAULT_WIDTH;
   }
   function createOverlayController(document2, runtimeUrl, storage) {
     let currentWidth = DEFAULT_WIDTH;
     let frame = null;
+    let overlayHost = null;
+    let visible = false;
+    let handleHost = null;
     let work = Promise.resolve();
     const readPersistedWidth = async () => {
       const stored = await storage.get(OVERLAY_STORAGE_KEY);
       currentWidth = supportedWidth(stored[OVERLAY_STORAGE_KEY]);
     };
-    const state = () => ({ open: frame?.isConnected === true, width: currentWidth });
+    const state = () => ({ open: visible && frame?.isConnected === true, width: currentWidth });
+    const positionHandle = (open2) => {
+      if (!handleHost) return;
+      handleHost.hidden = false;
+      const button = handleHost.shadowRoot?.querySelector("button");
+      if (!button) return;
+      button.style.top = open2 ? `${FRAME_MARGIN + 18}px` : `${HANDLE_TOP}px`;
+      button.style.right = open2 ? `${currentWidth + FRAME_MARGIN}px` : "0px";
+      button.style.width = "36px";
+      button.style.height = "48px";
+      button.style.border = "0";
+      button.style.cursor = "default";
+      button.style.outline = "none";
+      button.setAttribute("aria-expanded", String(open2));
+    };
     const applyWidth = (target, width) => {
       target.style.width = `${width}px`;
       target.style.maxWidth = "calc(100vw - 24px)";
@@ -3505,33 +3529,76 @@ ${value}
       work = next.then(() => void 0, () => void 0);
       return next;
     };
-    const toggle = () => enqueue(async () => {
+    const sidebarUrl = (view) => {
+      const params = new URLSearchParams({ surface: "overlay" });
+      if (view) params.set("view", view);
+      return `${runtimeUrl("sidebar.html")}?${params.toString()}`;
+    };
+    const openNow = async (options = {}) => {
+      if (options.width !== void 0) {
+        if (!Number.isFinite(options.width) || options.width < MIN_WIDTH || options.width > MAX_WIDTH) {
+          throw new Error("Seleziona una larghezza JSpider supportata.");
+        }
+        currentWidth = options.width;
+        await storage.set({ [OVERLAY_STORAGE_KEY]: currentWidth });
+      } else if (!visible) {
+        await readPersistedWidth();
+      }
       if (frame?.isConnected) {
-        document2.getElementById(HOST_ID)?.remove();
-        frame = null;
+        applyWidth(frame, currentWidth);
+        if (options.view) frame.src = sidebarUrl(options.view);
+        if (overlayHost) {
+          overlayHost.hidden = false;
+          overlayHost.style.display = "";
+        }
+        visible = true;
+        positionHandle(true);
         return state();
       }
-      await readPersistedWidth();
       document2.getElementById(HOST_ID)?.remove();
       const host = document2.createElement("div");
       host.id = HOST_ID;
+      overlayHost = host;
       const shadow = host.attachShadow({ mode: "open" });
       const style = document2.createElement("style");
-      style.textContent = ":host{all:initial}iframe{position:fixed;top:12px;right:12px;height:calc(100vh - 24px);z-index:2147483646;border:1px solid #3b525b;border-radius:18px;box-shadow:0 16px 70px #000a;background:#111d27}";
+      style.textContent = ":host{all:initial}iframe{position:fixed;top:12px;right:12px;height:calc(100vh - 24px);z-index:2147483645;border:1px solid #3b525b;border-radius:18px;box-shadow:0 16px 70px #000a;background:#111d27}";
       frame = document2.createElement("iframe");
       frame.title = "JSpider \u2014 versioni, TMDB e TaskFlow";
-      frame.src = runtimeUrl("sidebar.html?surface=overlay");
+      frame.src = sidebarUrl(options.view);
       applyWidth(frame, currentWidth);
       shadow.append(style, frame);
       (document2.body ?? document2.documentElement).append(host);
+      visible = true;
+      positionHandle(true);
       return state();
+    };
+    const open = (options = {}) => enqueue(() => openNow(options));
+    const reload = () => enqueue(async () => {
+      overlayHost?.remove();
+      overlayHost = null;
+      frame = null;
+      visible = false;
+      return openNow();
+    });
+    const toggle = () => enqueue(async () => {
+      if (visible && frame?.isConnected) {
+        if (overlayHost) {
+          overlayHost.hidden = true;
+          overlayHost.style.display = "none";
+        }
+        visible = false;
+        positionHandle(false);
+        return state();
+      }
+      return openNow();
     });
     const resize = (width) => enqueue(async () => {
-      if (!OVERLAY_WIDTHS.includes(width)) {
+      if (!Number.isFinite(width) || width < MIN_WIDTH || width > MAX_WIDTH) {
         throw new Error("Seleziona una larghezza JSpider supportata.");
       }
       currentWidth = width;
       if (frame?.isConnected) applyWidth(frame, width);
+      positionHandle(visible && frame?.isConnected === true);
       await storage.set({ [OVERLAY_STORAGE_KEY]: width });
       return state();
     });
@@ -3539,7 +3606,80 @@ ${value}
       if (!frame?.isConnected) await readPersistedWidth();
       return state();
     });
-    return { toggle, resize, status };
+    const mountHandle = () => {
+      document2.getElementById(HANDLE_HOST_ID)?.remove();
+      const host = document2.createElement("div");
+      host.id = HANDLE_HOST_ID;
+      const shadow = host.attachShadow({ mode: "open" });
+      const style = document2.createElement("style");
+      style.textContent = ":host{all:initial}button{position:fixed;z-index:2147483646;display:grid;place-items:center;width:36px;height:48px;margin:0;padding:2px 1px 2px 3px;border:0;border-radius:9px 0 0 9px;background:#111d27;box-shadow:none;outline:none;cursor:default;overflow:hidden;touch-action:none;user-select:none}button:hover,button:focus,button:focus-visible{outline:none}img{display:block;width:31px;height:42px;object-fit:contain;pointer-events:none}[data-drag-shield]{position:fixed;inset:0;z-index:2147483647;cursor:default;background:transparent;user-select:none}";
+      const button = document2.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-label", "Apri JSpider");
+      button.setAttribute("aria-expanded", "false");
+      button.title = "Apri JSpider";
+      const icon = document2.createElement("img");
+      icon.src = runtimeUrl("icons/jspider.png");
+      icon.alt = "";
+      button.append(icon);
+      let startX = null;
+      let startWidth = currentWidth;
+      let dragged = false;
+      let dragShield = null;
+      const finishDrag = (persist) => {
+        if (startX === null) return;
+        dragShield?.removeEventListener("mousemove", mousemove);
+        dragShield?.removeEventListener("mouseup", mouseup);
+        dragShield?.remove();
+        dragShield = null;
+        document2.defaultView?.removeEventListener("blur", blur);
+        startX = null;
+        if (persist && dragged) {
+          void storage.set({ [OVERLAY_STORAGE_KEY]: currentWidth }).catch((error) => console.warn("JSpider: larghezza non salvata.", error));
+        }
+      };
+      const mousemove = (event) => {
+        if (startX === null || !frame?.isConnected) return;
+        if ((event.buttons & 1) === 0) {
+          finishDrag(true);
+          return;
+        }
+        const delta = startX - event.clientX;
+        if (Math.abs(delta) > 2) dragged = true;
+        currentWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(startWidth + delta)));
+        applyWidth(frame, currentWidth);
+        positionHandle(true);
+      };
+      const mouseup = () => {
+        const activate = !dragged;
+        finishDrag(true);
+        if (activate) void toggle();
+      };
+      const blur = () => finishDrag(true);
+      button.addEventListener("mousedown", (event) => {
+        if (event.button !== 0 || !visible || !frame?.isConnected) return;
+        event.preventDefault();
+        startX = event.clientX;
+        startWidth = currentWidth;
+        dragged = false;
+        dragShield?.remove();
+        dragShield = document2.createElement("div");
+        dragShield.dataset.dragShield = "";
+        dragShield.style.cursor = "default";
+        dragShield.addEventListener("mousemove", mousemove);
+        dragShield.addEventListener("mouseup", mouseup);
+        shadow.append(dragShield);
+        document2.defaultView?.addEventListener("blur", blur);
+      });
+      button.addEventListener("click", () => {
+        void toggle().catch((error) => console.error("Apertura JSpider non riuscita:", error));
+      });
+      shadow.append(style, button);
+      (document2.body ?? document2.documentElement).append(host);
+      handleHost = host;
+      positionHandle(visible && frame?.isConnected === true);
+    };
+    return { open, reload, toggle, resize, status, mountHandle };
   }
 
   // src/content/index.ts
@@ -3551,11 +3691,17 @@ ${value}
       set: (items) => chrome.storage.local.set(items)
     }
   );
+  if (resolveContentArticle(location.href)) overlay.mountHandle();
   async function handle(message) {
     if (message.action?.startsWith("search.")) return handleSearchContent(message, location.origin);
     const adapter = resolveContentArticle(location.href);
     if (!adapter) throw new Error("Questa pagina non \xE8 supportata da JSpider.");
     if (message.action === "overlay.toggle") return overlay.toggle();
+    if (message.action === "overlay.reload") return overlay.reload();
+    if (message.action === "overlay.open") return overlay.open({
+      ...message.view === "log" || message.view === "settings" ? { view: message.view } : {},
+      ...typeof message.width === "number" ? { width: message.width } : {}
+    });
     if (message.action === "overlay.status") return overlay.status();
     if (message.action === "overlay.resize") return overlay.resize(Number(message.width));
     if (message.action === "snapshot" || message.action === "refresh") {

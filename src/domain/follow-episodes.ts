@@ -22,7 +22,8 @@ export interface UnresolvedFollowFile extends FollowArchiveFile {
 }
 
 export function parseEpisodeIdentity(value: string): EpisodeIdentity | null {
-  const text = value.replace(/[‐‑–—]/g, '-');
+  const text = value.replace(/[‐‑–—]/g, '-')
+    .replace(/S(\d{2})3(\d{2})(?!\d)/gi, 'S$1E$2');
   const matches = [...text.matchAll(/S(\d{1,2})[ ._-]*E(\d{1,3})(?!\d)/gi)];
   if (!matches.length) return null;
   const season = Number(matches[0]![1]);
@@ -75,8 +76,9 @@ export function groupFollowArchives(
       inCurrentSubmission: submittedLinks.has(url ?? raw),
     };
     if (!url) { unresolvedFiles.push({ ...file, reason: 'invalid_url' }); continue; }
-    const explicitFile = Boolean(fileName && /S\d{1,2}[ ._-]*E\d/i.test(fileName));
-    const identity = parseEpisodeIdentity(explicitFile ? fileName! : packageName);
+    const fileIdentity = fileName ? parseEpisodeIdentity(fileName) : null;
+    const explicitFile = fileIdentity !== null;
+    const identity = fileIdentity ?? parseEpisodeIdentity(packageName);
     if (!identity) {
       unresolvedFiles.push({ ...file, reason: explicitFile ? 'ambiguous_episode' : 'missing_episode' });
       continue;

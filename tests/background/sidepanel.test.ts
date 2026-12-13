@@ -13,7 +13,7 @@ describe('JSpider action routing', () => {
     const sendMessage=vi.fn().mockResolvedValue({ok:true});
     expect(isSupportedOverlayUrl(url)).toBe(true);
     await expect(handleActionClick({id:42,url},{sendMessage})).resolves.toBe(true);
-    expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.toggle'});
+    expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.reload'});
   });
 
   it('does not open the overlay on new site homes, catalogs or excluded sections',()=>{
@@ -28,6 +28,7 @@ describe('JSpider action routing', () => {
 
   it('recognizes only exact supported title and article URLs', () => {
     expect(isSupportedOverlayUrl('https://titanhd.space/catalogo/14481')).toBe(true);
+    expect(isSupportedOverlayUrl('https://oltreilparadiso.tel/film/webdl-1080/123-film.html')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/webdl-1080/123-film.html')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/')).toBe(false);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/libreria/123-libro.html')).toBe(false);
@@ -47,7 +48,7 @@ describe('JSpider action routing', () => {
     }, { sendMessage });
 
     expect(handled).toBe(true);
-    expect(sendMessage).toHaveBeenCalledWith(9, { target: 'content', action: 'overlay.toggle' });
+    expect(sendMessage).toHaveBeenCalledWith(9, { target: 'content', action: 'overlay.reload' });
   });
 
   it('ignores unsupported pages without requiring the Side Panel API', async () => {

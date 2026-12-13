@@ -1196,17 +1196,16 @@ function renderUnlockPrompt(document2, container, onUnlock) {
   container.append(prompt);
   return button;
 }
-async function initializeOverlayWidthControl(pageUrl, view, getStatus) {
-  let overlay = false;
+async function applySidebarEntryView(pageUrl, actions) {
+  let view = null;
   try {
-    overlay = new URL(pageUrl).searchParams.get("surface") === "overlay";
+    view = new URL(pageUrl).searchParams.get("view");
   } catch {
-    overlay = false;
+    return false;
   }
-  if (!overlay) return false;
-  view.container.hidden = false;
-  const status2 = await getStatus();
-  view.select.value = String(status2.width);
+  if (view === "log") await actions.openLog();
+  else if (view === "settings") await actions.openSettings();
+  else return false;
   return true;
 }
 async function runSidebarStartup(dependencies) {
@@ -2966,12 +2965,6 @@ async function taskFlowConfiguration() {
     theme: "dark"
   };
 }
-async function initializeOverlayWidth() {
-  await initializeOverlayWidthControl(location.href, {
-    container: element("overlay-width-control"),
-    select: select("overlay-width")
-  }, () => page("overlay.status"));
-}
 element("global-search").addEventListener("click", () => {
   const sameTitle = snapshot && input("title").value.trim() === snapshot.title.trim() && input("year").value.trim() === snapshot.year && select("kind").value === snapshot.mediaKind;
   const params = new URLSearchParams({ title: input("title").value, year: input("year").value, mediaKind: select("kind").value, profile: select("profile").value, limitMbps: input("limit").value || "0", identifier: input("media-id").value, sourceImdbId: sameTitle ? snapshot?.imdbId ?? "" : "" });
@@ -3027,13 +3020,6 @@ for (const [id, mode] of [["mode-quick", "quick"], ["mode-taskflow", "taskflow"]
     renderCreateState();
   });
 }
-select("overlay-width").addEventListener("change", () => {
-  void page("overlay.resize", {
-    width: Number(select("overlay-width").value)
-  }).then((result) => {
-    select("overlay-width").value = String(result.width);
-  }).catch((reason) => status(reason instanceof Error ? reason.message : "Larghezza non aggiornata.", true));
-});
 for (const id of ["title", "year", "kind", "media-id"]) element(id).addEventListener("input", () => {
   mediaId.sync();
   tmdbResultGate.invalidate();
@@ -3222,12 +3208,21 @@ void (async () => {
   input("limit").value = await bitrateLimitState.load().catch(() => "");
   await runSidebarStartup({
     loadSettings: loadSettingsSummary,
-    initializeOverlayWidth,
+    initializeOverlayWidth: async () => void 0,
     loadCatalog,
     refreshOptionalStatus: async () => {
       await logDirectorySettings.refresh();
       renderCreateState();
     },
     readSnapshot
+  });
+  await applySidebarEntryView(location.href, {
+    async openLog() {
+      if (element("quick-log-panel").hidden) quickLogButton.click();
+      await quickLog.refresh();
+    },
+    async openSettings() {
+      if (element("settings-panel").hidden) element("settings-button").click();
+    }
   });
 })().catch((reason) => status(reason instanceof Error ? reason.message : "Avvio JSpider non riuscito.", true));

@@ -3,7 +3,11 @@ import type { ArticleAdapter } from '../sites/contracts';
 import { resolveArticleModule } from '../sites/registry';
 import { createOverlayController } from './overlay';
 
-type Message = Parameters<typeof handleSearchContent>[0] & { target?: string; width?: number };
+type Message = Parameters<typeof handleSearchContent>[0] & {
+  target?: string;
+  width?: number;
+  view?: 'log' | 'settings';
+};
 
 const overlay = createOverlayController(
   document,
@@ -14,11 +18,18 @@ const overlay = createOverlayController(
   },
 );
 
+if (resolveContentArticle(location.href)) overlay.mountHandle();
+
 async function handle(message: Message): Promise<unknown> {
   if (message.action?.startsWith('search.')) return handleSearchContent(message, location.origin);
   const adapter = resolveContentArticle(location.href);
   if (!adapter) throw new Error('Questa pagina non è supportata da JSpider.');
   if (message.action === 'overlay.toggle') return overlay.toggle();
+  if (message.action === 'overlay.reload') return overlay.reload();
+  if (message.action === 'overlay.open') return overlay.open({
+    ...(message.view === 'log' || message.view === 'settings' ? { view: message.view } : {}),
+    ...(typeof message.width === 'number' ? { width: message.width } : {}),
+  });
   if (message.action === 'overlay.status') return overlay.status();
   if (message.action === 'overlay.resize') return overlay.resize(Number(message.width));
   if (message.action === 'snapshot' || message.action === 'refresh') {

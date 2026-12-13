@@ -22,7 +22,7 @@ Category IDs come from the site's native search form and include video subcatego
 
 ## Domain changes
 
-The primary domain is `https://oltreilparadiso.link`; global searches start there. The previous `.fans` domain remains an explicitly allowed alias for existing links. Reload the extension and site pages after this change to apply the updated Chromium permissions.
+The primary domain is `https://oltreilparadiso.tel`; global searches start there. The previous `.link` and `.fans` domains remain explicitly allowed aliases for existing links. Reload the extension and site pages after this change to apply the updated Chromium permissions.
 
 The exact allowed origins and Chromium match patterns are centralized in the `oltreilparadiso` entry of `src/sites/catalog.json`. The adapter and toolbar routing use the same definition; article keys use `oltreilparadiso:<article-id>`, independently of the hostname.
 
