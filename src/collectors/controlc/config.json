@@ -1,0 +1,9 @@
+{
+  "origin": "https://controlc.com",
+  "matches": [
+    "https://controlc.com/*"
+  ],
+  "containerPath": "^/[a-z0-9]{8}$",
+  "pasteSelector": ".paste-content",
+  "maxLinks": 500
+}
