@@ -92,6 +92,14 @@ describe('HDItaliaBits',()=>{
    expect(snapshot.variants[1]?.links).toEqual([rar('v2')]);
    expect(snapshot.variants[1]?.collectors).toEqual(['https://filecrypt.cc/Container/ABCD1231.html']);
  });
+ it('retains a ControlC paste as its own collector instead of treating it as Keeplinks',()=>{
+   const controlc='https://controlc.com/ipv9jl71';
+   const d=doc(html(false));
+   d.querySelector('.dl-picker__version-links')!.append(document.createTextNode('\n'+controlc));
+   expect(adapter.readPage(d,url).variants[0]?.collectors).toEqual([
+     'https://filecrypt.cc/Container/ABCD1230.html',controlc,
+   ]);
+ });
  it('does not borrow the first quality report when another quality lacks one',()=>{
    const d=doc(); d.querySelectorAll('.dl-picker__raw')[1]?.remove();
    expect(adapter.readPage(d,url).variants[1]?.technical.videoBitrate).toBeNull();

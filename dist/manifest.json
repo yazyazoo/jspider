@@ -34,7 +34,8 @@
     "https://filecrypt.co/*",
     "https://www.filecrypt.co/*",
     "https://filecrypt.to/*",
-    "https://www.filecrypt.to/*"
+    "https://www.filecrypt.to/*",
+    "https://controlc.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -121,6 +122,15 @@
       ],
       "js": [
         "filecrypt.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://controlc.com/*"
+      ],
+      "js": [
+        "controlc.js"
       ],
       "run_at": "document_idle"
     }

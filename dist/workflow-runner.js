@@ -527,12 +527,49 @@ var init_protocol2 = __esm({
   }
 });
 
+// src/collectors/controlc/config.json
+var config_default4;
+var init_config4 = __esm({
+  "src/collectors/controlc/config.json"() {
+    config_default4 = {
+      origin: "https://controlc.com",
+      matches: [
+        "https://controlc.com/*"
+      ],
+      containerPath: "^/[a-z0-9]{8}$",
+      pasteSelector: ".paste-content",
+      maxLinks: 500
+    };
+  }
+});
+
+// src/collectors/controlc/protocol.ts
+function normalizeControlcUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== config_default4.origin || url.username || url.password || url.search || url.hash || !new RegExp(config_default4.containerPath, "i").test(url.pathname) || url.href !== value) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+var init_protocol3 = __esm({
+  "src/collectors/controlc/protocol.ts"() {
+    "use strict";
+    init_config4();
+    init_archive_links();
+  }
+});
+
 // src/collectors/registry.ts
 function resolveCollector(value) {
   const keeplinks2 = normalizeKeeplinksUrl(value);
   if (keeplinks2) return { id: "keeplinks", label: "Keeplinks", url: keeplinks2 };
   const filecrypt2 = normalizeFilecryptUrl(value);
-  return filecrypt2 ? { id: "filecrypt", label: "Filecrypt", url: filecrypt2 } : null;
+  if (filecrypt2) return { id: "filecrypt", label: "Filecrypt", url: filecrypt2 };
+  const controlc2 = normalizeControlcUrl(value);
+  return controlc2 ? { id: "controlc", label: "ControlC", url: controlc2 } : null;
 }
 function normalizeInteractiveCollectorUrl(value) {
   return resolveCollector(value)?.url ?? null;
@@ -542,6 +579,7 @@ var init_registry = __esm({
     "use strict";
     init_protocol();
     init_protocol2();
+    init_protocol3();
   }
 });
 
@@ -976,10 +1014,10 @@ var init_read = __esm({
 });
 
 // src/sites/dle/config.json
-var config_default4;
-var init_config4 = __esm({
+var config_default5;
+var init_config5 = __esm({
   "src/sites/dle/config.json"() {
-    config_default4 = {
+    config_default5 = {
       maxRelated: 20,
       concurrency: 3,
       timeoutMs: 3e4,
@@ -1006,7 +1044,7 @@ function createDleClient(document2, value, definition9, profile, reader = parseD
       credentials: "same-origin",
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(config_default4.timeoutMs)
+      signal: AbortSignal.timeout(config_default5.timeoutMs)
     });
     if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
     if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
@@ -1024,7 +1062,7 @@ var init_network = __esm({
     "use strict";
     init_urls();
     init_read();
-    init_config4();
+    init_config5();
   }
 });
 
@@ -1075,7 +1113,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
     const client3 = createDleClient(document2, value, definition9, profile, reader);
     if (canDiscover && !targets.size && profile.searchResultSelector) {
       let pages2 = 1;
-      for (let page = 1; page <= Math.min(pages2, config_default4.maxSearchPages); page++) {
+      for (let page = 1; page <= Math.min(pages2, config_default5.maxSearchPages); page++) {
         const url = new URL("/index.php", policy.canonicalOrigin);
         url.search = new URLSearchParams({
           do: "search",
@@ -1085,7 +1123,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
           full_search: "1",
           all_word_seach: "1",
           search_start: String(page),
-          result_from: String((page - 1) * config_default4.searchPageSize + 1)
+          result_from: String((page - 1) * config_default5.searchPageSize + 1)
         }).toString();
         try {
           const results2 = await client3.readDocument(url.href);
@@ -1094,16 +1132,16 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
             const number = Number(control.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
             if (Number.isInteger(number) && number > pages2) pages2 = number;
           }
-          if (targets.size >= config_default4.maxRelated) break;
+          if (targets.size >= config_default5.maxRelated) break;
         } catch (reason) {
           state2.warnings.push("Ricerca codifiche del titolo non disponibile: " + (reason instanceof Error ? reason.message : "errore"));
           break;
         }
       }
-      if (pages2 > config_default4.maxSearchPages) state2.warnings.push("Ricerca codifiche limitata a " + config_default4.maxSearchPages + " pagine.");
+      if (pages2 > config_default5.maxSearchPages) state2.warnings.push("Ricerca codifiche limitata a " + config_default5.maxSearchPages + " pagine.");
     }
-    if (targets.size > config_default4.maxRelated) state2.warnings.push("Lettura limitata a " + config_default4.maxRelated + " codifiche dello stesso titolo.");
-    const selected = [...targets.values()].slice(0, config_default4.maxRelated);
+    if (targets.size > config_default5.maxRelated) state2.warnings.push("Lettura limitata a " + config_default5.maxRelated + " codifiche dello stesso titolo.");
+    const selected = [...targets.values()].slice(0, config_default5.maxRelated);
     const results = new Array(selected.length);
     let next = 0;
     async function worker() {
@@ -1117,7 +1155,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(config_default4.concurrency, selected.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(config_default5.concurrency, selected.length) }, worker));
     if (revisions2.get(document2) !== revision || fingerprint(document2) !== state2.fingerprint) return readPage5(document2, value);
     const pages = /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]);
     for (const page of results) if (page) pages.set(page.snapshot.sourceUrl, page);
@@ -1161,7 +1199,7 @@ function createDleAdapter(definition9, profile, reader = parseDleArticle) {
         if (locked) {
           let postError;
           try {
-            await client3.request(policy.canonicalOrigin + config_default4.thanksEndpoint, {
+            await client3.request(policy.canonicalOrigin + config_default5.thanksEndpoint, {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
               body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
@@ -1209,7 +1247,7 @@ var init_article = __esm({
     init_read();
     init_network();
     init_video_scope();
-    init_config4();
+    init_config5();
   }
 });
 
@@ -4848,6 +4886,62 @@ var FilecryptSessions = class {
   }
 };
 
+// src/background/controlc.ts
+init_protocol3();
+function browserControlcPorts() {
+  return {
+    getTab: (id) => chrome.tabs.get(id),
+    createTab: async (url) => {
+      const tab = await chrome.tabs.create({ url, active: false });
+      if (tab.id === void 0) throw new Error("Scheda ControlC non creata.");
+      return tab.id;
+    },
+    removeTab: (id) => chrome.tabs.remove(id),
+    send: (id, message) => chrome.tabs.sendMessage(id, message),
+    wait: () => new Promise((resolve) => setTimeout(resolve, 200))
+  };
+}
+var ControlcSessions = class {
+  constructor(ports) {
+    this.ports = ports;
+  }
+  ports;
+  tabs = /* @__PURE__ */ new Map();
+  async run(ownerId, value, action) {
+    const url = normalizeControlcUrl(value);
+    if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta ControlC non valida.");
+    const key = ownerId + ":" + url;
+    if (action === "cancel") {
+      const tabId2 = this.tabs.get(key);
+      if (tabId2 !== void 0) await this.ports.removeTab(tabId2).catch(() => void 0);
+      this.tabs.delete(key);
+      return null;
+    }
+    const owner = await this.ports.getTab(ownerId);
+    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
+    const tabId = await this.ports.createTab(url);
+    this.tabs.set(key, tabId);
+    try {
+      for (let attempt = 0; attempt < 60; attempt++) {
+        if (this.tabs.get(key) !== tabId) return null;
+        const response = await this.ports.send(tabId, { target: "controlc", action: "read" }).catch(() => null);
+        if (!response) {
+          await this.ports.wait();
+          continue;
+        }
+        if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura ControlC non riuscita.");
+        return { ...response.data, entryUrl: url, lastUnlockedUrl: url };
+      }
+      throw new Error("ControlC non risponde. Riprova la lettura.");
+    } finally {
+      if (this.tabs.get(key) === tabId) {
+        this.tabs.delete(key);
+        await this.ports.removeTab(tabId).catch(() => void 0);
+      }
+    }
+  }
+};
+
 // src/background/taskflow-client.ts
 var TaskFlowHttpError = class extends Error {
   status;
@@ -6028,6 +6122,7 @@ async function handleQuickWorkflowLogAction(action, store) {
 var tmdbGenres = new TmdbGenreCatalog();
 var keeplinks;
 var filecrypt;
+var controlc;
 var logDirectory = new LogDirectoryRepository();
 var quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
@@ -6127,6 +6222,12 @@ async function handle(message, sender) {
       action,
       typeof message.code === "string" ? message.code : void 0
     );
+  }
+  if (message.action?.startsWith("controlc.")) {
+    const action = message.action.slice("controlc.".length);
+    if (action !== "prepare" && action !== "cancel") throw new Error("Azione ControlC non valida.");
+    controlc ??= new ControlcSessions(browserControlcPorts());
+    return controlc.run(sender.tab?.id, message.url, action);
   }
   if (message.action === "page.forward") {
     const request2 = message.request && typeof message.request === "object" ? message.request : { action: "" };

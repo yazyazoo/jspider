@@ -456,12 +456,37 @@ function normalizeFilecryptUrl(value) {
   }
 }
 
+// src/collectors/controlc/config.json
+var config_default3 = {
+  origin: "https://controlc.com",
+  matches: [
+    "https://controlc.com/*"
+  ],
+  containerPath: "^/[a-z0-9]{8}$",
+  pasteSelector: ".paste-content",
+  maxLinks: 500
+};
+
+// src/collectors/controlc/protocol.ts
+function normalizeControlcUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== config_default3.origin || url.username || url.password || url.search || url.hash || !new RegExp(config_default3.containerPath, "i").test(url.pathname) || url.href !== value) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 // src/collectors/registry.ts
 function resolveCollector(value) {
   const keeplinks = normalizeKeeplinksUrl(value);
   if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
   const filecrypt = normalizeFilecryptUrl(value);
-  return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+  if (filecrypt) return { id: "filecrypt", label: "Filecrypt", url: filecrypt };
+  const controlc = normalizeControlcUrl(value);
+  return controlc ? { id: "controlc", label: "ControlC", url: controlc } : null;
 }
 function normalizeInteractiveCollectorUrl(value) {
   return resolveCollector(value)?.url ?? null;
@@ -543,7 +568,7 @@ async function createFollowSources(selections) {
 }
 
 // src/sidebar/collector-unlock.ts
-var labels = { keeplinks: "Keeplinks", filecrypt: "Filecrypt" };
+var labels = { keeplinks: "Keeplinks", filecrypt: "Filecrypt", controlc: "ControlC" };
 var CollectorUnlockController = class {
   constructor(dependencies) {
     this.dependencies = dependencies;
@@ -575,6 +600,9 @@ var CollectorUnlockController = class {
   resolvedDeliveryPath(identity, variantKey, submittedLinks) {
     const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url) => url !== null));
     const result = [...this.completed.values()].find((candidate) => candidate.identity === identity && candidate.variantKey === variantKey && candidate.links.some((link) => submitted.has(link)));
+    if (result?.provider === "controlc") {
+      throw new Error("ControlC non \xE8 ancora supportato da TCS Follow remoto.");
+    }
     return result ? { ...result.path } : null;
   }
   async run(entry, action) {
@@ -604,7 +632,7 @@ var CollectorUnlockController = class {
         if (typeof result.entryUrl !== "string" || typeof result.lastUnlockedUrl !== "string") {
           throw new Error("Risposta del contenitore senza provenienza riutilizzabile.");
         }
-        const path = {
+        const path = entry.provider === "controlc" ? { type: "direct", entryUrl: normalizeFollowSourceUrl(entry.identity), lastUnlockedUrl: normalizeFollowSourceUrl(entry.identity) } : {
           type: entry.provider,
           entryUrl: normalizeFollowSourceUrl(result.entryUrl),
           lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl)
@@ -645,7 +673,7 @@ var CollectorUnlockController = class {
   render(card, identity, variant, selected) {
     const document2 = card.ownerDocument;
     const available = new Set(variant.links ?? []);
-    for (const provider of ["keeplinks", "filecrypt"]) {
+    for (const provider of ["keeplinks", "filecrypt", "controlc"]) {
       const recovered = [...new Set([...this.completed.values()].filter((result) => result.identity === identity && result.variantKey === variant.key && result.provider === provider && result.links.every((link) => available.has(link))).flatMap((result) => result.links))];
       if (!recovered.length) continue;
       const notice = document2.createElement("p");
@@ -681,9 +709,9 @@ var CollectorUnlockController = class {
         const button = document2.createElement("button");
         button.type = "button";
         button.className = "secondary";
-        button.textContent = "Sblocca " + label;
+        button.textContent = provider === "controlc" ? "Leggi ControlC" : "Sblocca " + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === "keeplinks" ? "Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
         button.addEventListener("click", () => {
           if (!this.dependencies.isActive(identity, variant.key)) return;
           const created = {

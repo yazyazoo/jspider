@@ -615,12 +615,37 @@ function normalizeFilecryptUrl(value2) {
   }
 }
 
+// src/collectors/controlc/config.json
+var config_default3 = {
+  origin: "https://controlc.com",
+  matches: [
+    "https://controlc.com/*"
+  ],
+  containerPath: "^/[a-z0-9]{8}$",
+  pasteSelector: ".paste-content",
+  maxLinks: 500
+};
+
+// src/collectors/controlc/protocol.ts
+function normalizeControlcUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    if (url.origin !== config_default3.origin || url.username || url.password || url.search || url.hash || !new RegExp(config_default3.containerPath, "i").test(url.pathname) || url.href !== value2) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 // src/collectors/registry.ts
 function resolveCollector(value2) {
   const keeplinks = normalizeKeeplinksUrl(value2);
   if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
   const filecrypt = normalizeFilecryptUrl(value2);
-  return filecrypt ? { id: "filecrypt", label: "Filecrypt", url: filecrypt } : null;
+  if (filecrypt) return { id: "filecrypt", label: "Filecrypt", url: filecrypt };
+  const controlc = normalizeControlcUrl(value2);
+  return controlc ? { id: "controlc", label: "ControlC", url: controlc } : null;
 }
 
 // src/sites/laforestaincantata/lficrypt.ts
@@ -1229,7 +1254,7 @@ function readSearchQuery(root, confirmed) {
 }
 
 // src/amule/config.json
-var config_default3 = {
+var config_default4 = {
   timeoutMs: 2e4,
   searchType: "all",
   loginPath: "/api/v1/auth/login",
@@ -1265,14 +1290,14 @@ function normalizeAmuleBaseUrl(value2) {
   return url.href.replace(/\/+$/, "");
 }
 var AmuleClient = class {
-  constructor(base, password, fetcher = (request) => fetch(request), timeoutMs = config_default3.timeoutMs) {
+  constructor(base, password, fetcher = (request) => fetch(request), timeoutMs = config_default4.timeoutMs) {
     this.password = password;
     this.fetcher = fetcher;
     this.timeoutMs = timeoutMs;
     this.base = normalizeAmuleBaseUrl(base);
     if (!password || /^(?:INSERISCI_|YOUR_|REPLACE_)/i.test(password)) throw new Error("Password aMule non configurata nelle impostazioni.");
     const ui = new URL(this.base + "/");
-    ui.hash = config_default3.webUiHash;
+    ui.hash = config_default4.webUiHash;
     this.webUiUrl = ui.href;
   }
   password;
@@ -1283,7 +1308,7 @@ var AmuleClient = class {
   login;
   async connect(signal) {
     if (!this.login) this.login = (async () => {
-      const data = await this.request(config_default3.loginPath, { password: this.password }, signal);
+      const data = await this.request(config_default4.loginPath, { password: this.password }, signal);
       if (data.role === "guest") throw new AmuleError("La password aMule consente sola lettura: per cercare serve l\u2019accesso admin.");
       if (data.role !== "admin") throw new AmuleError("aMule: risposta di accesso non valida.");
     })().finally(() => {
@@ -1334,7 +1359,7 @@ function createAmuleFrameBridge(frame, base, nonce) {
   const waiting = /* @__PURE__ */ new Set();
   const requests = /* @__PURE__ */ new Map();
   const message = (event) => {
-    if (event.origin !== origin3 || event.source !== frame.contentWindow || event.data?.channel !== config_default3.channel || event.data.nonce !== nonce) return;
+    if (event.origin !== origin3 || event.source !== frame.contentWindow || event.data?.channel !== config_default4.channel || event.data.nonce !== nonce) return;
     if (event.data.type === "ready") {
       isReady = true;
       for (const waiter of waiting) waiter.resolve();
@@ -1359,7 +1384,7 @@ function createAmuleFrameBridge(frame, base, nonce) {
     const id = crypto.randomUUID();
     await new Promise((resolve, reject) => {
       requests.set(id, { resolve, reject });
-      frame.contentWindow.postMessage({ channel: config_default3.channel, nonce, type: "search", id, query }, origin3);
+      frame.contentWindow.postMessage({ channel: config_default4.channel, nonce, type: "search", id, query }, origin3);
     });
   };
   return { ready, search, dispose() {
@@ -1375,10 +1400,10 @@ function createAmuleFrameBridge(frame, base, nonce) {
 // src/amule/embed.ts
 async function prepareAmuleWebUi(base, scripting = chrome.scripting) {
   const url = new URL(normalizeAmuleBaseUrl(base)), match = url.protocol + "//" + url.hostname + "/*";
-  const [existing] = await scripting.getRegisteredContentScripts({ ids: [config_default3.scriptId] });
-  if (existing?.matches?.length === 1 && existing.matches[0] === match && existing.js?.[0] === config_default3.scriptFile) return;
-  if (existing) await scripting.unregisterContentScripts({ ids: [config_default3.scriptId] });
-  await scripting.registerContentScripts([{ id: config_default3.scriptId, matches: [match], js: [config_default3.scriptFile], allFrames: true, runAt: "document_idle", persistAcrossSessions: false }]);
+  const [existing] = await scripting.getRegisteredContentScripts({ ids: [config_default4.scriptId] });
+  if (existing?.matches?.length === 1 && existing.matches[0] === match && existing.js?.[0] === config_default4.scriptFile) return;
+  if (existing) await scripting.unregisterContentScripts({ ids: [config_default4.scriptId] });
+  await scripting.registerContentScripts([{ id: config_default4.scriptId, matches: [match], js: [config_default4.scriptFile], allFrames: true, runAt: "document_idle", persistAcrossSessions: false }]);
 }
 async function openAmuleFrame(frame, base, query, signal) {
   const initial = new URL(base);
@@ -1390,13 +1415,13 @@ async function openAmuleFrame(frame, base, query, signal) {
   let abort;
   try {
     const url = new URL(base);
-    url.searchParams.set(config_default3.refreshParameter, nonce);
+    url.searchParams.set(config_default4.refreshParameter, nonce);
     frame.hidden = false;
     frame.src = url.href;
     await Promise.race([
       query === null ? bridge.ready() : bridge.search(query),
       new Promise((_, reject) => {
-        timer2 = setTimeout(() => reject(new Error("WebUI aMule non pronta o ricerca non verificata. Controlla il riquadro prima di ripetere la ricerca.")), config_default3.bridgeTimeoutMs);
+        timer2 = setTimeout(() => reject(new Error("WebUI aMule non pronta o ricerca non verificata. Controlla il riquadro prima di ripetere la ricerca.")), config_default4.bridgeTimeoutMs);
         abort = () => reject(new DOMException("Interrotto", "AbortError"));
         signal.addEventListener("abort", abort, { once: true });
         if (signal.aborted) abort();
@@ -1420,7 +1445,7 @@ function buildAmuleQuery(input) {
   if (input.year) parts.push(input.year);
   if (input.mediaKind === "tv" && input.season !== void 0) parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
-  return { query: parts.join(" "), type: config_default3.searchType };
+  return { query: parts.join(" "), type: config_default4.searchType };
 }
 
 // src/amule/panel.ts
@@ -1571,7 +1596,7 @@ function prowlarrActionIcon(doc, kind, phase) {
 }
 
 // src/prowlarr/config.json
-var config_default4 = {
+var config_default5 = {
   searchPath: "/api/v1/search",
   timeoutMs: 18e4,
   categories: {
@@ -1628,7 +1653,7 @@ function saveProwlarrFile(blob, title2, doc) {
     anchor.click();
   } finally {
     anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), config_default4.objectUrlLifetimeMs);
+    setTimeout(() => URL.revokeObjectURL(url), config_default5.objectUrlLifetimeMs);
   }
 }
 
@@ -1716,7 +1741,7 @@ function buildProwlarrQuery(input) {
   if (input.mediaKind === "tv" && input.season !== void 0)
     parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
-  return { query: parts.join(" "), type: config_default4.searchType, category: config_default4.categories[input.mediaKind] };
+  return { query: parts.join(" "), type: config_default5.searchType, category: config_default5.categories[input.mediaKind] };
 }
 
 // src/prowlarr/sorting.ts
@@ -1784,7 +1809,7 @@ async function grabProwlarrRelease(base, key, reference, fetcher, timeoutMs) {
   try {
     let response;
     try {
-      response = await fetcher(new Request(base + config_default4.searchPath, {
+      response = await fetcher(new Request(base + config_default5.searchPath, {
         method: "POST",
         headers: { "X-Api-Key": key.trim(), "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ guid: reference.guid, indexerId: reference.indexerId }),
@@ -1847,7 +1872,7 @@ function releases(value2, key, base) {
   });
 }
 var ProwlarrClient = class {
-  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default4.timeoutMs) {
+  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default5.timeoutMs) {
     this.key = key;
     this.fetcher = fetcher;
     this.timeoutMs = timeoutMs;
@@ -1866,7 +1891,7 @@ var ProwlarrClient = class {
     return grabProwlarrRelease(this.base, this.key, reference, this.fetcher, this.timeoutMs);
   }
   async search(input, signal) {
-    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default4.searchPath);
+    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default5.searchPath);
     url.searchParams.set("query", query.query);
     url.searchParams.set("type", query.type);
     url.searchParams.set("categories", String(query.category));
@@ -2608,7 +2633,7 @@ function renderSearchResults(document2, target, input) {
 }
 
 // src/search/config.json
-var config_default5 = {
+var config_default6 = {
   parallelSites: 3,
   requestTimeoutMs: 3e4,
   siteTimeoutMs: 12e4,
@@ -2912,7 +2937,7 @@ function schedulePoll(token) {
       showError(`${cause instanceof Error ? cause.message : String(cause)} Nuovo tentativo automatico in corso.`);
     }
     schedulePoll(token);
-  }, config_default5.pollIntervalMs);
+  }, config_default6.pollIntervalMs);
 }
 start.addEventListener("click", async () => {
   if (!titleValidation.valid || importing || unlocking || starting) return;

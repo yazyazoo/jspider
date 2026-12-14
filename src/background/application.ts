@@ -22,6 +22,7 @@ import { loadEmbySettings, loadSettings, settingsSummary, updateSettings } from 
 import { forwardPageMessage } from './page-bridge';
 import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
 import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
+import { ControlcSessions, browserControlcPorts } from './controlc';
 import { TaskFlowClient, taskFlowWorkflowStarted } from './taskflow-client';
 import { TcsFollowClient } from './tcs-follow-client';
 import { registerFollow } from './tcs-follow-orchestrator';
@@ -58,6 +59,7 @@ const tmdbGenres = new TmdbGenreCatalog();
 
 let keeplinks: KeeplinksSessions | undefined;
 let filecrypt: FilecryptSessions | undefined;
+let controlc: ControlcSessions | undefined;
 const logDirectory = new LogDirectoryRepository();
 const quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
@@ -171,6 +173,12 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
     return keeplinks.run(sender.tab?.id, message.url, action,
       typeof message.code === 'string' ? message.code : undefined);
+  }
+  if (message.action?.startsWith('controlc.')) {
+    const action = message.action.slice('controlc.'.length);
+    if (action !== 'prepare' && action !== 'cancel') throw new Error('Azione ControlC non valida.');
+    controlc ??= new ControlcSessions(browserControlcPorts());
+    return controlc.run(sender.tab?.id, message.url, action);
   }
   if (message.action === 'page.forward') {
     const request = message.request && typeof message.request === 'object'

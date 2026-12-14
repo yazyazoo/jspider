@@ -25,12 +25,7 @@ describe('ControlC public container', () => {
     const document = documentFrom(`
       <meta name="description" content="https://filestore.me/metadata0000/ignored.part01.rar">
       <a href="https://terabytez.org/navigation0/ignored.part01.rar">navigation</a>
-      <div class="paste-content">
-        https://filestore.me/k103lqid5ic0/movie.part01.rar<br>
-        https://filestore.me/jmayfoqcb8np/movie.part01.rev<br>
-        https://terabytez.org/cmmuupyepp6q/movie.part01.rar<br>
-        https://example.test/not-an-archive.rar
-      </div>`);
+      <div class="paste-content"><br>https://filestore.me/k103lqid5ic0/movie.part01.rar<br>https://filestore.me/jmayfoqcb8np/movie.part01.rev<br>https://terabytez.org/cmmuupyepp6q/movie.part01.rar<br>https://example.test/not-an-archive.rar</div>`);
 
     expect(readControlcLinks(document)).toEqual([
       'https://filestore.me/k103lqid5ic0/movie.part01.rar',

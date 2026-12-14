@@ -21,7 +21,10 @@ export function normalizeControlcUrl(value: unknown): string | null {
 export function readControlcLinks(document: Document): string[] {
   const paste = document.querySelector(config.pasteSelector);
   if (!paste) throw new Error('Pagina ControlC non riconosciuta.');
-  const links = [...new Set((paste.textContent ?? '').match(/https:\/\/[^\s<>"']+/g) ?? [])]
+  const walker = document.createTreeWalker(paste, NodeFilter.SHOW_TEXT);
+  const values: string[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) values.push(node.textContent ?? '');
+  const links = [...new Set(values.flatMap(value => value.match(/https:\/\/[^\s<>"']+/g) ?? []))]
     .map(normalizeArchiveUrl).filter((value): value is string => value !== null);
   if (links.length > config.maxLinks) throw new Error('ControlC contiene troppi link.');
   if (!links.length) throw new Error('ControlC non contiene link diretti Filestore o Terabytez supportati.');

@@ -10,6 +10,36 @@ const ready = (container: string, links = ['https://filestore.me/abcdefghijkl'])
   state:'ready' as const,links,entryUrl:container,lastUnlockedUrl:container,
 });
 describe('manual collector controls', () => {
+  it('offers ControlC as a direct read and applies its links without a challenge', async () => {
+    const article = 'https://hditaliabits.online/595750-i-due-volti-di-gennaio.html';
+    const container = 'https://controlc.com/ipv9jl71';
+    const current = {key:'controlc',collectors:[container],links:[]} as unknown as ReleaseVariant;
+    const card = document.createElement('article');
+    const request = vi.fn().mockResolvedValue(ready(container));
+    const resolved = vi.fn();
+    let controller: CollectorUnlockController;
+    const redraw = () => { card.replaceChildren(); controller.render(card, article, current, true); };
+    controller = new CollectorUnlockController({request,redraw,isActive:()=>true,resolved});
+
+    redraw();
+    expect(card.querySelector('button')?.textContent).toBe('Leggi ControlC');
+    card.querySelector('button')!.click();
+
+    await vi.waitFor(() => expect(resolved).toHaveBeenCalledWith(
+      article,
+      'controlc',
+      container,
+      ['https://filestore.me/abcdefghijkl'],
+      {type:'direct',entryUrl:article,lastUnlockedUrl:article},
+    ));
+    expect(request).toHaveBeenCalledWith('controlc.prepare',{url:container});
+    expect(() => controller.resolvedDeliveryPath(
+      article,
+      'controlc',
+      ['https://filestore.me/abcdefghijkl'],
+    )).toThrow('ControlC non è ancora supportato da TCS Follow remoto.');
+  });
+
   it('rendering candidates never starts requests and an unselected version cannot unlock', () => {
     const request = vi.fn();
     const controller = new CollectorUnlockController({request,redraw:vi.fn(),isActive:()=>true,resolved:vi.fn()});

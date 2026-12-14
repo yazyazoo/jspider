@@ -2,11 +2,12 @@ import type { ReleaseVariant } from '../domain/models';
 import { normalizeArchiveUrl } from '../domain/archive-links';
 import type { KeeplinksResult } from '../collectors/keeplinks/protocol';
 import type { FilecryptResult } from '../collectors/filecrypt/protocol';
+import type { ControlcResult } from '../collectors/controlc/protocol';
 import filecryptConfig from '../collectors/filecrypt/config.json';
 import { resolveCollector, type CollectorId } from '../collectors/registry';
 import { normalizeFollowSourceUrl, type FollowDeliveryPath } from '../domain/tcs-follow-sources';
 
-type CollectorResult = KeeplinksResult | FilecryptResult;
+type CollectorResult = KeeplinksResult | FilecryptResult | ControlcResult;
 interface Challenge { busy: boolean; waiting: boolean; image: string; code: string; message: string; error: boolean }
 interface Entry { identity: string; variantKey: string; url: string; provider: CollectorId; challenge: Challenge }
 interface Dependencies {
@@ -16,7 +17,7 @@ interface Dependencies {
   hasUsableDirectLinks?(variant:ReleaseVariant):boolean;
   resolved(identity: string, variantKey: string, url: string, links: string[], path: FollowDeliveryPath): void;
 }
-const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt' };
+const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt', controlc: 'ControlC' };
 
 export class CollectorUnlockController {
   private entries = new Map<string, Entry>();
@@ -45,6 +46,9 @@ export class CollectorUnlockController {
     const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url): url is string => url !== null));
     const result = [...this.completed.values()].find(candidate => candidate.identity === identity
       && candidate.variantKey === variantKey && candidate.links.some(link => submitted.has(link)));
+    if (result?.provider === 'controlc') {
+      throw new Error('ControlC non è ancora supportato da TCS Follow remoto.');
+    }
     return result ? {...result.path} : null;
   }
 
@@ -74,11 +78,13 @@ export class CollectorUnlockController {
         if (typeof result.entryUrl !== 'string' || typeof result.lastUnlockedUrl !== 'string') {
           throw new Error('Risposta del contenitore senza provenienza riutilizzabile.');
         }
-        const path: FollowDeliveryPath = {
-          type: entry.provider,
-          entryUrl: normalizeFollowSourceUrl(result.entryUrl),
-          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
-        };
+        const path: FollowDeliveryPath = entry.provider === 'controlc'
+          ? {type: 'direct', entryUrl: normalizeFollowSourceUrl(entry.identity), lastUnlockedUrl: normalizeFollowSourceUrl(entry.identity)}
+          : {
+            type: entry.provider,
+            entryUrl: normalizeFollowSourceUrl(result.entryUrl),
+            lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
+          };
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
         this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
@@ -114,7 +120,7 @@ export class CollectorUnlockController {
   render(card: HTMLElement, identity: string, variant: ReleaseVariant, selected: boolean): void {
     const document = card.ownerDocument;
     const available = new Set(variant.links ?? []);
-    for (const provider of ['keeplinks', 'filecrypt'] as const) {
+    for (const provider of ['keeplinks', 'filecrypt', 'controlc'] as const) {
       const recovered = [...new Set([...this.completed.values()]
         .filter(result => result.identity === identity && result.variantKey === variant.key
           && result.provider === provider && result.links.every(link => available.has(link)))
@@ -152,9 +158,11 @@ export class CollectorUnlockController {
       if (!entry) {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'secondary';
-        button.textContent = 'Sblocca ' + label;
+        button.textContent = provider === 'controlc' ? 'Leggi ControlC' : 'Sblocca ' + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === 'keeplinks'
+        button.title = provider === 'controlc'
+          ? 'Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow.'
+          : provider === 'keeplinks'
           ? 'Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow.'
           : 'Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.';
         button.addEventListener('click', () => {
