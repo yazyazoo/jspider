@@ -1,4 +1,4 @@
-import { selectArchiveLinks } from '../domain/archive-links';
+import { ARCHIVE_HOSTS, selectArchiveLinks } from '../domain/archive-links';
 import type { Recommendation } from '../domain/models';
 import { recommendVersions } from '../domain/recommendations';
 import type { GlobalOffer, GlobalQuery } from './contracts';
@@ -20,7 +20,8 @@ export function isOfferSelectable(offer: GlobalOffer): boolean {
 }
 
 export function archiveSignature(offer: GlobalOffer): string | null {
-  const links = selectArchiveLinks(offer.variant.links, ['terabytez.org']).sort();
+  if(offer.host!=='available')return null;
+  const links = selectArchiveLinks(offer.variant.links, ARCHIVE_HOSTS).sort();
   return links.length ? JSON.stringify(links) : null;
 }
 

@@ -40,10 +40,17 @@ describe('global handoff',()=>{
  expect(send).toHaveBeenCalledTimes(1);expect(send.mock.calls[0]?.[1]).toMatchObject({url:'https://titanhd.space/catalogo/1',variantKeys:['a'],thank:true});
  expect(result.context.variants).toHaveLength(2);expect((await getCollection(id)).offers.find(x=>x.id==='b')?.variant.locked).toBe(true);
  });
- it('blocks foreign keys and hosts before workflow side effects',async()=>{
+ it('accepts supported hosts after import and blocks foreign keys or unavailable hosts',async()=>{
  const {url}=await importSearchSelection('search',['a']);const id=new URL(url).searchParams.get('collection')!;
  await expect(validateCollectionSubmission(id,[{...offer('a','1').variant,key:'unknown'}],['terabytez.org'])).rejects.toThrow(/Provenienza/);
- await expect(validateCollectionSubmission(id,[offer('a','1').variant],['filestore.me'])).rejects.toThrow(/Terabytez/);
+ const mixed={...offer('a','1').variant,locked:false,linksLoaded:true,links:[
+  'https://terabytez.org/aaaaaaaaaaaa/Alien.rar','https://filestore.me/bbbbbbbbbbbb/Alien.rar',
+ ]};
+ await expect(validateCollectionSubmission(id,[mixed],['filestore.me'])).resolves.toHaveLength(1);
+ await expect(validateCollectionSubmission(id,[mixed],['filestore.me','terabytez.org'])).resolves.toHaveLength(1);
+ await expect(validateCollectionSubmission(id,[{...mixed,links:['https://terabytez.org/aaaaaaaaaaaa/Alien.rar']}],['filestore.me','terabytez.org'])).resolves.toHaveLength(1);
+ await expect(validateCollectionSubmission(id,[mixed],['unknown.example'])).rejects.toThrow(/host/i);
+ await expect(validateCollectionSubmission(id,[{...mixed,links:['https://terabytez.org/aaaaaaaaaaaa/Alien.rar']}],['filestore.me'])).rejects.toThrow(/Filestore/i);
  expect(send).not.toHaveBeenCalled();
  });
 });

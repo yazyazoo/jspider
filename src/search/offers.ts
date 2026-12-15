@@ -1,11 +1,11 @@
 import {identityFromLabel} from '../domain/release-identity';
-import { selectArchiveLinks } from '../domain/archive-links';
+import { ARCHIVE_HOSTS, selectArchiveLinks } from '../domain/archive-links';
 import type { PageSnapshot, ReleaseVariant } from '../domain/models';
 import type { GlobalOffer, GlobalQuery, HostAvailability } from './contracts';
 import { matchesGlobalIdentity } from './identity';
 
 export function hostAvailability(variant: ReleaseVariant): HostAvailability {
-  if (selectArchiveLinks(variant.links, ['terabytez.org']).length) return 'available';
+  if (selectArchiveLinks(variant.links, ARCHIVE_HOSTS).length) return 'available';
   return variant.locked || !variant.linksLoaded || Boolean(variant.collectors?.length) ? 'locked' : 'absent';
 }
 export function offersFromSnapshot(query: GlobalQuery, snapshot: PageSnapshot, articleUrl: string, body = '', includeAbsent = false): GlobalOffer[] {

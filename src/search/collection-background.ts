@@ -7,6 +7,7 @@ import type { FollowDeliveryPath } from '../domain/tcs-follow-sources';
 import { collectionSnapshot, invalidateOffers, mergeArticleResult, uniqueArchiveOffers } from './collection';
 import { cancelGlobalSearch, getGlobalSearch } from './background';
 import { withSiteTab } from './browser-transport';
+import { ARCHIVE_HOSTS, selectArchiveLinks, type ArchiveHost } from '../domain/archive-links';
 
 const prefix = 'jspider.collection.';
 const pending = new Map<string, Promise<unknown>>();
@@ -59,10 +60,18 @@ export async function importSearchSelection(id: string, ids: string[]): Promise<
 }
 export async function validateCollectionSubmission(id: string, variants: unknown, hosts: unknown) {
   const collection = await getCollection(id);
-  if (!Array.isArray(variants) || !variants.length || !Array.isArray(hosts) || hosts.length !== 1 || hosts[0] !== 'terabytez.org') throw new Error('La ricerca globale ammette solo versioni con link Terabytez.');
+  if (!Array.isArray(variants) || !variants.length) throw new Error('Seleziona almeno una versione della raccolta.');
+  if (!Array.isArray(hosts) || !hosts.length || hosts.some(host=>typeof host!=='string'||!ARCHIVE_HOSTS.includes(host as ArchiveHost)) || new Set(hosts).size!==hosts.length) {
+    throw new Error('Seleziona uno o più host supportati: Filestore e/o Terabytez.');
+  }
   const selected = variants as ReleaseVariant[];
+  const selectedHosts=hosts as ArchiveHost[];
   const sources = collectionSources(collection, selected);
   if (selected.some(variant => collection.offers.find(offer => offer.id === variant.key)?.host === 'absent')) throw new Error('Una versione non è più disponibile: rileggi gli articoli o scegli un’alternativa.');
+  for(const variant of selected)if(!selectArchiveLinks(variant.links,selectedHosts).length){
+    const labels=selectedHosts.map(host=>host==='filestore.me'?'Filestore':'Terabytez').join(' o ');
+    throw new Error(`${labels} non è disponibile per ${variant.packageName}.`);
+  }
   if (uniqueArchiveOffers(selected.map(variant => ({ ...collection.offers.find(offer => offer.id === variant.key)!, variant }))).length !== selected.length) throw new Error('Link duplicati tra versioni: scegli una sola sorgente.');
   return sources;
 }

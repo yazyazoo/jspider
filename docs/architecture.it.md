@@ -75,7 +75,7 @@ all’ordine. Il controllo dell’origine esatta rimane anche dentro ogni adapte
 
 Il registro espone anche i provider della Ricerca globale. `src/search/` separa ricerca configurabile, trasporto autenticato nel browser, orchestrazione delle sessioni, confronto/selezione e importazione nella raccolta. I provider riusano `ArticleAdapter.readPage` senza richiamare la scoperta ricorsiva delle versioni. Le origini restano quelle del catalogo e i parametri delle ricerche interne sono in `providers.config.json`. La ricerca è in sola lettura; il ringraziamento è un'azione distinta sui soli articoli selezionati. Il content script gestisce inoltre l’overlay portabile Chromium. [Uso e limiti](global-search.it.md).
 
-La raccolta della Ricerca globale viene salvata in storage di sessione e caricata da JSpider a pagina intera nella stessa scheda di ricerca. L’importazione non riapre l’overlay nella pagina sorgente e non avvia Submission/Create/Start: l’operatore completa le normali fasi nella pagina della raccolta.
+La raccolta della Ricerca globale viene salvata in storage di sessione e caricata da JSpider a pagina intera nella stessa scheda di ricerca. Conserva i link Filestore e Terabytez e rinvia alla raccolta la scelta degli host, di Follow e del workflow. L’importazione non riapre l’overlay nella pagina sorgente e non avvia Submission/Create/Start: l’operatore completa le normali fasi nella pagina della raccolta. La presentazione viene riordinata a ogni aggiornamento dal ranking corrente, senza introdurre un secondo stato di selezione.
 
 DDLItalia ha un adapter autonomo: scopre le altre versioni dai titoli e dalle immagini degli articoli collegati, senza interrogare l’indice globale. Verifica titolo, anno, tipo, stagione e gli eventuali ID IMDb prima di aggregare; legge al massimo 20 collegati con tre richieste contemporanee. Conferma il ringraziamento rileggendo l’articolo. Il parser testuale MediaInfo/AVInaptic è condiviso con Foresta in `src/domain/text-report.ts`; selettori ed endpoint rimangono nei rispettivi adapter. I contenitori riconosciuti sono passati ai moduli separati in src/collectors/: Keeplinks usa il CAPTCHA testuale nella sidebar, Filecrypt mantiene la verifica nella sua pagina originale e decifra localmente i dati dopo lo sblocco. I contenitori non sono trattati come URL di archivi.
 
@@ -93,8 +93,8 @@ Foresta usa soltanto il dominio attuale `laforestaincantata.me`. Le origini sono
 
 La sidebar non si collega mai direttamente a JD e non conserva il token Emby.
 Le chiamate API sensibili vengono inoltrate al service worker dell’estensione.
-Le schede mostrano sempre i collegamenti alle fonti e aggiungono in modo asincrono
-i rating e i premi MDBList disponibili e il rating JustWatch senza bloccare la validazione.
+Le schede della sidebar e della Ricerca globale mostrano sempre i collegamenti alle fonti e aggiungono in modo asincrono
+i rating e i premi MDBList disponibili e il rating JustWatch senza bloccare la validazione. OMDb interviene soltanto come fallback dei premi; entrambe le superfici riusano lo stesso caricatore.
 
 ## Livelli background e dominio
 

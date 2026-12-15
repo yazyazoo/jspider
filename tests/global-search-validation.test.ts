@@ -4,9 +4,20 @@ import html from '../src/search/search.html?raw';
 const candidate={id:348,title:'Alien',year:'1979',mediaKind:'movie',overview:'A space crew encounters an alien.',poster:'',voteAverage:8.2,voteCount:1,url:'https://www.themoviedb.org/movie/348',imdbUrl:'https://www.imdb.com/title/tt0078748/'};
 let send:ReturnType<typeof vi.fn>;
 const get=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
+const settings={mdblistConfigured:true,omdbConfigured:true,embyConfigured:true,embyBaseUrl:'https://emby.example'};
+const mdbRatings=(awards:{text:string;url:string}|null={text:'Won 1 Oscar',url:'https://www.imdb.com/title/tt0078748/awards/'})=>({
+ ratings:[{source:'imdb',label:'IMDb',value:'8.5',votes:123456,url:'https://www.imdb.com/title/tt0078748/'}],
+ awards,imdbId:'tt0078748',
+});
 beforeEach(()=>{
  vi.resetModules();document.documentElement.innerHTML=html;history.replaceState(null,'','/');
- send=vi.fn(async(m:Record<string,any>)=>m.action==='tmdb.search'?{ok:true,data:{method:'title',candidates:[candidate]}}:m.action==='search.start'?{ok:true,data:{id:'s',query:m.query,done:true,sites:[]}}:{ok:true,data:{}});
+ send=vi.fn(async(m:Record<string,any>)=>m.action==='tmdb.search'?{ok:true,data:{method:'title',candidates:[candidate]}}
+  :m.action==='settings.get'?{ok:true,data:settings}
+  :m.action==='mdblist.lookup'?{ok:true,data:mdbRatings()}
+  :m.action==='justwatch.lookup'?{ok:true,data:null}
+  :m.action==='omdb.awards'?{ok:true,data:{text:'Nominated for 1 Oscar',url:'https://www.imdb.com/title/tt0078748/awards/'}}
+  :m.action==='emby.check'?{ok:true,data:{state:'present',files:['Alien.1979.2160p']}}
+  :m.action==='search.start'?{ok:true,data:{id:'s',query:m.query,done:true,sites:[]}}:{ok:true,data:{}});
  vi.stubGlobal('chrome',{runtime:{sendMessage:send,getURL:(p:string)=>'chrome-extension://qa/'+p},permissions:{contains:async()=>true,request:async()=>true}});
 });
 afterEach(()=>{window.dispatchEvent(new Event('pagehide'));vi.unstubAllGlobals();history.replaceState(null,'','/');});
@@ -21,11 +32,60 @@ it('separates validation and engines into two sections, with every engine initia
 });
 it('Enter looks up metadata only; validation unlocks engines without starting any search',async()=>{
  await import('../src/search/page');await lookup();
- expect(send.mock.calls.map(c=>c[0].action)).toEqual(['tmdb.search']);
+ expect(send.mock.calls.some(c=>c[0].action==='search.start')).toBe(false);
  expect(get<HTMLInputElement>('start-search').matches(':disabled')).toBe(true);validate();
- expect(get('start-search').matches(':disabled')).toBe(false);expect(send.mock.calls).toHaveLength(1);
+ expect(get('start-search').matches(':disabled')).toBe(false);expect(send.mock.calls.some(c=>c[0].action==='search.start')).toBe(false);
  get('start-search').click();await vi.waitFor(()=>expect(send.mock.calls.some(c=>c[0].action==='search.start')).toBe(true));
  expect(send.mock.calls.at(-1)?.[0].query).toMatchObject({title:'Alien',year:'1979',tmdbId:348,imdbId:'tt0078748'});
+});
+
+it('shows MDBList ratings and awards on TMDB candidates without delaying validation',async()=>{
+ await import('../src/search/page');await lookup();
+ expect(get('start-search').matches(':disabled')).toBe(true);
+ await vi.waitFor(()=>expect(document.querySelector('.rating-imdb .rating-value')?.textContent).toBe('8.5'));
+ expect(document.querySelector('.rating-awards')?.textContent).toContain('Won 1 Oscar');
+ expect(send.mock.calls.some(call=>call[0].action==='omdb.awards')).toBe(false);
+ validate();expect(get('start-search').matches(':disabled')).toBe(false);
+});
+
+it('uses OMDb awards only when MDBList has no awards',async()=>{
+ send.mockImplementation(async(m:Record<string,any>)=>m.action==='tmdb.search'?{ok:true,data:{method:'title',candidates:[candidate]}}
+  :m.action==='settings.get'?{ok:true,data:settings}
+  :m.action==='mdblist.lookup'?{ok:true,data:mdbRatings(null)}
+  :m.action==='justwatch.lookup'?{ok:true,data:null}
+  :m.action==='omdb.awards'?{ok:true,data:{text:'Nominated for 1 Oscar',url:'https://www.imdb.com/title/tt0078748/awards/'}}
+  :{ok:true,data:{}});
+ await import('../src/search/page');await lookup();
+ await vi.waitFor(()=>expect(document.querySelector('.rating-awards')?.textContent).toContain('Nominated for 1 Oscar'));
+ expect(send.mock.calls.filter(call=>call[0].action==='omdb.awards')).toHaveLength(1);
+});
+
+it('shows the informational Emby result after title validation',async()=>{
+ await import('../src/search/page');await lookup();validate();
+ await vi.waitFor(()=>expect(get('global-emby-status').classList.contains('present')).toBe(true));
+ expect(get('global-emby-status').textContent).toContain('Alien.1979.2160p');
+ expect(get('start-search').matches(':disabled')).toBe(false);
+});
+
+it('ignores a late enrichment response from an invalidated TMDB search',async()=>{
+ const newer={...candidate,id:679,title:'Aliens',year:'1986',url:'https://www.themoviedb.org/movie/679',imdbUrl:'https://www.imdb.com/title/tt0090605/'};
+ let finishOld!:(response:unknown)=>void;
+ send.mockImplementation(async(m:Record<string,any>)=>{
+  if(m.action==='tmdb.search')return {ok:true,data:{method:'title',candidates:[m.input.title==='Aliens'?newer:candidate]}};
+  if(m.action==='settings.get')return {ok:true,data:settings};
+  if(m.action==='mdblist.lookup'&&m.input.tmdbId===348)return new Promise(resolve=>{finishOld=resolve;});
+  if(m.action==='mdblist.lookup')return {ok:true,data:{...mdbRatings(),ratings:[{source:'imdb',label:'IMDb',value:'9.1',votes:10,url:newer.imdbUrl}]}};
+  if(m.action==='justwatch.lookup')return {ok:true,data:null};
+  return {ok:true,data:{}};
+ });
+ await import('../src/search/page');await lookup();
+ get<HTMLInputElement>('title').value='Aliens';get('title').dispatchEvent(new Event('input',{bubbles:true}));
+ get<HTMLFormElement>('search-form').requestSubmit();
+ await vi.waitFor(()=>expect(document.querySelector('.candidate h3')?.textContent).toContain('Aliens'));
+ await vi.waitFor(()=>expect(document.querySelector('.rating-imdb .rating-value')?.textContent).toBe('9.1'));
+ finishOld({ok:true,data:mdbRatings(null)});await Promise.resolve();await Promise.resolve();
+ expect(document.querySelector('.candidate h3')?.textContent).toContain('Aliens');
+ expect(document.querySelector('.rating-imdb .rating-value')?.textContent).toBe('9.1');
 });
 it.each(['title','year','media-kind','media-id'])('invalidates validation after editing %s',async id=>{
  await import('../src/search/page');await lookup();validate();

@@ -1,8 +1,8 @@
-# Global search (prototype)
+# Global search
 
 ## Content validation and search: two phases
 
-**1 · Find and validate the title.** Enter title, year and type, or a full IMDb/TMDB ID or link. **Cerca su IMDb** uses the available IMDb ID; **Cerca su TMDB** looks up title or ID metadata. Enter runs metadata lookup only. Candidates show poster and plot: choose **Valida questo titolo**, or explicitly confirm title and year without a TMDB ID.
+**1 · Find and validate the title.** Enter title, year and type, or a full IMDb/TMDB ID or link. **Cerca su IMDb** uses the available IMDb ID; **Cerca su TMDB** looks up title or ID metadata. Enter runs metadata lookup only. Candidates show poster, plot, ratings and awards: MDBList supplies ratings and awards when configured, JustWatch fills its own rating, and OMDb supplies awards only when MDBList does not. These enrichments are asynchronous and optional. Choose **Valida questo titolo**, or explicitly confirm title and year without a TMDB ID; the following Emby check is informational and never blocks search.
 
 **2 · Search Sites, Prowlarr and aMule.** Controls unlock only after validation. Profile, bitrate limit and season belong to this phase; each engine runs only from its own button, including ITA variants. Engines share the confirmed identity without repeating metadata lookup. Editing title, year, type or ID invalidates confirmation; phase-two options do not. Invalid season/bitrate options preserve previous search results and selections.
 
@@ -60,10 +60,10 @@ Cards and Table show the article publication date when the site exposes reliable
 
 In Table click headers to sort ascending/descending; **Ordina per** also exposes grouped fields individually (codec, HDR, bit depth, duration, video size and audio). Audio sorting uses the first track while all available tracks remain visible in the cell. **Dettagli** expands technical data and reasons inline. Missing values stay last in either direction.
 
-Audio is parsed from English/Italian MediaInfo, AVInaptic and BDInfo summaries: language, format, channels and bitrate for each available track. Missing data is not invented. Available direct Terabytez links take precedence over alternative containers, avoiding unnecessary Filecrypt unlocking.
+Audio is parsed from English/Italian MediaInfo, AVInaptic and BDInfo summaries: language, format, channels and bitrate for each available track. Missing data is not invented. Available direct Filestore or Terabytez links take precedence over alternative containers, avoiding unnecessary Filecrypt unlocking.
 
 ## Views and columns
-Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. **4K e 1080p affiancati** uses two fixed columns: 4K on the left and 1080p on the right, with global recommendations, site recommendations and alternatives in that order. Other resolutions follow below, then unread articles and site statuses. Narrow screens stack the columns. The column selector is disabled for this view; returning to another view restores the previous count. Each offer appears once and checkbox choices remain the same across views.
+Choose **Per sito** for site cards, or **Per qualità** for global recommendations, site recommendations and alternatives in that order; search statuses and sites without results follow at the bottom. Whenever a site completes, the page recalculates presentation order: sites and releases containing the best current choices move to the top without changing manually edited flags. **4K e 1080p affiancati** uses two fixed columns: 4K on the left and 1080p on the right, with global recommendations, site recommendations and alternatives in that order. Other resolutions follow below, then unread articles and site statuses. Narrow screens stack the columns. The column selector is disabled for this view; returning to another view restores the previous count. Each offer appears once and checkbox choices remain the same across views.
 
 Choose 1, 2, 3 or 4 columns. The page uses the available width and adapts to fewer columns on narrow windows to keep filenames readable. View and column preferences are remembered locally. Groups with fewer offers expand to fill the available width.
 
@@ -72,7 +72,7 @@ Choose 1, 2, 3 or 4 columns. The page uses the available width and adapts to few
 - Light green: recommendation within that site.
 - Gray: alternative.
 - **Identità da verificare**: incomplete identity; manual selection only.
-- **Terabytez da verificare**: protected links whose host must be checked after unlocking.
+- **Host da verificare**: protected links whose host must be checked after unlocking.
 
 Each offer labels the known delivery method: **Link diretti**, **Keeplinks**, **Filecrypt**, or **LFiCrypt**, including mixed methods. Hidden URLs are explicitly marked as unverified.
 
@@ -82,23 +82,23 @@ The search year is optional: automatic recommendations work without it when sour
 
 Ranking uses only video-track bitrate within the same resolution/season, with HEVC ×2 relative to AVC. Total bitrate is only a ceiling. There are no source/REMUX/encode categories or priorities. Manual checkbox choices remain stable as late results arrive. The reset button restores automatic recommendations.
 
-Only **Terabytez** is supported by this prototype. Confirmed Filestore-only offers are excluded. Protected containers remain provisional.
+Global Search accepts the already supported archive hosts, **Filestore** and **Terabytez**. Protected containers remain provisional. Choose one or both final hosts after **Importa nella raccolta**.
 
 ## Articles hiding technical data
 The initial search never thanks automatically. A card hiding releases or MediaInfo shows **Ringrazia e carica le versioni**, instead of a selectable placeholder. It is excluded from comparison until unlocked and appears under **Articoli da leggere** in the quality view.
 
 This explicit action uses the current site account (the hint explains any credits), reloads the same article and replaces the placeholder with real releases. After each successful thanks, all available releases are compared again and recommendation colors update. Checkboxes follow new recommendations until you make a manual choice; manual flags then remain unchanged and new releases do not replace them. Use **Usa proposte globali** to apply current recommendations again. If a selected release disappears, it is removed without choosing a substitute automatically. A failed thanks keeps the previous selection. Errors appear in the originating card and allow retry. For readable MediaInfo with hidden links, use **Ringrazia e rileggi articolo**. Only the clicked source version is requested; sites unlocking a whole article can reveal several releases.
 
-No links are sent to JD or TaskFlow. Interactive Filecrypt/Keeplinks CAPTCHA controls remain in the collection. The Terabytez filter still applies after unlocking; releases containing only other hosts are excluded.
+No links are sent to JD or TaskFlow. Interactive Filecrypt/Keeplinks CAPTCHA controls remain in the collection. After unlocking, every Filestore and Terabytez URL belonging to the release is retained; unsupported hosts remain excluded.
 
 ## Import and workflow
 Choose **Importa nella raccolta**. Any pending searches are cancelled. The same tab opens JSpider with the selected releases and their source article links. Validate the TMDB title, then confirm/thank the selected releases. Only selected articles are thanked. Existing manual CAPTCHA controls remain available. Unlock articles hiding their releases in global search before importing the actual releases.
 
-If an unlocked offer lacks Terabytez, it cannot be submitted. Different RAR passwords require an explicit operator decision: the current workflow API accepts one password per workflow.
+After import, choose **Filestore**, **Terabytez**, or both. JSpider blocks submission when a release has none of the chosen hosts; when both are selected, each release needs at least one of them. Different RAR passwords require an explicit operator decision: the current workflow API accepts one password per workflow.
 
 Quick Workflow remains manual, using Submission → Create → Start. Existing phase JSON logs are preserved; `sources` records each collection package's provenance. Identical mirror archive sets are deduplicated; partially overlapping sets require choosing a source.
 
-**Follow season** remains restricted to the normal single-page flow.
+**Follow season** is also available for Global Search collections: each quality retains its own article, source release and resolved landing. Configure it in the collection after import, not on the search page.
 
 ### Finish the workflow in the same tab
 
@@ -138,7 +138,7 @@ This dedicated command authorizes the site thanks necessary to reveal hidden Med
 
 Each season/resolution slot is compared with the reference. Both views show current, improved, equivalent, identical archives, unavailable comparison data and out-of-scope labels. Ranking uses video-track bitrate with an empirical HEVC ×2 factor against AVC; total bitrate only enforces the ceiling. Ties and identical mirror archives keep the current choice. Failed sites, truncated searches or unread technical data explicitly leave the comparison partial.
 
-The summary refreshes after each reread. **Usa miglioramenti** changes only slots with improvements; **Ripristina attuali** restores the original checks. Manual card/table selection remains available. **Importa nella raccolta** imports the final selection in the same browser tab, where the normal manual workflow continues. As with ordinary Global Search, import requires Terabytez: references available only on other hosts remain comparable but cannot be imported.
+The summary refreshes after each reread. **Usa miglioramenti** changes only slots with improvements; **Ripristina attuali** restores the original checks. Manual card/table selection remains available. **Importa nella raccolta** imports the final selection in the same browser tab, where the normal manual workflow continues. Filestore and Terabytez references remain importable; the final host is selected in the collection.
 
 **Ferma letture automatiche** prevents subsequent thanks; an already started request may finish. Closing the page also stops subsequent queued actions. Reloading the same temporary session does not repeat completed or uncertain attempts. Errors stay with the article and can be retried manually. Starting an ordinary search does not inherit automatic-thanks authorization. No JD/TaskFlow submission or workflow starts during comparison; CAPTCHA and workflow actions remain manual.
 

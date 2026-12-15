@@ -105,7 +105,7 @@ export class SearchSessions {
       if (site.status === 'complete' || site.status === 'empty') {
         site.status = others.length ? 'complete' : 'empty';
         delete site.message;
-        if (!offers.length) site.message = 'Articolo riletto: nessuna versione compatibile con la ricerca e Terabytez.';
+        if (!offers.length) site.message = 'Articolo riletto: nessuna versione compatibile con la ricerca e gli host supportati.';
         else if (others.some(offer => offer.identityUncertain)) site.message = 'Metadati incompleti: alcune offerte sono provvisorie.';
       }
       await this.ports.write(record);

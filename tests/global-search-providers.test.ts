@@ -178,15 +178,16 @@ describe('global internal title providers', () => {
     }
   });
 
-  it('excludes known offers without Terabytez and retains a locked offer as provisional', async () => {
+  it('includes Filestore-only offers and retains a locked offer as provisional', async () => {
     const origin = 'https://clubnews.biz';
     const absent = origin + '/film/123-a-film.html', locked = origin + '/film/124-a-film.html';
     const found = await searchSite('clubnews', query, reader(result(absent) + result(locked), {
       [absent]: article('clubnews', undefined, '<a href="https://filestore.me/a/film.rar">file</a>'),
       [locked]: article('clubnews', undefined, '<div id="thx"><button onclick="tanksForNews(124)">Ringrazia</button></div>'),
     }));
-    expect(found.offers).toHaveLength(1);
-    expect(found.offers[0]).toMatchObject({ articleUrl: locked, host: 'locked', variant: { locked: true, links: [] } });
+    expect(found.offers).toHaveLength(2);
+    expect(found.offers.find(offer=>offer.articleUrl===absent)).toMatchObject({host:'available',variant:{links:['https://filestore.me/a/film.rar']}});
+    expect(found.offers.find(offer=>offer.articleUrl===locked)).toMatchObject({ articleUrl: locked, host: 'locked', variant: { locked: true, links: [] } });
   });
 
   it('does not fetch unrelated, cross-origin, game, navigation or mismatched-year results', async () => {

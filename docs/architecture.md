@@ -75,7 +75,7 @@ order. Exact origin checks remain inside each adapter as a second boundary.
 
 The registry also exposes Global Search providers. `src/search/` separates configured search parsing, authenticated browser transport, session orchestration, ranking/selection and collection handoff. Providers reuse `ArticleAdapter.readPage` without recursively running related-article discovery. Origins still come from the catalog; internal search parameters live in `providers.config.json`. Search is read-only; thanks is a distinct action for selected articles only. The content script also owns the portable Chromium overlay. [Usage and boundaries](global-search.md).
 
-The Global Search collection is saved in session storage and loaded by full-page JSpider in the same search tab. Import does not reopen the source-page overlay or run Submission/Create/Start; the operator finishes the normal phases in the collection page.
+The Global Search collection is saved in session storage and loaded by full-page JSpider in the same search tab. It preserves Filestore and Terabytez URLs and defers host, Follow and workflow choices to the collection. Import does not reopen the source-page overlay or run Submission/Create/Start; the operator finishes the normal phases in the collection page. Presentation is reordered from the current ranking on every update without introducing a second selection state.
 
 DDLItalia has its own article adapter, using linked article titles/image labels to discover alternative versions without querying the global index. It verifies title, year, kind, season and any available IMDb IDs before merging, limits related reads to 20 with three concurrent requests, and confirms thanks by reading the article again. MediaInfo/AVInaptic text parsing is shared with Foresta in `src/domain/text-report.ts`; site-specific selectors and thanks endpoints stay in each adapter. Recognized containers are handled by separate src/collectors/ modules: Keeplinks uses inline textual CAPTCHA entry, while Filecrypt keeps verification on its original page and decrypts page data locally after unlocking. Containers are never passed off as archive URLs.
 
@@ -93,8 +93,8 @@ Foresta uses only the current `laforestaincantata.me` domain. Origins come from 
 
 The sidebar never connects directly to JD and does not store the Emby token.
 Sensitive API calls are sent to the extension background service worker.
-Candidate cards always expose provider links, then add available MDBList ratings,
-awards, and the keyless JustWatch rating asynchronously without blocking validation.
+Candidate cards in both the sidebar and Global Search always expose provider links, then add available MDBList ratings,
+awards, and the keyless JustWatch rating asynchronously without blocking validation. OMDb is awards fallback only; both surfaces reuse the same loader.
 
 ## Background and domain layers
 

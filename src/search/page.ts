@@ -18,6 +18,11 @@ import { hasProwlarrAccess, requestProwlarrAccess } from '../prowlarr/permission
 import type { ProwlarrConnection } from '../prowlarr/contracts';
 import { initializeTitleValidation } from './title-validation';
 import type { TmdbSearchResult } from '../domain/tmdb';
+import type { TmdbCandidate } from '../domain/tmdb';
+import { loadCandidateEnrichments } from '../sidebar/controller';
+import { EmbyPanelController, type EmbySeasonFilesResult } from '../sidebar/emby-status';
+import type { EmbyLookupInput, EmbyPresenceResult } from '../domain/emby';
+import type { SettingsSummary } from '../background/settings';
 import { installSearchDiagnostics } from './diagnostics';
 import { renderSearchResults } from './results';
 import { normalizePresentation } from './presentation';
@@ -121,9 +126,44 @@ function showError(message: string): void {
   error.hidden = !message;
 }
 
+let globalSettings:Promise<SettingsSummary>|null=null;
+const loadGlobalSettings=()=>globalSettings??=background<SettingsSummary>('settings.get',{});
+const embyPanel=new EmbyPanelController(
+  element('global-emby-status'),
+  (seriesId,seasonId)=>background<EmbySeasonFilesResult>('emby.season',{seriesId,seasonId}),
+);
+embyPanel.setStatus({state:'idle'});
+let embyRevision=0;
+async function checkGlobalEmby(candidate:TmdbCandidate,fallback:boolean):Promise<void>{
+  const revision=++embyRevision;
+  embyPanel.setStatus({state:'checking'});
+  try{
+    const settings=await loadGlobalSettings();
+    if(revision!==embyRevision)return;
+    if(!settings.embyConfigured||!settings.embyBaseUrl){embyPanel.setStatus({state:'unavailable',message:'Emby non configurato in config.local.json.'});return;}
+    const url=new URL(settings.embyBaseUrl),originPattern=`${url.protocol}//${url.hostname}/*`;
+    if(!await chrome.permissions.request({origins:[originPattern]}))throw new Error('Permesso di collegamento a Emby non concesso.');
+    const input:EmbyLookupInput=fallback
+      ?{mode:'title',title:candidate.title,...(candidate.year?{year:Number(candidate.year)}:{}),mediaKind:candidate.mediaKind}
+      :{mode:'tmdb',tmdbId:candidate.id,mediaKind:candidate.mediaKind};
+    const result=await background<EmbyPresenceResult>('emby.check',{input});
+    if(revision===embyRevision)embyPanel.setStatus(result);
+  }catch(reason){
+    if(revision===embyRevision)embyPanel.setStatus({state:'unavailable',message:reason instanceof Error?reason.message:'Controllo Emby non riuscito.'});
+  }
+}
+
 const titleValidation = initializeTitleValidation(document, {
  lookup: input => background<TmdbSearchResult>('tmdb.search', {input}),
+ enrich: async candidates => {
+  const settings=await loadGlobalSettings();
+  return loadCandidateEnrichments(candidates,settings.mdblistConfigured,
+    input=>background('mdblist.lookup',{input}),input=>background('justwatch.lookup',{input}),
+    settings.omdbConfigured,imdbId=>background('omdb.awards',{imdbId}));
+ },
  sourceImdbId: () => sourceImdbId,
+ accepted:(candidate,fallback)=>{void checkGlobalEmby(candidate,fallback);},
+ invalidated:()=>{embyRevision++;embyPanel.setStatus({state:'idle'});},
  changed: () => render(),
 });
 const readQuery = async () => readSearchQuery(document, titleValidation.identity());

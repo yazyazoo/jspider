@@ -21,7 +21,7 @@ The configured origins and capabilities come from [src/sites/catalog.json](../sr
 ## What is supported
 
 - Single-article mode reads the open title and compatible linked editions, compares MediaInfo and offers the normal workflow controls.
-- Global Search uses each site's internal title search. It compares available candidates across sites and imports the selected Terabytez versions into JSpider in the same browser tab.
+- Global Search uses each site's internal title search. It compares available candidates across sites and imports selected Filestore/Terabytez releases into JSpider in the same browser tab; hosts and workflow are chosen after import.
 - Video categories include films, TV series, documentaries, docuseries, TV programs, animation, concerts, theatre and sport. Books, software, games and audio-only posts are excluded.
 - Thanks is explicit. Hidden versions/MediaInfo can be loaded from their global-result card; interactive Keeplinks/Filecrypt verification remains assisted.
 - For TV releases, duration and file sizes usually describe the report's sample episode. Identified seasons are compared separately; these values are not season totals.

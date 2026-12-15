@@ -60,7 +60,7 @@ describe('global search recommendations', () => {
     expect(rankGlobalOffers([a, b], query).global.keys).toEqual(['site-a:same', 'site-b:same']);
   });
 
-  it('deduplicates identical Terabytez archive sets across sites while keeping site recommendations', () => {
+  it('deduplicates identical supported archive sets across sites while keeping site recommendations', () => {
     const a = offer('a:1080');
     const b = offer('b:4k', { resolution: 2160 }, 'site-b');
     a.variant.links = ['https://terabytez.org/abcdefghijkl/Film.part1.rar', 'https://terabytez.org/mnopqrstuvwx/Film.part2.rar'];
@@ -217,7 +217,7 @@ describe('global search page behavior', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector('.metadata-locked')).toBeNull();
     expect([...document.querySelectorAll<HTMLInputElement>('.offer-checkbox')].filter(node => node.checked)).toHaveLength(1);
-    expect(document.querySelector<HTMLInputElement>('.offer-checkbox')!.checked).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('[data-offer-id="a:known"] .offer-checkbox')!.checked).toBe(true);
     expect(document.querySelector('[data-offer-id="a:4k"]')?.classList.contains('recommended-global')).toBe(true);
     expect(get<HTMLButtonElement>('import-selected').disabled).toBe(false);
     get<HTMLButtonElement>('import-selected').click(); await vi.advanceTimersByTimeAsync(0);

@@ -4,6 +4,7 @@ import { collectionSnapshot, uniqueArchiveOffers, mergeArticleResult } from '../
 import type { GlobalOffer, GlobalSelection } from '../src/search/contracts';
 import { collectionFollowSelections } from '../src/search/collection-background';
 const link = (id: string) => 'https://terabytez.org/' + id + '/episode.part1.rar';
+const filestore = (id: string) => 'https://filestore.me/' + id + '/episode.part1.rar';
 const offer = (id: string, links: string[]): GlobalOffer => ({
  id, siteId:'titanhd', siteName:'TitanHD', articleUrl:'https://titanhd.space/catalogo/123', sourceKey:id,
  snapshot:{title:'Serie',year:'2025',mediaKind:'tv',imdbId:''},
@@ -30,15 +31,19 @@ describe('global collection',()=>{
  locked.variant.technical.resolution=1080;
  expect(()=>collectionFollowSelections(selection([locked]),[locked.variant],new Map())).toThrow(/percorso/i);
  });
- it('keeps true source per variant and restricts hosts',()=>{
- const a=offer('a',[link('aaaaaaaaaaaa'),'https://filestore.me/bbbbbbbbbbbb/episode.rar']);
+ it('keeps true source and every supported archive host for the post-import choice',()=>{
+ const a=offer('a',[link('aaaaaaaaaaaa'),filestore('bbbbbbbbbbbb')]);
  const snapshot=collectionSnapshot(selection([a]));
  expect(snapshot.variants[0]?.key).toBe('a');expect(snapshot.variants[0]?.articleUrl).toBe(a.articleUrl);
- expect(snapshot.variants[0]?.links).toEqual([link('aaaaaaaaaaaa')]);expect(snapshot.thanksMode).toBe('selection');
+ expect(snapshot.variants[0]?.links).toEqual([link('aaaaaaaaaaaa'),filestore('bbbbbbbbbbbb')]);expect(snapshot.thanksMode).toBe('selection');
  });
  it('deduplicates identical mirror sets, not opaque locked offers',()=>{
  const a=offer('a',[link('aaaaaaaaaaaa')]);const b=offer('b',[link('aaaaaaaaaaaa')]);const c=offer('c',[]);
  expect(uniqueArchiveOffers([a,b,c]).map(x=>x.id)).toEqual(['a','c']);
+ });
+ it('deduplicates Filestore-only mirror sets too',()=>{
+ const a=offer('a',[filestore('aaaaaaaaaaaa')]),b=offer('b',[filestore('aaaaaaaaaaaa')]);
+ expect(uniqueArchiveOffers([a,b]).map(x=>x.id)).toEqual(['a']);
  });
  it('rejects partially overlapping archives',()=>expect(()=>uniqueArchiveOffers([
  offer('a',[link('aaaaaaaaaaaa')]),offer('b',[link('aaaaaaaaaaaa'),link('bbbbbbbbbbbb')])

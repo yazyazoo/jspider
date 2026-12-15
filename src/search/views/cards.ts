@@ -54,7 +54,7 @@ export function renderOffer(document: Document, offer: GlobalOffer, input: Resul
   if (tier === 'global') badges.append(badge(document, '★ Consigliata globale', 'global'));
   if (input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)) badges.append(badge(document, 'Consigliata del sito', 'site'));
   for (const label of linkDeliveryLabels(offer.variant)) badges.append(badge(document, label, 'delivery'));
-  badges.append(badge(document, offer.host === 'locked' ? 'Terabytez da verificare · provvisoria' : offer.host === 'available' ? 'Terabytez disponibile' : 'Terabytez assente', offer.host === 'locked' ? 'provisional' : ''));
+  badges.append(badge(document, offer.host === 'locked' ? 'Host da verificare · provvisoria' : offer.host === 'available' ? 'Archivi diretti disponibili' : 'Archivi supportati assenti', offer.host === 'locked' ? 'provisional' : ''));
   if (offer.identityUncertain) badges.append(badge(document, 'Identità da verificare', 'provisional'));
   if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document, 'Stessi archivi di un’altra fonte'));
   body.append(name, meta, badges);

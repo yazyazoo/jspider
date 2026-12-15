@@ -177,7 +177,8 @@ function isOfferSelectable(offer) {
   return offer.host !== "absent" && !offer.metadataLocked;
 }
 function archiveSignature(offer) {
-  const links = selectArchiveLinks(offer.variant.links, ["terabytez.org"]).sort();
+  if (offer.host !== "available") return null;
+  const links = selectArchiveLinks(offer.variant.links, ARCHIVE_HOSTS).sort();
   return links.length ? JSON.stringify(links) : null;
 }
 function rankGlobalOffers(offers, query) {
@@ -690,28 +691,36 @@ function offerTier(offer, ranking) {
   if (ranking.global.keys.includes(offer.id)) return "global";
   return ranking.bySite[offer.siteId]?.keys.includes(offer.id) ? "site" : "alternative";
 }
+function recommendationPosition(offer, ranking) {
+  const global = ranking.global.keys.indexOf(offer.id);
+  if (global >= 0) return global;
+  const site = ranking.bySite[offer.siteId]?.keys.indexOf(offer.id) ?? -1;
+  return site >= 0 ? 1e6 + site : 2e6;
+}
+function bestFirst(offers, ranking) {
+  return [...offers].sort((a, b) => recommendationPosition(a, ranking) - recommendationPosition(b, ranking));
+}
 function resultGroups(sites2, ranking, view) {
   if (view === "site") return sites2.map((site) => ({
     id: site.siteId,
     name: site.siteName,
-    offers: site.offers,
+    offers: bestFirst(site.offers, ranking),
     status: site.status,
     ...site.message ? { message: site.message } : {},
     ...site.truncated ? { truncated: true } : {}
-  }));
+  })).sort((a, b) => (a.offers[0] ? recommendationPosition(a.offers[0], ranking) : Number.MAX_SAFE_INTEGER) - (b.offers[0] ? recommendationPosition(b.offers[0], ranking) : Number.MAX_SAFE_INTEGER));
   const offers = sites2.flatMap((site) => site.offers);
-  const groups = view === "resolution" ? resolutionGroups(offers, ranking) : [["global", "Migliori globali"], ["site", "Migliori dei singoli siti"], ["alternative", "Altre versioni"]].map(([id, name]) => ({ id, name, offers: offers.filter((offer) => !offer.metadataLocked && offerTier(offer, ranking) === id) })).filter((group) => group.offers.length > 0);
+  const groups = view === "resolution" ? resolutionGroups(offers, ranking) : [["global", "Migliori globali"], ["site", "Migliori dei singoli siti"], ["alternative", "Altre versioni"]].map(([id, name]) => ({ id, name, offers: bestFirst(offers.filter((offer) => !offer.metadataLocked && offerTier(offer, ranking) === id), ranking) })).filter((group) => group.offers.length > 0);
   const locked = offers.filter((offer) => offer.metadataLocked);
   if (locked.length) groups.push({ id: "locked", name: "Articoli da leggere", offers: locked });
   return groups;
 }
 function resolutionGroups(offers, ranking) {
-  const tier = (offer) => ({ global: 0, site: 1, alternative: 2 })[offerTier(offer, ranking)];
   const visible = offers.filter((offer) => !offer.metadataLocked);
   const group = (id, name, items) => ({
     id,
     name,
-    offers: items.sort((a, b) => tier(a) - tier(b)),
+    offers: bestFirst(items, ranking),
     ...!items.length ? { message: "Nessuna versione disponibile." } : {}
   });
   const other = visible.filter((offer) => ![2160, 1080].includes(offer.variant.technical.resolution ?? 0)).sort((a, b) => (b.variant.technical.resolution ?? 0) - (a.variant.technical.resolution ?? 0));
@@ -722,16 +731,13 @@ function resolutionGroups(offers, ranking) {
   ];
 }
 function linkDeliveryLabels(variant) {
-  const labels2 = /* @__PURE__ */ new Set();
-  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels2.add("Link diretti");
-  if (variant.links.some((link) => {
-    const normalized = normalizeArchiveUrl(link);
-    return normalized && new URL(normalized).hostname === "terabytez.org";
-  })) return [...labels2];
+  const labels3 = /* @__PURE__ */ new Set();
+  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels3.add("Link diretti");
+  if (variant.links.some((link) => normalizeArchiveUrl(link) !== null)) return [...labels3];
   for (const url of [...variant.collectors ?? [], ...variant.unsupportedCollectors ?? []]) {
     const interactive = resolveCollector(url);
-    if (interactive) labels2.add(interactive.label);
-    else if (normalizeLfiCryptUrl(url)) labels2.add("LFiCrypt");
+    if (interactive) labels3.add(interactive.label);
+    else if (normalizeLfiCryptUrl(url)) labels3.add("LFiCrypt");
     else {
       let service = "";
       try {
@@ -739,11 +745,11 @@ function linkDeliveryLabels(variant) {
         service = config_default.origins.includes(origin3) ? "Filecrypt" : config_default2.origins.includes(origin3) ? "Keeplinks" : "";
       } catch {
       }
-      labels2.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
+      labels3.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
     }
   }
-  if (!labels2.size) labels2.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
-  return [...labels2];
+  if (!labels3.size) labels3.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
+  return [...labels3];
 }
 
 // src/search/article-publication.ts
@@ -847,7 +853,7 @@ function renderOffer(document2, offer, input) {
   if (tier === "global") badges.append(badge(document2, "\u2605 Consigliata globale", "global"));
   if (input.ranking.bySite[offer.siteId]?.keys.includes(offer.id)) badges.append(badge(document2, "Consigliata del sito", "site"));
   for (const label of linkDeliveryLabels(offer.variant)) badges.append(badge(document2, label, "delivery"));
-  badges.append(badge(document2, offer.host === "locked" ? "Terabytez da verificare \xB7 provvisoria" : offer.host === "available" ? "Terabytez disponibile" : "Terabytez assente", offer.host === "locked" ? "provisional" : ""));
+  badges.append(badge(document2, offer.host === "locked" ? "Host da verificare \xB7 provvisoria" : offer.host === "available" ? "Archivi diretti disponibili" : "Archivi supportati assenti", offer.host === "locked" ? "provisional" : ""));
   if (offer.identityUncertain) badges.append(badge(document2, "Identit\xE0 da verificare", "provisional"));
   if (input.ranking.duplicateOf[offer.id]) badges.append(badge(document2, "Stessi archivi di un\u2019altra fonte"));
   body.append(name, meta, badges);
@@ -969,8 +975,8 @@ function renderCards(document2, target, input) {
 }
 
 // src/search/views/link-count.ts
-function terabytezLinkCount(offer) {
-  return selectArchiveLinks(offer.variant.links, ["terabytez.org"]).length;
+function archiveLinkCount(offer) {
+  return selectArchiveLinks(offer.variant.links, ARCHIVE_HOSTS).length;
 }
 
 // src/search/views/table-sort.ts
@@ -980,7 +986,7 @@ function sortTableOffers(rows, sort, ranking, selected) {
     const t = row.variant.technical, a = t.audio?.[0];
     switch (sort.field) {
       case "recommendation":
-        return ranking.global.keys.includes(row.id) ? 0 : ranking.bySite[row.siteId]?.keys.includes(row.id) ? 1 : 2;
+        return recommendationPosition(row, ranking);
       case "selected":
         return selected.has(row.id) ? 0 : 1;
       case "title":
@@ -1002,7 +1008,7 @@ function sortTableOffers(rows, sort, ranking, selected) {
       case "audioBitrate":
         return a?.bitrate ?? null;
       case "linkCount":
-        return terabytezLinkCount(row);
+        return archiveLinkCount(row);
       case "articlePublishedOn":
         return row.snapshot.articlePublishedOn ?? null;
       default:
@@ -1126,7 +1132,7 @@ function renderTable(doc, target, input) {
       audio.append(line);
     }
     const delivery = cell();
-    delivery.textContent = offer.host === "available" ? "Terabytez \xB7 " + terabytezLinkCount(offer) : linkDeliveryLabels(v).join(" \xB7 ");
+    delivery.textContent = offer.host === "available" ? "Archivi diretti \xB7 " + archiveLinkCount(offer) : linkDeliveryLabels(v).join(" \xB7 ");
     if (offer.canThank && input.onUnlock) {
       const unlock = doc.createElement("button");
       unlock.type = "button";
@@ -2393,7 +2399,7 @@ function initializeTitleValidation(root, ports) {
   const fields = { form, title: element2("title"), year: element2("year"), kind: element2("media-kind"), identifier: element2("media-id") };
   const mediaId = createMediaIdField(fields), phase = element2("title-validation"), results = element2("title-results"), status2 = element2("title-status");
   const imdb = element2("imdb-search"), tmdb = element2("tmdb-search");
-  let confirmed = null, candidates = [], selected = null;
+  let confirmed = null, candidates = [], selected = null, ratings = /* @__PURE__ */ new Map();
   let generation2 = 0, busy = false, confirmedSignature = "", resultsSignature = "", lookupImdb = "";
   const signature = () => JSON.stringify([fields.title.value, fields.year.value, fields.kind.value, fields.identifier.value]);
   const valid = () => confirmed !== null && confirmedSignature === signature();
@@ -2401,7 +2407,7 @@ function initializeTitleValidation(root, ports) {
     phase.classList.toggle("validated-phase", valid());
     imdb.disabled = busy;
     tmdb.disabled = busy;
-    renderCandidateCards(results, candidates, valid() ? selected?.id ?? null : null, { validate: (c) => accept(c, false), fallback: (c) => accept(c, true) });
+    renderCandidateCards(results, candidates, valid() ? selected?.id ?? null : null, { validate: (c) => accept(c, false), fallback: (c) => accept(c, true) }, ratings);
   }
   function invalidate() {
     generation2++;
@@ -2409,10 +2415,12 @@ function initializeTitleValidation(root, ports) {
     confirmed = null;
     selected = null;
     candidates = [];
+    ratings = /* @__PURE__ */ new Map();
     lookupImdb = "";
     mediaId.sync();
     status2.textContent = "Convalida il titolo per abilitare la fase 2.";
     render2();
+    ports.invalidated?.();
     ports.changed();
   }
   function accept(candidate, fallback) {
@@ -2426,6 +2434,7 @@ function initializeTitleValidation(root, ports) {
     resultsSignature = confirmedSignature;
     status2.textContent = "Convalidato: " + candidate.title + (candidate.year ? " (" + candidate.year + ")" : "") + (fallback ? " \xB7 titolo e anno" : " \xB7 TMDB " + candidate.id);
     render2();
+    ports.accepted?.(candidate, fallback);
     ports.changed();
   }
   async function search(mode) {
@@ -2444,6 +2453,7 @@ function initializeTitleValidation(root, ports) {
     confirmed = null;
     selected = null;
     candidates = [];
+    ratings = /* @__PURE__ */ new Map();
     busy = true;
     status2.textContent = input.identifier ? "Ricerca dell\u2019ID in corso\u2026" : "Ricerca del titolo in corso\u2026";
     render2();
@@ -2462,6 +2472,13 @@ function initializeTitleValidation(root, ports) {
       if (input.identifier && candidates.length === 1) mediaId.apply(candidates[0]);
       resultsSignature = signature();
       status2.textContent = candidates.length ? candidates.length + " candidati trovati \xB7 convalida il titolo corretto." : "Nessun candidato trovato. Modifica titolo o anno e ripeti la ricerca.";
+      const expectedSignature = resultsSignature, current = [...candidates];
+      if (current.length && ports.enrich) void ports.enrich(current).then((result2) => {
+        if (token !== generation2 || expectedSignature !== resultsSignature) return;
+        ratings = result2;
+        render2();
+        ports.changed();
+      }).catch(() => void 0);
     } catch (reason) {
       if (token === generation2) status2.textContent = reason instanceof Error ? reason.message : String(reason);
     } finally {
@@ -2506,6 +2523,7 @@ function initializeTitleValidation(root, ports) {
       confirmed = { ...identity };
       confirmedSignature = signature();
       candidates = [];
+      ratings = /* @__PURE__ */ new Map();
       selected = null;
       status2.textContent = "Convalidato nella sidebar: " + identity.title + (identity.year ? " (" + identity.year + ")" : "");
       render2();
@@ -2519,6 +2537,323 @@ function initializeTitleValidation(root, ports) {
     }
   };
 }
+
+// src/domain/media-ratings.ts
+var sourceOrder = [
+  "imdb",
+  "tomatoes",
+  "popcorn",
+  "metacritic",
+  "metacriticuser",
+  "letterboxd",
+  "trakt",
+  "rogerebert",
+  "myanimelist",
+  "justwatch"
+];
+var labels2 = {
+  imdb: "IMDb",
+  tomatoes: "Rotten Tomatoes critica",
+  popcorn: "Rotten Tomatoes pubblico",
+  metacritic: "Metacritic",
+  metacriticuser: "Metacritic utenti",
+  letterboxd: "Letterboxd",
+  trakt: "Trakt",
+  rogerebert: "Roger Ebert",
+  myanimelist: "MyAnimeList",
+  justwatch: "JustWatch"
+};
+function record(value2) {
+  return value2 !== null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : null;
+}
+function relativePath(value2, prefix) {
+  if (typeof value2 !== "string" || !prefix.test(value2) || value2.includes("..") || value2.includes("\\")) return null;
+  return value2;
+}
+function finiteValue(value2) {
+  return typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 ? value2 : null;
+}
+function textValue(value2) {
+  return Number.isInteger(value2) ? String(value2) : String(Number(value2.toFixed(1)));
+}
+function ratingValue(source, value2) {
+  if (source === "tomatoes" || source === "popcorn" || source === "trakt") return `${textValue(value2)}%`;
+  if (source === "rogerebert") return `${textValue(value2)}/4`;
+  return textValue(value2);
+}
+function searchQuery(input) {
+  return [input.title.trim(), input.year.trim()].filter(Boolean).join(" ");
+}
+function queryUrl(origin3, pathname, key, value2) {
+  const url = new URL(pathname, origin3);
+  url.searchParams.set(key, value2);
+  return url.toString();
+}
+function providerSearchUrl(source, input) {
+  const query = searchQuery(input);
+  if (source === "imdb") return queryUrl("https://www.imdb.com", "/find/", "q", query) + "&s=tt";
+  if (source === "tomatoes" || source === "popcorn") {
+    return queryUrl("https://www.rottentomatoes.com", "/search", "search", query);
+  }
+  if (source === "metacritic" || source === "metacriticuser") {
+    return `https://www.metacritic.com/search/${encodeURIComponent(query)}/`;
+  }
+  if (source === "letterboxd") return `https://letterboxd.com/search/${encodeURIComponent(query)}/`;
+  if (source === "trakt") {
+    return `https://trakt.tv/search/tmdb/${input.tmdbId}?id_type=${input.mediaKind === "movie" ? "movie" : "show"}`;
+  }
+  if (source === "rogerebert") return queryUrl("https://www.rogerebert.com", "/search", "query", query);
+  if (source === "myanimelist") {
+    const url = new URL("/anime.php", "https://myanimelist.net");
+    url.searchParams.set("q", query);
+    url.searchParams.set("cat", "anime");
+    return url.toString();
+  }
+  return queryUrl("https://www.justwatch.com", "/it/cerca", "q", query);
+}
+function sourceUrl(source, item, ratings, ids, mediaKind2) {
+  const imdb = typeof ids.imdb === "string" && /^tt\d+$/.test(ids.imdb) ? ids.imdb : "";
+  if (source === "imdb") return imdb ? `https://www.imdb.com/title/${imdb}/` : null;
+  if (source === "trakt") {
+    return Number.isSafeInteger(ids.trakt) && Number(ids.trakt) > 0 ? `https://trakt.tv/${mediaKind2 === "movie" ? "movies" : "shows"}/${String(ids.trakt)}` : null;
+  }
+  if (source === "myanimelist") {
+    return Number.isSafeInteger(ids.mal) && Number(ids.mal) > 0 ? `https://myanimelist.net/anime/${String(ids.mal)}` : null;
+  }
+  if (source === "tomatoes" || source === "popcorn") {
+    const path = relativePath(item.url, /^\/(?:m|tv)\/[A-Za-z0-9._~/-]+$/);
+    return path ? `https://www.rottentomatoes.com${path}` : null;
+  }
+  if (source === "letterboxd") {
+    const path = relativePath(item.url, /^\/film\/[A-Za-z0-9._~/-]+$/);
+    return path ? `https://letterboxd.com${path}` : null;
+  }
+  if (source === "metacritic" || source === "metacriticuser") {
+    const ownPath = relativePath(item.url, /^\/[A-Za-z0-9._~-]+$/);
+    const critic = ratings.find((rating) => rating.source === "metacritic");
+    const criticPath = relativePath(critic?.url, /^\/[A-Za-z0-9._~-]+$/);
+    const path = ownPath ?? criticPath;
+    return path ? `https://www.metacritic.com/${mediaKind2 === "movie" ? "movie" : "tv"}${path}/` : null;
+  }
+  if (source === "rogerebert") {
+    const slug = typeof item.url === "string" && /^[A-Za-z0-9._~-]+$/.test(item.url) ? item.url : "";
+    return slug ? `https://www.rogerebert.com/reviews/${slug}` : null;
+  }
+  return null;
+}
+function normalizeMdbListMedia(value2, input) {
+  const body = record(value2) ?? {};
+  const ids = record(body.ids) ?? {};
+  const rawRatings = Array.isArray(body.ratings) ? body.ratings.map(record).filter((item) => item !== null) : [];
+  const ratings = [];
+  for (const source of sourceOrder) {
+    const item = rawRatings.find((candidate) => candidate.source === source) ?? {};
+    const valueNumber = finiteValue(item.value);
+    const url = sourceUrl(source, item, rawRatings, ids, input.mediaKind) ?? providerSearchUrl(source, input);
+    const votes = Number.isSafeInteger(item.votes) && Number(item.votes) >= 0 ? Number(item.votes) : null;
+    ratings.push({
+      source,
+      label: labels2[source],
+      value: valueNumber === null ? null : ratingValue(source, valueNumber),
+      votes,
+      url
+    });
+  }
+  const imdb = typeof ids.imdb === "string" && /^tt\d+$/.test(ids.imdb) ? ids.imdb : "";
+  const awardsText = typeof body.awards === "string" ? body.awards.trim() : "";
+  const awards = awardsText && awardsText !== "N/A" && imdb ? { text: awardsText, url: `https://www.imdb.com/title/${imdb}/awards/` } : null;
+  return { ratings, awards, imdbId: imdb || null };
+}
+
+// src/sidebar/controller.ts
+function directImdbId(value2) {
+  if (!value2) return null;
+  try {
+    const url = new URL(value2);
+    const match = url.origin === "https://www.imdb.com" ? url.pathname.match(/^\/title\/(tt\d+)\/?$/) : null;
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+async function loadCandidateEnrichments(candidates, configured, lookup, justWatchLookup = async () => null, omdbConfigured = false, omdbAwardsLookup = async () => null) {
+  const enrichments = /* @__PURE__ */ new Map();
+  await Promise.all(candidates.map(async (candidate) => {
+    const input = {
+      tmdbId: candidate.id,
+      mediaKind: candidate.mediaKind,
+      title: candidate.title,
+      year: candidate.year
+    };
+    let enrichment = normalizeMdbListMedia({}, input);
+    if (configured) try {
+      const loaded = await lookup(input);
+      const fallback = enrichment;
+      const bySource = new Map(fallback.ratings.map((rating) => [rating.source, rating]));
+      for (const rating of loaded.ratings) bySource.set(rating.source, rating);
+      enrichment = {
+        ratings: fallback.ratings.map((rating) => bySource.get(rating.source) ?? rating),
+        awards: loaded.awards,
+        imdbId: loaded.imdbId
+      };
+    } catch {
+    }
+    const imdbId = enrichment.imdbId ?? directImdbId(candidate.imdbUrl);
+    if (imdbId !== enrichment.imdbId) enrichment = { ...enrichment, imdbId };
+    if (omdbConfigured && !enrichment.awards && imdbId) try {
+      const awards = await omdbAwardsLookup(imdbId);
+      if (awards) enrichment = { ...enrichment, awards };
+    } catch {
+    }
+    try {
+      const justWatch = await justWatchLookup({ ...input, imdbId: enrichment.imdbId });
+      if (justWatch) {
+        enrichment = {
+          ...enrichment,
+          ratings: enrichment.ratings.map((rating) => rating.source === "justwatch" ? justWatch : rating)
+        };
+      }
+    } catch {
+    }
+    enrichments.set(candidate.id, enrichment);
+  }));
+  return enrichments;
+}
+
+// src/sidebar/emby-status.ts
+function led(document2, state2) {
+  const node = document2.createElement("span");
+  node.className = `emby-led ${state2}`;
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+function renderEmbyStatus(container, status2, options = {}) {
+  const document2 = container.ownerDocument;
+  container.replaceChildren();
+  container.className = `emby-status ${status2.state}`;
+  const heading = document2.createElement("strong");
+  heading.className = "emby-heading";
+  heading.textContent = "Libreria Emby";
+  container.append(heading);
+  if (status2.state === "present" && status2.series) {
+    const seasons = document2.createElement("div");
+    seasons.className = "emby-season-list";
+    seasons.setAttribute("aria-label", "Stagioni presenti in Emby");
+    for (const season2 of status2.series.seasons) {
+      const button = document2.createElement("button");
+      button.type = "button";
+      button.className = "emby-season-button";
+      button.textContent = `S${String(season2.number).padStart(2, "0")}`;
+      button.title = season2.name;
+      button.setAttribute("aria-pressed", String(season2.id === status2.series.selectedSeasonId));
+      button.disabled = options.loadingSeasonId === season2.id;
+      button.addEventListener("click", () => options.onSeasonSelect?.(season2.id));
+      seasons.append(button);
+    }
+    container.append(seasons);
+  }
+  const list = document2.createElement("div");
+  list.className = "emby-file-list";
+  container.append(list);
+  if (status2.state === "present" || status2.state === "ambiguous") {
+    const selectedSeries = status2.state === "present" ? status2.series : void 0;
+    const selectedSeasonId = selectedSeries?.selectedSeasonId ?? null;
+    const loading = selectedSeasonId !== null && options.loadingSeasonId === selectedSeasonId;
+    const message = selectedSeries && status2.files.length === 0 ? options.seasonError ?? (loading ? "Caricamento episodio 1\u2026" : "Episodio 1 non presente.") : null;
+    const files = status2.files.length ? status2.files : message ? [] : ["Nome file non disponibile"];
+    if (message) {
+      const row = document2.createElement("div");
+      row.className = "emby-file-row";
+      row.append(led(document2, options.seasonError ? "unavailable" : loading ? "checking" : "absent"), message);
+      list.append(row);
+    }
+    for (const file of files) {
+      const row = document2.createElement("div");
+      row.className = "emby-file-row";
+      const name = document2.createElement("span");
+      name.className = "emby-file-name";
+      name.textContent = file;
+      row.append(led(document2, status2.state === "present" ? "present" : "ambiguous"), name);
+      list.append(row);
+    }
+  } else {
+    const row = document2.createElement("div");
+    row.className = "emby-file-row";
+    row.append(led(document2, status2.state));
+    if (status2.state === "idle") row.append("Valida il titolo per controllare la libreria.");
+    if (status2.state === "checking") row.append("Controllo in corso\u2026");
+    if (status2.state === "absent") row.append("Nessun file trovato.");
+    if (status2.state === "unavailable") row.append(status2.message);
+    list.append(row);
+  }
+  const label = document2.createElement("span");
+  label.className = "emby-result-label";
+  label.textContent = {
+    idle: "In attesa",
+    checking: "Verifica",
+    present: "Presente",
+    absent: "Assente",
+    ambiguous: "Ambiguo",
+    unavailable: "Non verificabile"
+  }[status2.state];
+  container.append(label);
+}
+var EmbyPanelController = class {
+  constructor(container, loadSeason) {
+    this.container = container;
+    this.loadSeason = loadSeason;
+  }
+  container;
+  loadSeason;
+  status = { state: "idle" };
+  cache = /* @__PURE__ */ new Map();
+  revision = 0;
+  setStatus(status2) {
+    this.revision += 1;
+    this.cache.clear();
+    this.status = status2;
+    if (status2.state === "present" && status2.series?.selectedSeasonId) {
+      this.cache.set(status2.series.selectedSeasonId, [...status2.files]);
+    }
+    this.render();
+  }
+  async selectSeason(seasonId) {
+    const current = this.status;
+    if (current.state !== "present" || !current.series || !current.series.seasons.some((season2) => season2.id === seasonId)) return;
+    const revision = ++this.revision;
+    const cached = this.cache.get(seasonId);
+    this.status = {
+      ...current,
+      files: cached ? [...cached] : [],
+      series: { ...current.series, selectedSeasonId: seasonId }
+    };
+    if (cached) {
+      this.render();
+      return;
+    }
+    this.render({ loadingSeasonId: seasonId });
+    try {
+      const result = await this.loadSeason(current.series.seriesId, seasonId);
+      if (revision !== this.revision || result.seasonId !== seasonId) return;
+      this.cache.set(seasonId, [...result.files]);
+      this.status = { ...this.status, files: [...result.files] };
+      this.render();
+    } catch (reason) {
+      if (revision !== this.revision) return;
+      this.render({
+        seasonError: reason instanceof Error ? reason.message : "Controllo stagione Emby non riuscito."
+      });
+    }
+  }
+  render(options = {}) {
+    renderEmbyStatus(this.container, this.status, {
+      ...options,
+      onSeasonSelect: (seasonId) => {
+        void this.selectSeason(seasonId);
+      }
+    });
+  }
+};
 
 // src/diagnostics/page.ts
 var sensitiveControl = (element2) => {
@@ -2789,9 +3124,54 @@ function showError(message) {
   error.textContent = message;
   error.hidden = !message;
 }
+var globalSettings = null;
+var loadGlobalSettings = () => globalSettings ??= background("settings.get", {});
+var embyPanel = new EmbyPanelController(
+  element("global-emby-status"),
+  (seriesId, seasonId) => background("emby.season", { seriesId, seasonId })
+);
+embyPanel.setStatus({ state: "idle" });
+var embyRevision = 0;
+async function checkGlobalEmby(candidate, fallback) {
+  const revision = ++embyRevision;
+  embyPanel.setStatus({ state: "checking" });
+  try {
+    const settings = await loadGlobalSettings();
+    if (revision !== embyRevision) return;
+    if (!settings.embyConfigured || !settings.embyBaseUrl) {
+      embyPanel.setStatus({ state: "unavailable", message: "Emby non configurato in config.local.json." });
+      return;
+    }
+    const url = new URL(settings.embyBaseUrl), originPattern = `${url.protocol}//${url.hostname}/*`;
+    if (!await chrome.permissions.request({ origins: [originPattern] })) throw new Error("Permesso di collegamento a Emby non concesso.");
+    const input = fallback ? { mode: "title", title: candidate.title, ...candidate.year ? { year: Number(candidate.year) } : {}, mediaKind: candidate.mediaKind } : { mode: "tmdb", tmdbId: candidate.id, mediaKind: candidate.mediaKind };
+    const result = await background("emby.check", { input });
+    if (revision === embyRevision) embyPanel.setStatus(result);
+  } catch (reason) {
+    if (revision === embyRevision) embyPanel.setStatus({ state: "unavailable", message: reason instanceof Error ? reason.message : "Controllo Emby non riuscito." });
+  }
+}
 var titleValidation = initializeTitleValidation(document, {
   lookup: (input) => background("tmdb.search", { input }),
+  enrich: async (candidates) => {
+    const settings = await loadGlobalSettings();
+    return loadCandidateEnrichments(
+      candidates,
+      settings.mdblistConfigured,
+      (input) => background("mdblist.lookup", { input }),
+      (input) => background("justwatch.lookup", { input }),
+      settings.omdbConfigured,
+      (imdbId) => background("omdb.awards", { imdbId })
+    );
+  },
   sourceImdbId: () => sourceImdbId,
+  accepted: (candidate, fallback) => {
+    void checkGlobalEmby(candidate, fallback);
+  },
+  invalidated: () => {
+    embyRevision++;
+    embyPanel.setStatus({ state: "idle" });
+  },
   changed: () => render()
 });
 var readQuery = async () => readSearchQuery(document, titleValidation.identity());

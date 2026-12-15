@@ -61,7 +61,7 @@ describe('explicit global article unlock', () => {
   expect(send.mock.calls[0]).toEqual([12, { target: 'content', action: 'search.article', siteId: offer.siteId, url, thank: true,
    variantKeys: ['article'], expectedQuery: query, expandContainer: true }]);
   expect(mocks.tab.mock.calls[0]?.[2]).toEqual({ waitForCompletion: true });
-  expect(result.sites[0]!.offers.map(item => item.sourceKey)).toEqual(['1080', '2160']);
+  expect(result.sites[0]!.offers.map(item => item.sourceKey)).toEqual(['1080', '2160', 'filestore']);
   expect(result.sites[0]!.offers.every(item => !item.metadataLocked && item.host === 'available')).toBe(true);
  });
  it('retains the article publication date when refreshed adapter data omit it', async () => {

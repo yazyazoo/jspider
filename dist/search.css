@@ -13,6 +13,19 @@ p { margin:8px 0; }
 .dot { color:var(--accent); }
 .muted { color:var(--muted); }
 .small, .field-hint { font-size:12px; }
+.emby-status { position:relative; min-height:62px; margin-top:12px; padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:#0e1922; color:var(--muted); font-size:12px; }
+.emby-heading { display:block; margin-bottom:4px; padding-right:88px; color:var(--text); font-size:12px; }
+.emby-season-list { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 9px; }
+.emby-season-button { min-width:38px; min-height:27px; padding:4px 7px; border-color:var(--border); border-radius:6px; background:var(--surface); color:var(--muted); font-size:11px; line-height:1; }
+.emby-season-button[aria-pressed="true"] { border-color:var(--accent); background:#16302b; color:#c9f7e9; }
+.emby-file-list { display:grid; gap:3px; }
+.emby-file-row { display:grid; grid-template-columns:10px minmax(0,1fr); align-items:center; gap:8px; min-height:19px; }
+.emby-file-name { min-width:0; color:var(--text); overflow-wrap:anywhere; }
+.emby-led { width:8px; height:8px; border-radius:50%; background:#70808a; box-shadow:0 0 0 2px #70808a22; }
+.emby-led.present { background:#ef6f6c; box-shadow:0 0 0 2px #ef6f6c22; }
+.emby-led.absent { background:var(--accent); box-shadow:0 0 0 2px #6ce5be22; }
+.emby-led.ambiguous,.emby-led.unavailable { background:#e0c78c; box-shadow:0 0 0 2px #e0c78c22; }
+.emby-result-label { position:absolute; top:11px; right:12px; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; }
 main { width:100%; margin:auto; padding-block:18px 28px; }
 .search-panel { padding:16px; background:var(--surface); border:1px solid var(--border); border-radius:12px; }
 .query-fields { display:grid; grid-template-columns:minmax(220px,3fr) minmax(90px,.8fr) minmax(130px,1fr) minmax(95px,.8fr); gap:16px; }

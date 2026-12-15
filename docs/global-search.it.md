@@ -1,8 +1,8 @@
-# Ricerca globale (prototipo)
+# Ricerca globale
 
 ## Convalida del contenuto e ricerca: due fasi
 
-**1 · Trova e convalida il titolo.** Inserisci titolo, anno e tipo oppure un ID/link completo IMDb/TMDB. **Cerca su IMDb** usa l’ID disponibile; **Cerca su TMDB** cerca i metadati per titolo o ID. Invio avvia soltanto questa ricerca metadati. I candidati mostrano locandina e trama: scegli **Valida questo titolo**, oppure conferma esplicitamente titolo e anno senza TMDB ID.
+**1 · Trova e convalida il titolo.** Inserisci titolo, anno e tipo oppure un ID/link completo IMDb/TMDB. **Cerca su IMDb** usa l’ID disponibile; **Cerca su TMDB** cerca i metadati per titolo o ID. Invio avvia soltanto questa ricerca metadati. I candidati mostrano locandina, trama, rating e premi: MDBList fornisce i rating e i premi quando configurato, JustWatch completa il proprio rating e OMDb fornisce i premi solo se MDBList non li restituisce. Gli arricchimenti sono asincroni e facoltativi. Scegli **Valida questo titolo**, oppure conferma esplicitamente titolo e anno senza TMDB ID; il successivo controllo Emby è informativo e non blocca la ricerca.
 
 **2 · Cerca sui siti, Prowlarr e aMule.** Si abilita solo dopo la convalida. Profilo, limite bitrate e stagione appartengono a questa fase; ogni motore parte soltanto dal proprio pulsante, comprese le varianti ITA. I motori condividono l’identità convalidata senza ripetere il lookup. Cambiare titolo, anno, tipo o ID annulla la convalida; modificare le opzioni della fase 2 la conserva. Una stagione o un limite non validi non cancellano la ricerca o le selezioni precedenti.
 
@@ -60,10 +60,10 @@ Card e Tabella mostrano la data di pubblicazione dell'articolo quando il sito la
 
 In Tabella premi le intestazioni per ordinare crescente/decrescente; **Ordina per** espone anche i singoli dati raggruppati (codec, HDR, bit depth, durata, dimensione video e audio). L’ordinamento audio considera la prima traccia, mentre tutte le tracce disponibili restano visibili nella cella. **Dettagli** espande i dati tecnici e la motivazione senza aprire un’altra pagina. I valori mancanti restano in fondo all’ordinamento.
 
-Audio viene letto da MediaInfo inglese/italiano, AVInaptic e riepiloghi BDInfo: lingua, formato, canali e bitrate per ogni traccia disponibile. Nessun dato viene inventato quando manca. I link diretti Terabytez disponibili hanno precedenza sui contenitori alternativi, evitando sblocchi Filecrypt inutili.
+Audio viene letto da MediaInfo inglese/italiano, AVInaptic e riepiloghi BDInfo: lingua, formato, canali e bitrate per ogni traccia disponibile. Nessun dato viene inventato quando manca. I link diretti Filestore o Terabytez hanno precedenza sui contenitori alternativi, evitando sblocchi Filecrypt inutili.
 
 ## Viste e colonne
-Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. La vista **4K e 1080p affiancati** usa due colonne fisse: 4K a sinistra e 1080p a destra, ordinate prima per migliori globali, poi migliori del sito e alternative. Le altre risoluzioni sono accodate in basso, seguite dagli articoli da leggere e dagli stati. Su schermi stretti le colonne vanno in verticale. Il selettore colonne è disabilitato in questa vista, ma la scelta precedente viene ripristinata tornando alle altre. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
+Seleziona **Per sito** per mantenere una card per fonte, oppure **Per qualità** per raggruppare prima le migliori globali, poi le migliori dei singoli siti e le alternative; gli stati delle ricerche e i siti senza risultati sono in fondo. Dopo la conclusione di ogni sito la pagina ricalcola l’ordine: i siti e le versioni con le migliori scelte correnti salgono in cima, senza cambiare i flag modificati manualmente. La vista **4K e 1080p affiancati** usa due colonne fisse: 4K a sinistra e 1080p a destra, ordinate prima per migliori globali, poi migliori del sito e alternative. Le altre risoluzioni sono accodate in basso, seguite dagli articoli da leggere e dagli stati. Su schermi stretti le colonne vanno in verticale. Il selettore colonne è disabilitato in questa vista, ma la scelta precedente viene ripristinata tornando alle altre. Gli stessi flag vengono mantenuti passando tra le viste; ogni versione compare una sola volta.
 
 Il selettore **Colonne** consente 1, 2, 3 o 4 colonne. La pagina usa tutta la larghezza disponibile; su finestre strette il numero si riduce per mantenere leggibili i nomi. Vista e numero scelto vengono ricordati localmente. I gruppi con poche versioni occupano l’intera larghezza invece di lasciare colonne vuote.
 
@@ -72,7 +72,7 @@ Il selettore **Colonne** consente 1, 2, 3 o 4 colonne. La pagina usa tutta la la
 - Verde chiaro: proposta migliore del singolo sito.
 - Grigio: alternativa.
 - **Identità da verificare**: dati insufficienti per una selezione automatica; selezione manuale consentita.
-- **Terabytez da verificare**: link ancora nascosti o dentro contenitori; disponibilità da verificare dopo lo sblocco.
+- **Host da verificare**: link ancora nascosti o dentro contenitori; disponibilità da verificare dopo lo sblocco.
 
 Ogni versione mostra il tipo di collegamento rilevato: **Link diretti**, **Keeplinks**, **Filecrypt** o **LFiCrypt**, anche combinati. Se gli URL sono ancora nascosti, il tipo viene indicato come da verificare.
 
@@ -82,23 +82,23 @@ L’anno di ricerca è facoltativo: se gli articoli identificano un unico film c
 
 Il confronto usa il solo bitrate della traccia video nella stessa risoluzione/stagione, con HEVC ×2 rispetto ad AVC. Il bitrate totale serve soltanto per la soglia. Non ci sono categorie sorgente/REMUX/codifica o relative priorità. Puoi cambiare i flag. Dopo la prima modifica manuale, i risultati tardivi non cambiano la selezione. Puoi ripristinare le proposte automatiche con il pulsante dedicato.
 
-In questo prototipo è ammesso solo **Terabytez**. Le versioni con il solo Filestore sono escluse. I link protetti non vengono trattati come disponibilità certa.
+La ricerca ammette gli host archivio già supportati, **Filestore** e **Terabytez**. I link protetti non vengono trattati come disponibilità certa. La scelta finale di uno o di entrambi gli host avviene dopo **Importa nella raccolta**.
 
 ## Articoli con dati nascosti
 La ricerca iniziale non ringrazia automaticamente. Se un articolo nasconde versioni o MediaInfo, la card mostra **Ringrazia e carica le versioni** al posto di una versione fittizia. Fino allo sblocco non è selezionabile né confrontato; nella vista per qualità compare in **Articoli da leggere**.
 
 Il pulsante usa il ringraziamento del sito con l’account corrente (eventuali crediti o dobloni sono indicati nel suggerimento), rilegge lo stesso articolo e sostituisce il contenitore con le versioni reali. Dopo ogni ringraziamento riuscito il confronto e i colori vengono aggiornati su tutte le versioni disponibili. Finché non modifichi i flag, la selezione segue le nuove proposte; dopo una scelta manuale i flag restano quelli scelti e le nuove versioni non li sostituiscono. Usa **Usa proposte globali** per riallinearli al confronto aggiornato. Se una versione scelta scompare, viene rimossa dalla selezione senza sostituirla automaticamente. Un ringraziamento fallito conserva la selezione precedente. Gli errori restano nella card e consentono un nuovo tentativo. Se i MediaInfo sono già leggibili ma i link sono nascosti, puoi usare **Ringrazia e rileggi articolo**. Viene richiesta solo la versione cliccata: sui siti che sbloccano l’intero articolo possono comparire più versioni.
 
-Non vengono inviati link a JD o TaskFlow. Filecrypt e Keeplinks con CAPTCHA restano nei controlli della raccolta. Dopo lo sblocco rimane il filtro Terabytez: le versioni che hanno soltanto altri host vengono escluse.
+Non vengono inviati link a JD o TaskFlow. Filecrypt e Keeplinks con CAPTCHA restano nei controlli della raccolta. Dopo lo sblocco vengono conservati tutti i link Filestore e Terabytez della versione; host non supportati restano esclusi.
 
 ## Importazione in JSpider
 Premi **Importa nella raccolta**. Le ricerche ancora pendenti vengono interrotte. JSpider si apre nella stessa scheda con le sole versioni scelte, anche provenienti da siti diversi. Ogni versione mostra il collegamento al suo articolo. Conferma il titolo TMDB, poi conferma/ringrazia le versioni selezionate. Soltanto gli articoli scelti vengono ringraziati; gli eventuali CAPTCHA restano manuali nei controlli esistenti. Gli articoli che nascondono le versioni vanno prima sbloccati nella ricerca globale; si importano le versioni effettive.
 
-Se dopo lo sblocco Terabytez manca, JSpider blocca l'invio della versione e indica di scegliere un'alternativa. Se le password RAR differiscono, il normale controllo password richiede una scelta esplicita: il backend attuale riceve una sola password per workflow.
+Dopo l’importazione scegli **Filestore**, **Terabytez** o entrambi. JSpider blocca l’invio se una versione non dispone di nessuno degli host scelti; selezionandoli entrambi è sufficiente che ogni versione sia disponibile su almeno uno dei due. Se le password RAR differiscono, il normale controllo password richiede una scelta esplicita: il backend attuale riceve una sola password per workflow.
 
 Il successivo Quick Workflow resta manuale e segue Submission → Create → Start. I log per fase rimangono disponibili; il campo `sources` conserva la provenienza di ciascun package della raccolta. I mirror con archivi identici vengono deduplicati; sovrapposizioni parziali richiedono una scelta esplicita.
 
-**Segui stagione** rimane disponibile nel flusso normale della singola pagina; non è attivo sulle raccolte globali.
+**Segui stagione** è disponibile anche sulle raccolte globali: ogni qualità conserva il proprio articolo, la versione sorgente e la landing risolta. Si configura nella raccolta dopo l’importazione, non nella pagina di ricerca.
 
 ### Finalizzare il workflow nella stessa scheda
 
@@ -138,7 +138,7 @@ Questo comando autorizza i ringraziamenti necessari per leggere i MediaInfo nasc
 
 Il riepilogo confronta ogni coppia stagione/risoluzione con le versioni attuali: **Attuale**, **Migliore dell’attuale**, **Equivalente**, **Stessi archivi**, **Non confrontabile** o **Fuori confronto**. Il criterio usa il bitrate della traccia video, con HEVC ×2 come stima empirica rispetto ad AVC; il bitrate totale serve soltanto per la soglia. A parità o con gli stessi archivi di un mirror non viene proposto un cambio. Un sito fallito, una ricerca troncata o dati tecnici mancanti rendono il confronto parziale: non equivalgono a "nessuna alternativa migliore".
 
-Dopo ogni rilettura il riepilogo si aggiorna. **Usa miglioramenti** sostituisce le versioni attuali solo nei gruppi con un miglioramento; **Ripristina attuali** recupera i flag iniziali. Puoi cambiare i flag direttamente in card o tabella. **Importa nella raccolta** importa esattamente la selezione finale nella stessa scheda, dove prosegui manualmente il workflow. Come nelle ricerche normali, l'importazione richiede Terabytez: un riferimento con soli altri host può essere confrontato, ma non importato.
+Dopo ogni rilettura il riepilogo si aggiorna. **Usa miglioramenti** sostituisce le versioni attuali solo nei gruppi con un miglioramento; **Ripristina attuali** recupera i flag iniziali. Puoi cambiare i flag direttamente in card o tabella. **Importa nella raccolta** importa esattamente la selezione finale nella stessa scheda, dove prosegui manualmente il workflow. I riferimenti Filestore e Terabytez restano importabili; l’host finale si sceglie nella raccolta.
 
 **Ferma letture automatiche** impedisce i ringraziamenti successivi; quello già iniziato può terminare. Chiudere la pagina ferma la coda successiva. Nella stessa sessione temporanea, ricaricare la pagina non ripete tentativi già eseguiti o con esito incerto. Un errore rimane nell'articolo, con eventuale nuovo tentativo manuale. Una nuova ricerca normale non eredita l'autorizzazione. Non vengono inviati link a JD o TaskFlow; CAPTCHA, importazione e avvio workflow restano ai comandi espliciti dell'operatore.
 

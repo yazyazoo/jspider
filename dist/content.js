@@ -2921,7 +2921,7 @@ ${value}
 
   // src/search/offers.ts
   function hostAvailability(variant) {
-    if (selectArchiveLinks(variant.links, ["terabytez.org"]).length) return "available";
+    if (selectArchiveLinks(variant.links, ARCHIVE_HOSTS).length) return "available";
     return variant.locked || !variant.linksLoaded || Boolean(variant.collectors?.length) ? "locked" : "absent";
   }
   function offersFromSnapshot(query, snapshot, articleUrl, body = "", includeAbsent = false) {

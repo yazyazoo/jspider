@@ -1,5 +1,5 @@
 import {comparisonBadge} from '../comparison/presentation';
-import { terabytezLinkCount } from './link-count';
+import { archiveLinkCount } from './link-count';
 import { formatAudioTrack } from '../../ui/audio-summary';
 import type { ResultsInput } from './contracts';
 import { sortTableOffers, type TableSortField } from './table-sort';
@@ -110,7 +110,7 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
             audio.append(line);
         }
         const delivery = cell();
-        delivery.textContent = offer.host === 'available' ? 'Terabytez · ' + terabytezLinkCount(offer) : linkDeliveryLabels(v).join(' · ');
+        delivery.textContent = offer.host === 'available' ? 'Archivi diretti · ' + archiveLinkCount(offer) : linkDeliveryLabels(v).join(' · ');
         if (offer.canThank && input.onUnlock) {
             const unlock = doc.createElement('button');
             unlock.type = 'button';

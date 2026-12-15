@@ -42,6 +42,27 @@ it('groups by resolution, ordering recommendations first without dropping lower 
  expect(normalizePresentation({view:'resolution',columns:4})).toEqual({view:'resolution',columns:4});
 });
 
+it('orders sites and their offers by the current recommendations as results arrive',()=>{
+ const make=(id:string,siteId:string)=>offer(id,siteId);
+ const sites=[
+  {siteId:'one',siteName:'One',status:'complete',offers:[make('one-alt','one'),make('one-local','one'),make('one-best','one')]},
+  {siteId:'two',siteName:'Two',status:'complete',offers:[make('two-alt','two'),make('two-local','two'),make('two-best','two')]},
+ ] as SiteProgress[];
+ const first={global:{keys:['one-best']},bySite:{one:{keys:['one-best','one-local']},two:{keys:['two-local']}},duplicateOf:{}} as unknown as GlobalRanking;
+ expect(resultGroups(sites,first,'site').map(group=>group.id)).toEqual(['one','two']);
+ const updated={global:{keys:['two-best','one-best']},bySite:{one:{keys:['one-best','one-local']},two:{keys:['two-best','two-local']}},duplicateOf:{}} as unknown as GlobalRanking;
+ const groups=resultGroups(sites,updated,'site');
+ expect(groups.map(group=>group.id)).toEqual(['two','one']);
+ expect(groups.map(group=>group.offers.map(item=>item.id))).toEqual([
+  ['two-best','two-local','two-alt'],['one-best','one-local','one-alt'],
+ ]);
+ expect(resultGroups(sites,updated,'quality')[0]?.offers.map(item=>item.id)).toEqual(['two-best','one-best']);
+});
+
 it('labels available Terabytez direct links without suggesting an unnecessary Filecrypt unlock',()=>{
  expect(linkDeliveryLabels({links:['https://terabytez.org/abcdefghijkl/Film.rar'],collectors:['https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Link diretti']);
+});
+
+it('labels available Filestore direct links without suggesting an unnecessary Filecrypt unlock',()=>{
+ expect(linkDeliveryLabels({links:['https://filestore.me/abcdefghijkl/Film.rar'],collectors:['https://filecrypt.cc/Container/ABCDEF1234.html'],linksLoaded:true})).toEqual(['Link diretti']);
 });

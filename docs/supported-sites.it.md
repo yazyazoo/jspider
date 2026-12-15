@@ -21,7 +21,7 @@ Origini e capacità configurate provengono da [src/sites/catalog.json](../src/si
 ## Cosa è supportato
 
 - La modalità singola scheda legge il titolo aperto e le edizioni collegate compatibili, confronta i MediaInfo e offre i normali controlli del workflow.
-- La Ricerca globale usa il search interno di ciascun sito. Confronta i candidati tra siti e importa le versioni Terabytez selezionate in JSpider nella stessa scheda browser.
+- La Ricerca globale usa il search interno di ciascun sito. Confronta i candidati tra siti e importa le versioni Filestore/Terabytez selezionate in JSpider nella stessa scheda browser; host e workflow si scelgono dopo l’importazione.
 - Le categorie video includono film, serie TV, documentari, docuserie, programmi TV, animazione, concerti, teatro e sport. Restano esclusi libri, software, giochi e contenuti solo audio.
 - Il ringraziamento è esplicito. Versioni e MediaInfo nascosti possono essere caricati dalla card della ricerca globale; le verifiche Keeplinks/Filecrypt restano assistite.
 - Per le serie, durata e dimensioni riportate descrivono normalmente l’episodio campione del report. Le stagioni identificate vengono confrontate separatamente; quei valori non sono i totali della stagione.

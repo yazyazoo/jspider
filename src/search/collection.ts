@@ -1,6 +1,6 @@
 import type { PageSnapshot, ReleaseVariant } from '../domain/models';
 import { matchesGlobalIdentity } from './identity';
-import { selectArchiveLinks } from '../domain/archive-links';
+import { ARCHIVE_HOSTS, selectArchiveLinks } from '../domain/archive-links';
 import type { ThanksResult } from '../sites/contracts';
 import type { GlobalOffer, GlobalSelection } from './contracts';
 
@@ -13,11 +13,11 @@ export function collectionSnapshot(selection: GlobalSelection): PageSnapshot {
     siteId: 'global-search', siteName: 'Ricerca globale', sourceUrl: selection.offers[0]?.articleUrl ?? '',
     title: selection.query.title, year: selection.query.year, mediaKind: selection.query.mediaKind,
     imdbId: selection.query.imdbId ?? '', supportsThanks: true, thanksMode: 'selection',
-    thanksHint: 'Conferma le versioni: vengono ringraziati soltanto gli articoli selezionati. Sono ammessi solo link Terabytez.',
+    thanksHint: 'Conferma le versioni: vengono ringraziati soltanto gli articoli selezionati. Scegli Filestore e/o Terabytez prima del workflow.',
     variants: selection.offers.map(offer => ({
       ...offer.variant, key: offer.id, articleUrl: offer.articleUrl,
-      links: selectArchiveLinks(offer.variant.links, ['terabytez.org']),
-      ...(offer.host === 'absent' ? { linkError: offer.variant.linkError || 'Terabytez non disponibile: deseleziona questa versione e scegli un’alternativa.' } : {}),
+      links: selectArchiveLinks(offer.variant.links, ARCHIVE_HOSTS),
+      ...(offer.host === 'absent' ? { linkError: offer.variant.linkError || 'Nessun archivio supportato disponibile: deseleziona questa versione e scegli un’alternativa.' } : {}),
     })),
   };
 }
@@ -27,7 +27,7 @@ export function uniqueArchiveOffers(offers: readonly GlobalOffer[]): GlobalOffer
   const seen = new Set<string>();
   const urls = new Set<string>();
   return offers.filter(offer => {
-    const links = selectArchiveLinks(offer.variant.links, ['terabytez.org']).sort();
+    const links = selectArchiveLinks(offer.variant.links, ARCHIVE_HOSTS).sort();
     if (!links.length) return true;
     const signature = JSON.stringify(links);
     if (seen.has(signature)) return false;
@@ -77,10 +77,10 @@ export function mergeArticleResult(selection: GlobalSelection, oldOffers: readon
       snapshot: { title: result.context.title, year: result.context.year, mediaKind: result.context.mediaKind, imdbId: result.context.imdbId,
         ...((result.context.articlePublishedOn ?? old.snapshot.articlePublishedOn)
           ? { articlePublishedOn: result.context.articlePublishedOn ?? old.snapshot.articlePublishedOn } : {}) },
-      variant, host: selectArchiveLinks(variant.links, ['terabytez.org']).length ? 'available' as const
+      variant, host: selectArchiveLinks(variant.links, ARCHIVE_HOSTS).length ? 'available' as const
         : variant.locked || variant.collectors?.length ? 'locked' as const : 'absent' as const,
     }));
-    if (next.every(offer => offer.host === 'absent')) failed.push({ key: old.id, error: 'Terabytez non disponibile nella versione sbloccata.' });
+    if (next.every(offer => offer.host === 'absent')) failed.push({ key: old.id, error: 'Nessun archivio supportato disponibile nella versione sbloccata.' });
     replacements[old.id] = next.map(offer => offer.id);
     updated.push(...next);
   }

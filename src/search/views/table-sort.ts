@@ -1,7 +1,8 @@
-import { terabytezLinkCount } from './link-count';
+import { archiveLinkCount } from './link-count';
 import type { GlobalOffer } from '../contracts';
 import type { GlobalRanking } from '../selection';
 import { equivalentVideoBitrate, totalBitrate, videoBitrate } from '../../domain/video-comparison';
+import { recommendationPosition } from '../presentation';
 export const tableSortFields = { recommendation: 'Proposte automatiche', selected: 'Selezionate', title: 'Nome versione', site: 'Sito', resolution: 'Risoluzione', codec: 'Codec video', hdr: 'HDR', bitDepth: 'Bit depth', videoBitrate: 'Bitrate video', equivalentVideoBitrate: 'Video equivalente AVC', overallBitrate: 'Bitrate totale', totalBytes: 'Dimensione file', videoBytes: 'Dimensione video', duration: 'Durata', audioLanguage: 'Lingua audio', audioCodec: 'Formato audio', audioChannels: 'Canali audio', audioBitrate: 'Bitrate audio', linkCount: 'Numero link', articlePublishedOn: 'Data articolo' } as const;
 export type TableSortField = keyof typeof tableSortFields;
 export interface TableSort {
@@ -12,7 +13,7 @@ export function sortTableOffers(rows: readonly GlobalOffer[], sort: TableSort, r
     const value = (row: GlobalOffer): string | number | null => {
         const t = row.variant.technical, a = t.audio?.[0];
         switch (sort.field) {
-            case 'recommendation': return ranking.global.keys.includes(row.id) ? 0 : ranking.bySite[row.siteId]?.keys.includes(row.id) ? 1 : 2;
+            case 'recommendation': return recommendationPosition(row,ranking);
             case 'selected': return selected.has(row.id) ? 0 : 1;
             case 'title': return row.variant.packageName;
             case 'site': return row.siteName;
@@ -23,7 +24,7 @@ export function sortTableOffers(rows: readonly GlobalOffer[], sort: TableSort, r
             case 'audioCodec': return a?.codec || null;
             case 'audioChannels': return a?.channels ? Number(a.channels) : null;
             case 'audioBitrate': return a?.bitrate ?? null;
-            case 'linkCount': return terabytezLinkCount(row);
+            case 'linkCount': return archiveLinkCount(row);
             case 'articlePublishedOn': return row.snapshot.articlePublishedOn ?? null;
             default: return t[sort.field] ?? null;
         }
