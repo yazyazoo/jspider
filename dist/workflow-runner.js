@@ -6107,6 +6107,30 @@ var QuickWorkflowLogStore = class {
       this.mirror(document2);
     });
   }
+  recordFollowRegistration(runId, request2, response) {
+    return this.serialize(async () => {
+      const current = this.runs.get(runId) ?? (this.latestRunId === runId ? await this.readDirect() : null);
+      if (!current || current.runId !== runId) return;
+      const timestamp2 = this.now();
+      const document2 = {
+        ...current,
+        updatedAt: timestamp2,
+        followRegistration: serializable({
+          recordedAt: timestamp2,
+          request: request2,
+          response
+        })
+      };
+      this.runs.set(runId, document2);
+      if (this.latestRunId === runId) {
+        try {
+          await this.storage.set({ [STORAGE_KEY2]: document2 });
+        } catch {
+        }
+      }
+      this.mirror(document2);
+    });
+  }
   async read() {
     await this.operations;
     return this.readDirect();
@@ -6386,6 +6410,12 @@ async function handle(message, sender) {
         document2,
         new TcsFollowClient(settings2.tcsFollowBaseUrl, settings2.tcsFollowToken)
       );
+      if (logRunId) {
+        try {
+          await quickWorkflowLog.recordFollowRegistration(logRunId, document2, followRegistration);
+        } catch {
+        }
+      }
       return { ...result2, followRegistration };
     } catch (reason) {
       if (!pipelineStarted) {

@@ -50,6 +50,37 @@ describe('QuickWorkflowLogStore', () => {
     expect(written[0]?.followRun?.progress.processedAt).toBeNull();
   });
 
+  it('stores the complete TCS Follow registration request and response', async () => {
+    const store = new QuickWorkflowLogStore(memoryStorage(),
+      () => '2026-12-15T10:00:00.000Z', () => 'run-follow');
+    const runId = await store.start('Show_S02', sourceUrl);
+    await store.recordFollowRegistration(runId, {
+      schemaVersion: 1, tmdbId: 12345, seasonNumber: 2, title: 'Show', collaborator: '@tester',
+      rootWorkflowId: '8247698', submittedEpisodes: [1], selectedQualities: ['1080p'],
+      hosts: ['terabytez.org'], versions: [{
+        quality: '1080p', packageName: 'Show S02 1080p', siteId: 'hditaliabits',
+        sourceVariantKey: 'hditaliabits:595705:s02:1080p',
+        articleUrl: 'https://hditaliabits.online/595705-show.html',
+        landingUrl: 'https://hditaliabits.online/595705-show.html',
+        deliveryPath: {type: 'direct', entryUrl: 'https://hditaliabits.online/595705-show.html',
+          lastUnlockedUrl: 'https://hditaliabits.online/595705-show.html'},
+      }], rarLinks: ['https://terabytez.org/a/show.S02E01.part1.rar'],
+      startedAt: '2026-12-15T09:59:59.000Z',
+    }, {rootWorkflowId: '8247698', created: true, followEnabled: true,
+      status: 'active', lastError: null});
+
+    expect(await store.read()).toMatchObject({followRegistration: {
+      recordedAt: '2026-12-15T10:00:00.000Z',
+      request: {
+        rootWorkflowId: '8247698', tmdbId: 12345, seasonNumber: 2, submittedEpisodes: [1],
+        versions: [{sourceVariantKey: 'hditaliabits:595705:s02:1080p',
+          deliveryPath: {type: 'direct'}}],
+      },
+      response: {rootWorkflowId: '8247698', created: true, followEnabled: true,
+        status: 'active', lastError: null},
+    }});
+  });
+
 
   it('persists the source URL in normal file and storage logs', async () => {
     const written: unknown[] = [];

@@ -334,6 +334,10 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         document,
         new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
       );
+      if (logRunId) {
+        try { await quickWorkflowLog.recordFollowRegistration(logRunId, document, followRegistration); }
+        catch { /* Diagnostics must never replace a successful Follow registration. */ }
+      }
       return { ...result, followRegistration };
     } catch (reason) {
       if (!pipelineStarted) {

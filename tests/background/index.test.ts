@@ -176,7 +176,6 @@ describe('background Quick Workflow log actions', () => {
   });
 
   it('registers a remote Follow once after Start', async () => {
-    failLogSet = true;
     const paths: string[] = [];
     let followRegistration: Record<string, unknown> | undefined;
     vi.mocked(fetch).mockImplementation(async request => {
@@ -207,6 +206,24 @@ describe('background Quick Workflow log actions', () => {
     expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(1);
     expect(paths.filter(path=>path.endsWith('/api/follow/follows'))).toHaveLength(1);
     expect(followRegistration).toMatchObject({submittedEpisodes:[1]});
+    expect(values['jspider.quickWorkflowLog']).toMatchObject({
+      workflowName: 'Show_S02',
+      followRegistration: {
+        request: {
+          rootWorkflowId: 'workflow-1', tmdbId: 12345, seasonNumber: 2,
+          submittedEpisodes: [1], selectedQualities: ['1080p'], hosts: ['terabytez.org'],
+          versions: [{siteId: 'titanhd', sourceVariantKey: '1080p',
+            articleUrl: 'https://titanhd.space/catalogo/11218',
+            landingUrl: 'https://titanhd.space/catalogo/11218',
+            deliveryPath: {type: 'direct', entryUrl: 'https://titanhd.space/catalogo/11218',
+              lastUnlockedUrl: 'https://titanhd.space/catalogo/11218'}}],
+          rarLinks: ['https://terabytez.org/a/show.S02E01.part1.rar'],
+          startedAt: '2026-12-05T12:00:00.000Z',
+        },
+        response: {rootWorkflowId: 'workflow-1', created: true,
+          followEnabled: true, status: 'active', lastError: null},
+      },
+    });
   });
 
   it('surfaces a TCS registration error without retrying it', async () => {

@@ -1,6 +1,7 @@
 import { advanceFollowRunLog, type FollowRunLog } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import type { QuickWorkflowLogEvent } from '../domain/taskflow-pipeline';
+import type { TcsFollowRegistration } from '../domain/tcs-follow-registration';
 import { createWorkflowLogFilename } from './log-directory';
 import {
   createFollowLogFilename,
@@ -24,6 +25,17 @@ export interface QuickWorkflowLogDocument {
   sources?: Array<{ key: string; siteId: string; articleUrl: string; sourceVariantKey: string }>;
   follow?: FollowSeasonLogContext;
   followRun?: FollowRunLog;
+  followRegistration?: {
+    recordedAt: string;
+    request: TcsFollowRegistration;
+    response: {
+      rootWorkflowId: string;
+      created: boolean;
+      followEnabled: boolean;
+      status: string;
+      lastError: { phase: string; detail: string } | null;
+    };
+  };
   fileName: string;
   startedAt: string;
   updatedAt: string;
@@ -176,6 +188,32 @@ export class QuickWorkflowLogStore {
       };
       this.runs.set(targetRunId, document);
       if (this.latestRunId === targetRunId) {
+        try { await this.storage.set({ [STORAGE_KEY]: document }); }
+        catch { /* File history remains available independently. */ }
+      }
+      this.mirror(document);
+    });
+  }
+
+  recordFollowRegistration(
+    runId: string,
+    request: TcsFollowRegistration,
+    response: NonNullable<QuickWorkflowLogDocument['followRegistration']>['response'],
+  ): Promise<void> {
+    return this.serialize(async () => {
+      const current = this.runs.get(runId)
+        ?? (this.latestRunId === runId ? await this.readDirect() : null);
+      if (!current || current.runId !== runId) return;
+      const timestamp = this.now();
+      const document: QuickWorkflowLogDocument = {
+        ...current,
+        updatedAt: timestamp,
+        followRegistration: serializable({
+          recordedAt: timestamp, request, response,
+        }) as NonNullable<QuickWorkflowLogDocument['followRegistration']>,
+      };
+      this.runs.set(runId, document);
+      if (this.latestRunId === runId) {
         try { await this.storage.set({ [STORAGE_KEY]: document }); }
         catch { /* File history remains available independently. */ }
       }
