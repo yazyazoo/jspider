@@ -52,9 +52,9 @@ describe('TCS Follow source provenance', () => {
         sourceVariantKey: 'hditaliabits:456:1080p',
         quality: '1080p',
         deliveryPath: {
-          type: 'keeplinks',
-          entryUrl: 'https://www.keeplinks.org/p3/a9ps9cd2v242z',
-          lastUnlockedUrl: 'https://www.keeplinks.org/p3/a9ps9cd2v242z#links',
+          type: 'controlc',
+          entryUrl: 'https://controlc.com/a9ps9cd2v242z',
+          lastUnlockedUrl: 'https://controlc.com/a9ps9cd2v242z#links',
         },
       }),
     ]);
@@ -65,19 +65,25 @@ describe('TCS Follow source provenance', () => {
       sourceId: 'be77a15168d76c3c6b43c6ef2dbe3ce7936218b1a5338f28190c7f2144aa62aa',
       versions: [{
         sourceVariantKey: 'hditaliabits:456:1080p',
-        deliveryPaths: [{type: 'keeplinks'}],
+        deliveryPaths: [{type: 'controlc'}],
       }],
     });
   });
 
-  it('accepts recorded delivery paths and rejects invalid qualities and ambiguous versions', async () => {
+  it('accepts public collector paths and rejects CAPTCHA collectors, invalid qualities and ambiguous versions', async () => {
     await expect(createFollowSources([
       selection({deliveryPath: {
-        type: 'filecrypt',
-        entryUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
-        lastUnlockedUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
+        type: 'lficrypt',
+        entryUrl: 'https://lficrypt.org/638BC8E0AE.html',
+        lastUnlockedUrl: 'https://lficrypt.org/638BC8E0AE.html',
       }}),
-    ])).resolves.toMatchObject([{versions:[{deliveryPaths:[{type:'filecrypt'}]}]}]);
+    ])).resolves.toMatchObject([{versions:[{deliveryPaths:[{type:'lficrypt'}]}]}]);
+    await expect(createFollowSources([
+      selection({deliveryPath: {
+        type: 'filecrypt', entryUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
+        lastUnlockedUrl: 'https://filecrypt.cc/Container/638BC8E0AE.html',
+      } as never}),
+    ])).rejects.toThrow(/consegna/i);
     await expect(createFollowSources([
       selection({quality: '720p' as '1080p'}),
     ])).rejects.toThrow(/Qualità/);

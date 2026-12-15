@@ -8,6 +8,7 @@ import { QuickWorkflowRetry } from './quick-workflow-retry';
 import { CollectorUnlockController } from './collector-unlock';
 import { renderLinkAvailability } from './link-availability';
 import { normalizeInteractiveCollectorUrl } from '../collectors/registry';
+import { normalizeLfiCryptUrl } from '../sites/laforestaincantata/lficrypt';
 import {
   normalizeWorkflowName,
   requireQuickWorkflowPreset,
@@ -414,6 +415,9 @@ async function followSourceSelections(variants: ReleaseVariant[]): Promise<Follo
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
     const deliveryPath = resolvedPaths[variant.key] ?? (() => {
       const articleUrl = snapshot!.sourceUrl;
+      const lficrypt = variant.collectors?.map(normalizeLfiCryptUrl)
+        .find((url): url is string => url !== null);
+      if (lficrypt) return {type:'lficrypt' as const,entryUrl:lficrypt,lastUnlockedUrl:lficrypt};
       if (!selectedHosts().every(host => selectArchiveLinks(variant.links,[host]).length > 0)) {
         throw new Error('Percorso di consegna Follow non risolto.');
       }

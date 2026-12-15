@@ -16,9 +16,9 @@ const draft: TcsFollowRegistrationDraft = {
   }, {
     sourceId: 'source-fhd', siteId: 'hditaliabits', articleUrl: 'https://hditaliabits.online/show',
     versions: [{sourceVariantKey: 'fhd', deliveryPaths: [{
-      type: 'keeplinks' as const,
-      entryUrl: 'https://keeplinks.org/p/one',
-      lastUnlockedUrl: 'https://keeplinks.org/unlocked/one',
+      type: 'controlc' as const,
+      entryUrl: 'https://controlc.com/one',
+      lastUnlockedUrl: 'https://controlc.com/one',
     }]}],
   }],
   selection: {
@@ -54,9 +54,9 @@ describe('simple TCS Follow registration', () => {
           deliveryPath: {type: 'direct', entryUrl: 'https://titanhd.space/show',
             lastUnlockedUrl: 'https://titanhd.space/show'}},
         {quality: '1080p', packageName: 'Serie S01 FHD', siteId: 'hditaliabits', sourceVariantKey: 'fhd',
-          articleUrl: 'https://hditaliabits.online/show', landingUrl: 'https://keeplinks.org/unlocked/one',
-          deliveryPath: {type: 'keeplinks', entryUrl: 'https://keeplinks.org/p/one',
-            lastUnlockedUrl: 'https://keeplinks.org/unlocked/one'}},
+          articleUrl: 'https://hditaliabits.online/show', landingUrl: 'https://controlc.com/one',
+          deliveryPath: {type: 'controlc', entryUrl: 'https://controlc.com/one',
+            lastUnlockedUrl: 'https://controlc.com/one'}},
       ],
       rarLinks: ['https://terabytez.org/show/e01.part1.rar'],
       startedAt: '2026-12-05T12:00:01.000Z',

@@ -1,5 +1,5 @@
 export type FollowQuality = '1080p' | '2160p';
-export type FollowDeliveryType = 'direct' | 'keeplinks' | 'filecrypt';
+export type FollowDeliveryType = 'direct' | 'lficrypt' | 'controlc';
 
 export interface FollowDeliveryPath {
   type: FollowDeliveryType;
@@ -47,6 +47,9 @@ async function sourceIdentity(siteId: string, articleUrl: string): Promise<strin
 }
 
 function normalizedPath(path: FollowDeliveryPath, articleUrl: string): FollowDeliveryPath {
+  if (!['direct', 'lficrypt', 'controlc'].includes(path.type)) {
+    throw new Error('Percorso di consegna Follow non supportato.');
+  }
   const result = {
     type: path.type,
     entryUrl: normalizeFollowSourceUrl(path.entryUrl),

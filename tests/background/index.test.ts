@@ -86,7 +86,7 @@ describe('background Quick Workflow log actions', () => {
   it('returns authoritative per-article Follow sources for a global collection', async () => {
     const technical=(resolution:number)=>({resolution,codec:'HEVC',bitDepth:10,videoBitrate:1,overallBitrate:2,videoBytes:3,totalBytes:4,duration:5,width:resolution===2160?3840:1920,height:resolution,fps:24,hdr:'',bitrateEstimated:false});
     const variants=[
-      {key:'opaque-4k',packageName:'4K',password:'',links:['https://terabytez.org/aaaaaaaaaaaa/e5.rar'],linksLoaded:true,season:2,technical:technical(2160)},
+      {key:'opaque-4k',packageName:'4K',password:'',links:['https://terabytez.org/aaaaaaaaaaaa/e5.rar'],collectors:['https://lficrypt.org/A2F675AE7C.html'],linksLoaded:true,season:2,technical:technical(2160)},
       {key:'opaque-1080',packageName:'1080',password:'',links:['https://terabytez.org/bbbbbbbbbbbb/e5.rar'],linksLoaded:true,season:2,technical:technical(1080)},
     ];
     values['jspider.collection.collection-1']={id:'collection-1',query:{title:'Series',year:'2025',mediaKind:'tv',season:2,profile:'4k1080',limitMbps:0},offers:[
@@ -94,10 +94,10 @@ describe('background Quick Workflow log actions', () => {
       {id:'opaque-1080',siteId:'site-b',siteName:'B',articleUrl:'https://b.example/show',sourceKey:'release-b',snapshot:{title:'Series',year:'2025',mediaKind:'tv',imdbId:''},variant:{...variants[1],key:'release-b'},host:'locked'},
     ]};
     await expect(send('taskflow.follow.sources',{collectionId:'collection-1',variants,resolvedPaths:{
-      'opaque-1080':{type:'keeplinks',entryUrl:'https://keeplinks.org/p/one',lastUnlockedUrl:'https://keeplinks.org/p/unlocked'},
+      'opaque-1080':{type:'controlc',entryUrl:'https://controlc.com/one',lastUnlockedUrl:'https://controlc.com/one'},
     }})).resolves.toMatchObject({ok:true,data:[
-      {key:'opaque-4k',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'release-a',quality:'2160p',deliveryPath:{type:'direct'}},
-      {key:'opaque-1080',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'release-b',quality:'1080p',deliveryPath:{type:'keeplinks'}},
+      {key:'opaque-4k',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'release-a',quality:'2160p',deliveryPath:{type:'lficrypt',entryUrl:'https://lficrypt.org/A2F675AE7C.html'}},
+      {key:'opaque-1080',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'release-b',quality:'1080p',deliveryPath:{type:'controlc'}},
     ]});
   });
 

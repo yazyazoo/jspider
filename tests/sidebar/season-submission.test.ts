@@ -33,7 +33,7 @@ beforeEach(async()=>{
   const {CollectorUnlockController}=await import('../../src/sidebar/collector-unlock');
   vi.spyOn(CollectorUnlockController.prototype,'resolvedDeliveryPath').mockImplementation((_identity,_key,submittedLinks)=>
    submittedLinks.some(link=>new URL(link).hostname==='terabytez.org')
-    ?{type:'keeplinks',entryUrl:'https://keeplinks.example/container',lastUnlockedUrl:'https://keeplinks.example/landing'}:null);
+    ?{type:'controlc',entryUrl:'https://controlc.com/container',lastUnlockedUrl:'https://controlc.com/container'}:null);
  }
  await import('../../src/sidebar/index');
  await vi.waitFor(()=>expect(document.querySelectorAll('#versions input:checked')).toHaveLength(4));

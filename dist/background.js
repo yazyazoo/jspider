@@ -3826,6 +3826,7 @@ function mergeArticleResult(selection, oldOffers, result2) {
 
 // src/search/collection-background.ts
 init_archive_links();
+init_lficrypt();
 var prefix = "jspider.collection.";
 var pending2 = /* @__PURE__ */ new Map();
 async function save(selection) {
@@ -3844,7 +3845,8 @@ function collectionFollowSelections(collection, variants, resolvedPaths) {
     if (resolution !== 1080 && resolution !== 2160) throw new Error("Qualit\xE0 Follow non valida.");
     const articleUrl = offer.articleUrl;
     const resolvedPath = resolvedPaths.get(variant.key);
-    if (!resolvedPath && offer.host !== "available") {
+    const lficrypt = variant.collectors?.map(normalizeLfiCryptUrl).find((url) => url !== null);
+    if (!resolvedPath && !lficrypt && offer.host !== "available") {
       throw new Error("Percorso di consegna Follow non risolto: sblocca il contenitore selezionato.");
     }
     return {
@@ -3853,11 +3855,7 @@ function collectionFollowSelections(collection, variants, resolvedPaths) {
       articleUrl,
       sourceVariantKey: offer.sourceKey,
       quality: `${resolution}p`,
-      deliveryPath: resolvedPath ?? {
-        type: "direct",
-        entryUrl: articleUrl,
-        lastUnlockedUrl: articleUrl
-      }
+      deliveryPath: resolvedPath ?? (lficrypt ? { type: "lficrypt", entryUrl: lficrypt, lastUnlockedUrl: lficrypt } : { type: "direct", entryUrl: articleUrl, lastUnlockedUrl: articleUrl })
     };
   });
 }
@@ -6359,7 +6357,7 @@ async function handle(message, sender) {
     if (typeof message.collectionId !== "string" || !Array.isArray(message.variants) || !isRecord8(message.resolvedPaths)) throw new Error("Provenienza globale Follow non valida.");
     const resolved = /* @__PURE__ */ new Map();
     for (const [key, value] of Object.entries(message.resolvedPaths)) {
-      if (isRecord8(value) && ["direct", "keeplinks", "filecrypt"].includes(String(value.type)) && typeof value.entryUrl === "string" && typeof value.lastUnlockedUrl === "string") {
+      if (isRecord8(value) && ["direct", "lficrypt", "controlc"].includes(String(value.type)) && typeof value.entryUrl === "string" && typeof value.lastUnlockedUrl === "string") {
         resolved.set(key, value);
       }
     }

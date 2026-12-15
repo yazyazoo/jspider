@@ -46,9 +46,6 @@ export class CollectorUnlockController {
     const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url): url is string => url !== null));
     const result = [...this.completed.values()].find(candidate => candidate.identity === identity
       && candidate.variantKey === variantKey && candidate.links.some(link => submitted.has(link)));
-    if (result?.provider === 'controlc') {
-      throw new Error('ControlC non è ancora supportato da TCS Follow remoto.');
-    }
     return result ? {...result.path} : null;
   }
 
@@ -78,13 +75,11 @@ export class CollectorUnlockController {
         if (typeof result.entryUrl !== 'string' || typeof result.lastUnlockedUrl !== 'string') {
           throw new Error('Risposta del contenitore senza provenienza riutilizzabile.');
         }
-        const path: FollowDeliveryPath = entry.provider === 'controlc'
-          ? {type: 'direct', entryUrl: normalizeFollowSourceUrl(entry.identity), lastUnlockedUrl: normalizeFollowSourceUrl(entry.identity)}
-          : {
+        const path: FollowDeliveryPath = {
             type: entry.provider,
             entryUrl: normalizeFollowSourceUrl(result.entryUrl),
             lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
-          };
+          } as FollowDeliveryPath;
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
         this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);

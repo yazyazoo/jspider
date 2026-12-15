@@ -49,7 +49,7 @@ describe('remote Follow preparation', () => {
       metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
       variants:[variant('four',2160),variant('full',1080)], hosts:['terabytez.org'],
       selections:[
-        {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'keeplinks',entryUrl:'https://keeplinks.org/p/one',lastUnlockedUrl:'https://keeplinks.org/p/unlocked'}},
+        {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'lficrypt',entryUrl:'https://lficrypt.org/ABC123.html',lastUnlockedUrl:'https://lficrypt.org/ABC123.html'}},
         {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
       ],
     });
@@ -58,12 +58,12 @@ describe('remote Follow preparation', () => {
     expect(result).not.toHaveProperty('follow');
   });
 
-  it('preserves a filecrypt delivery path without a remote discovery call', async () => {
+  it('preserves a ControlC delivery path without a remote discovery call', async () => {
     await expect(buildRemoteFollowPreparation({
       metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',season:2,
       variants:[variant('full',1080)],hosts:['terabytez.org'],
-      selections:[{key:'full',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'full',quality:'1080p',deliveryPath:{type:'filecrypt',entryUrl:'https://filecrypt.cc/Container/A.html',lastUnlockedUrl:'https://filecrypt.cc/Container/B.html'}}],
-    })).resolves.toMatchObject({sources:[{versions:[{deliveryPaths:[{type:'filecrypt'}]}]}]});
+      selections:[{key:'full',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'full',quality:'1080p',deliveryPath:{type:'controlc',entryUrl:'https://controlc.com/abcdef',lastUnlockedUrl:'https://controlc.com/abcdef'}}],
+    })).resolves.toMatchObject({sources:[{versions:[{deliveryPaths:[{type:'controlc'}]}]}]});
   });
 
   it('rejects duplicate package names before the first workflow is created', async () => {

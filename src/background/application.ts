@@ -202,7 +202,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       || !isRecord(message.resolvedPaths)) throw new Error('Provenienza globale Follow non valida.');
     const resolved = new Map<string, FollowDeliveryPath>();
     for (const [key, value] of Object.entries(message.resolvedPaths)) {
-      if (isRecord(value) && ['direct','keeplinks','filecrypt'].includes(String(value.type))
+      if (isRecord(value) && ['direct','lficrypt','controlc'].includes(String(value.type))
         && typeof value.entryUrl === 'string' && typeof value.lastUnlockedUrl === 'string') {
         resolved.set(key, value as unknown as FollowDeliveryPath);
       }

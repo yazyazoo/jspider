@@ -515,6 +515,9 @@ async function sourceIdentity(siteId, articleUrl) {
   return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 function normalizedPath(path, articleUrl) {
+  if (!["direct", "lficrypt", "controlc"].includes(path.type)) {
+    throw new Error("Percorso di consegna Follow non supportato.");
+  }
   const result = {
     type: path.type,
     entryUrl: normalizeFollowSourceUrl(path.entryUrl),
@@ -600,9 +603,6 @@ var CollectorUnlockController = class {
   resolvedDeliveryPath(identity, variantKey, submittedLinks) {
     const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url) => url !== null));
     const result = [...this.completed.values()].find((candidate) => candidate.identity === identity && candidate.variantKey === variantKey && candidate.links.some((link) => submitted.has(link)));
-    if (result?.provider === "controlc") {
-      throw new Error("ControlC non \xE8 ancora supportato da TCS Follow remoto.");
-    }
     return result ? { ...result.path } : null;
   }
   async run(entry, action) {
@@ -632,7 +632,7 @@ var CollectorUnlockController = class {
         if (typeof result.entryUrl !== "string" || typeof result.lastUnlockedUrl !== "string") {
           throw new Error("Risposta del contenitore senza provenienza riutilizzabile.");
         }
-        const path = entry.provider === "controlc" ? { type: "direct", entryUrl: normalizeFollowSourceUrl(entry.identity), lastUnlockedUrl: normalizeFollowSourceUrl(entry.identity) } : {
+        const path = {
           type: entry.provider,
           entryUrl: normalizeFollowSourceUrl(result.entryUrl),
           lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl)
@@ -807,6 +807,18 @@ function renderLinkAvailability(document2, links) {
   node.className = "version-links small";
   node.textContent = "Link gi\xE0 disponibili \xB7 " + counts.join(" \xB7 ");
   return node;
+}
+
+// src/sites/laforestaincantata/lficrypt.ts
+function normalizeLfiCryptUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !["lficrypt.org", "www.lficrypt.org"].includes(url.hostname) || url.port || url.username || url.password || !/^\/[a-z0-9]{6,32}\.html$/i.test(url.pathname) || url.search) return null;
+    return `https://lficrypt.org${url.pathname}`;
+  } catch {
+    return null;
+  }
 }
 
 // src/domain/taskflow-contract.ts
@@ -2584,6 +2596,8 @@ async function followSourceSelections(variants) {
     if (resolution !== 1080 && resolution !== 2160) throw new Error("Qualit\xE0 Follow non valida.");
     const deliveryPath = resolvedPaths[variant.key] ?? (() => {
       const articleUrl = snapshot.sourceUrl;
+      const lficrypt = variant.collectors?.map(normalizeLfiCryptUrl).find((url) => url !== null);
+      if (lficrypt) return { type: "lficrypt", entryUrl: lficrypt, lastUnlockedUrl: lficrypt };
       if (!selectedHosts().every((host) => selectArchiveLinks(variant.links, [host]).length > 0)) {
         throw new Error("Percorso di consegna Follow non risolto.");
       }

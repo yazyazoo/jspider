@@ -33,7 +33,7 @@ export interface TcsFollowRegistration {
     sourceVariantKey: string;
     articleUrl: string;
     landingUrl: string;
-    deliveryPath: {type: 'direct' | 'keeplinks' | 'filecrypt'; entryUrl: string; lastUnlockedUrl: string};
+    deliveryPath: {type: 'direct' | 'lficrypt' | 'controlc'; entryUrl: string; lastUnlockedUrl: string};
   }>;
   rarLinks: string[];
   startedAt: string;

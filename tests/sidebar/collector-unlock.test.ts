@@ -30,14 +30,14 @@ describe('manual collector controls', () => {
       'controlc',
       container,
       ['https://filestore.me/abcdefghijkl'],
-      {type:'direct',entryUrl:article,lastUnlockedUrl:article},
+      {type:'controlc',entryUrl:container,lastUnlockedUrl:container},
     ));
     expect(request).toHaveBeenCalledWith('controlc.prepare',{url:container});
-    expect(() => controller.resolvedDeliveryPath(
+    expect(controller.resolvedDeliveryPath(
       article,
       'controlc',
       ['https://filestore.me/abcdefghijkl'],
-    )).toThrow('ControlC non è ancora supportato da TCS Follow remoto.');
+    )).toEqual({type:'controlc',entryUrl:container,lastUnlockedUrl:container});
   });
 
   it('rendering candidates never starts requests and an unselected version cannot unlock', () => {

@@ -8,6 +8,7 @@ import { collectionSnapshot, invalidateOffers, mergeArticleResult, uniqueArchive
 import { cancelGlobalSearch, getGlobalSearch } from './background';
 import { withSiteTab } from './browser-transport';
 import { ARCHIVE_HOSTS, selectArchiveLinks, type ArchiveHost } from '../domain/archive-links';
+import { normalizeLfiCryptUrl } from '../sites/laforestaincantata/lficrypt';
 
 const prefix = 'jspider.collection.';
 const pending = new Map<string, Promise<unknown>>();
@@ -31,7 +32,8 @@ export function collectionFollowSelections(
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
     const articleUrl = offer.articleUrl;
     const resolvedPath = resolvedPaths.get(variant.key);
-    if (!resolvedPath && offer.host !== 'available') {
+    const lficrypt = variant.collectors?.map(normalizeLfiCryptUrl).find((url): url is string => url !== null);
+    if (!resolvedPath && !lficrypt && offer.host !== 'available') {
       throw new Error('Percorso di consegna Follow non risolto: sblocca il contenitore selezionato.');
     }
     return {
@@ -40,9 +42,9 @@ export function collectionFollowSelections(
       articleUrl,
       sourceVariantKey: offer.sourceKey,
       quality: `${resolution}p` as const,
-      deliveryPath: resolvedPath ?? {
-        type: 'direct', entryUrl: articleUrl, lastUnlockedUrl: articleUrl,
-      },
+      deliveryPath: resolvedPath ?? (lficrypt
+        ? {type: 'lficrypt', entryUrl: lficrypt, lastUnlockedUrl: lficrypt}
+        : {type: 'direct', entryUrl: articleUrl, lastUnlockedUrl: articleUrl}),
     };
   });
 }
