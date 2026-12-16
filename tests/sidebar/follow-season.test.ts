@@ -47,7 +47,9 @@ describe('remote Follow preparation', () => {
   it('builds one canonical payload from two article sources and preserves their delivery paths', async () => {
     const result = await buildRemoteFollowPreparation({
       metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', year:2026, season:2,
-      variants:[variant('four',2160),variant('full',1080)], hosts:['terabytez.org'],
+      variants:[variant('four',2160),{
+        ...variant('full',1080), technical: {...technical(1080), codec: 'AVC'},
+      }], hosts:['terabytez.org'],
       selections:[
         {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'lficrypt',entryUrl:'https://lficrypt.org/ABC123.html',lastUnlockedUrl:'https://lficrypt.org/ABC123.html'}},
         {key:'full',siteId:'site-b',articleUrl:'https://b.example/show',sourceVariantKey:'b-1080',quality:'1080p',deliveryPath:{type:'direct',entryUrl:'https://b.example/show',lastUnlockedUrl:'https://b.example/show'}},
@@ -55,6 +57,7 @@ describe('remote Follow preparation', () => {
     });
     expect(result.sources).toHaveLength(2);
     expect(result.selection.versions.map(item=>[item.quality,item.sourceVariantKey])).toEqual([['2160p','a-4k'],['1080p','b-1080']]);
+    expect(result.selection.versions.map(item=>item.videoCodec)).toEqual(['HEVC/H.265','AVC/H.264']);
     expect(result).not.toHaveProperty('follow');
   });
 

@@ -5,6 +5,7 @@ export interface TcsFollowSelectionVersion {
   sourceId: string;
   sourceVariantKey: string;
   quality: '1080p' | '2160p';
+  videoCodec: 'AVC/H.264' | 'HEVC/H.265';
   packageName: string;
 }
 
@@ -29,6 +30,7 @@ export interface TcsFollowRegistration {
   hosts: string[];
   versions: Array<{
     quality: '1080p' | '2160p';
+    videoCodec: 'AVC/H.264' | 'HEVC/H.265';
     packageName: string;
     siteId: string;
     sourceVariantKey: string;
@@ -68,6 +70,7 @@ export function buildTcsFollowRegistration({
     }
     return {
       quality: selection.quality,
+      videoCodec: selection.videoCodec,
       packageName: required(selection.packageName, 'Package Follow'),
       siteId: required(source.siteId, 'Sito Follow'),
       sourceVariantKey: required(selection.sourceVariantKey, 'Versione Follow'),

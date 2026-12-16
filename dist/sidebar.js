@@ -2275,11 +2275,15 @@ async function buildRemoteFollowPreparation(input2) {
     if (!source) throw new Error("Provenienza Follow non coerente.");
     const packageName = variant.packageName.trim();
     if (!packageName) throw new Error("Nome package Follow mancante.");
+    const codec = variant.technical.codec.toLowerCase();
+    const videoCodec = codec.includes("hevc") || codec.includes("h.265") || codec.includes("h265") || codec.includes("x265") ? "HEVC/H.265" : codec.includes("avc") || codec.includes("h.264") || codec.includes("h264") || codec.includes("x264") ? "AVC/H.264" : null;
+    if (!videoCodec) throw new Error("Codec video Follow non supportato.");
     return {
       key: variant.key,
       sourceId: source.sourceId,
       sourceVariantKey: selection.sourceVariantKey,
       quality: selection.quality,
+      videoCodec,
       packageName,
       technical: {
         resolution: variant.technical.resolution,

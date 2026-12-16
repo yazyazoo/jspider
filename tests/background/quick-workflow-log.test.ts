@@ -59,6 +59,7 @@ describe('QuickWorkflowLogStore', () => {
       collaborator: '@tester',
       rootWorkflowId: '8247698', submittedEpisodes: [1], selectedQualities: ['1080p'],
       hosts: ['terabytez.org'], versions: [{
+        videoCodec: 'HEVC/H.265',
         quality: '1080p', packageName: 'Show S02 1080p', siteId: 'hditaliabits',
         sourceVariantKey: 'hditaliabits:595705:s02:1080p',
         articleUrl: 'https://hditaliabits.online/595705-show.html',

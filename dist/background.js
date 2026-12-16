@@ -5307,6 +5307,7 @@ function buildTcsFollowRegistration({
     }
     return {
       quality: selection.quality,
+      videoCodec: selection.videoCodec,
       packageName: required(selection.packageName, "Package Follow"),
       siteId: required(source.siteId, "Sito Follow"),
       sourceVariantKey: required(selection.sourceVariantKey, "Versione Follow"),

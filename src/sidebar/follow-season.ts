@@ -78,6 +78,7 @@ export interface RemoteFollowPreparation {
       sourceId: string;
       sourceVariantKey: string;
       quality: '1080p' | '2160p';
+      videoCodec: 'AVC/H.264' | 'HEVC/H.265';
       packageName: string;
       technical: {resolution: number; codec: string; hdr: string};
     }>;
@@ -99,11 +100,19 @@ export async function buildRemoteFollowPreparation(
     if (!source) throw new Error('Provenienza Follow non coerente.');
     const packageName = variant.packageName.trim();
     if (!packageName) throw new Error('Nome package Follow mancante.');
+    const codec = variant.technical.codec.toLowerCase();
+    const videoCodec = codec.includes('hevc') || codec.includes('h.265') || codec.includes('h265') || codec.includes('x265')
+      ? 'HEVC/H.265' as const
+      : codec.includes('avc') || codec.includes('h.264') || codec.includes('h264') || codec.includes('x264')
+        ? 'AVC/H.264' as const
+        : null;
+    if (!videoCodec) throw new Error('Codec video Follow non supportato.');
     return {
       key: variant.key,
       sourceId: source.sourceId,
       sourceVariantKey: selection.sourceVariantKey,
       quality: selection.quality,
+      videoCodec,
       packageName,
       technical: {
         resolution: variant.technical.resolution!,
