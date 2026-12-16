@@ -2294,7 +2294,7 @@ async function buildRemoteFollowPreparation(input2) {
   return {
     sources,
     selection: { hosts: [...input2.hosts], versions },
-    show: { tmdbId: input2.metadata.id, title: input2.title.trim(), season: input2.season }
+    show: { tmdbId: input2.metadata.id, title: input2.title.trim(), year: input2.year, season: input2.season }
   };
 }
 
@@ -2629,9 +2629,11 @@ async function refreshFollowPreparation() {
     const validatedMetadata = metadata?.mode === "validated" ? metadata : null;
     if (!validatedMetadata) throw new Error("Metadati TCS Follow non disponibili.");
     const variants = selectedVariants();
+    const candidate = candidates.find((item) => item.id === validatedMetadata.id);
     const result = await buildRemoteFollowPreparation({
       metadata: validatedMetadata,
-      title: candidates.find((candidate) => candidate.id === validatedMetadata.id)?.title ?? input("title").value.trim(),
+      title: candidate?.title ?? input("title").value.trim(),
+      year: Number(candidate?.year ?? input("year").value),
       season: availability.season,
       variants,
       hosts: selectedHosts(),

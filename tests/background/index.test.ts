@@ -356,7 +356,7 @@ function remoteQuickWorkflowData(): Record<string, unknown> {
       links: ['https://terabytez.org/a/show.S02E01.part1.rar'] }],
     hosts: ['terabytez.org'], autodownload: true,
     remoteFollow: {
-      show: { tmdbId: 12345, title: 'Show', season: 2 },
+      show: { tmdbId: 12345, title: 'Show', year: 2026, season: 2 },
       sources: [{ sourceId, siteId: 'titanhd', articleUrl: 'https://titanhd.space/catalogo/11218',
         versions: [{ sourceVariantKey: '1080p', deliveryPaths: [{ type: 'direct',
           entryUrl: 'https://titanhd.space/catalogo/11218',

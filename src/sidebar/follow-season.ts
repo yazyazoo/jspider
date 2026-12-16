@@ -62,6 +62,7 @@ export function resolveFollowSeasonAvailability(
 export interface BuildRemoteFollowPreparationInput {
   metadata: Extract<WorkflowMetadata, {mode: 'validated'}>;
   title: string;
+  year: number;
   season: number;
   variants: readonly ReleaseVariant[];
   hosts: readonly ArchiveHost[];
@@ -81,7 +82,7 @@ export interface RemoteFollowPreparation {
       technical: {resolution: number; codec: string; hdr: string};
     }>;
   };
-  show: {tmdbId: number; title: string; season: number};
+  show: {tmdbId: number; title: string; year: number; season: number};
 }
 
 export async function buildRemoteFollowPreparation(
@@ -117,6 +118,6 @@ export async function buildRemoteFollowPreparation(
   return {
     sources,
     selection: {hosts: [...input.hosts], versions},
-    show: {tmdbId: input.metadata.id, title: input.title.trim(), season: input.season},
+    show: {tmdbId: input.metadata.id, title: input.title.trim(), year: input.year, season: input.season},
   };
 }

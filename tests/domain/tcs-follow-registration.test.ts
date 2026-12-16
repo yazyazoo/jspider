@@ -5,7 +5,7 @@ import {
 } from '../../src/domain/tcs-follow-registration';
 
 const draft: TcsFollowRegistrationDraft = {
-  show: {tmdbId: 328853, title: 'Serie di esempio', season: 1},
+  show: {tmdbId: 328853, title: 'Serie di esempio', year: 2026, season: 1},
   sources: [{
     sourceId: 'source-uhd', siteId: 'titanhd', articleUrl: 'https://titanhd.space/show',
     versions: [{sourceVariantKey: 'uhd', deliveryPaths: [{
@@ -43,6 +43,7 @@ describe('simple TCS Follow registration', () => {
       tmdbId: 328853,
       seasonNumber: 1,
       title: 'Serie di esempio',
+      year: 2026,
       collaborator: '@operator',
       rootWorkflowId: '4469927',
       submittedEpisodes: [1, 2],

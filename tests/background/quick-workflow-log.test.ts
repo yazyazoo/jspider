@@ -55,7 +55,8 @@ describe('QuickWorkflowLogStore', () => {
       () => '2026-12-15T10:00:00.000Z', () => 'run-follow');
     const runId = await store.start('Show_S02', sourceUrl);
     await store.recordFollowRegistration(runId, {
-      schemaVersion: 1, tmdbId: 12345, seasonNumber: 2, title: 'Show', collaborator: '@tester',
+      schemaVersion: 1, tmdbId: 12345, seasonNumber: 2, title: 'Show', year: 2026,
+      collaborator: '@tester',
       rootWorkflowId: '8247698', submittedEpisodes: [1], selectedQualities: ['1080p'],
       hosts: ['terabytez.org'], versions: [{
         quality: '1080p', packageName: 'Show S02 1080p', siteId: 'hditaliabits',

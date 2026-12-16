@@ -46,7 +46,7 @@ describe('remote Follow availability', () => {
 describe('remote Follow preparation', () => {
   it('builds one canonical payload from two article sources and preserves their delivery paths', async () => {
     const result = await buildRemoteFollowPreparation({
-      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', year:2026, season:2,
       variants:[variant('four',2160),variant('full',1080)], hosts:['terabytez.org'],
       selections:[
         {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'lficrypt',entryUrl:'https://lficrypt.org/ABC123.html',lastUnlockedUrl:'https://lficrypt.org/ABC123.html'}},
@@ -60,7 +60,7 @@ describe('remote Follow preparation', () => {
 
   it('preserves a ControlC delivery path without a remote discovery call', async () => {
     await expect(buildRemoteFollowPreparation({
-      metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',season:2,
+      metadata:{mode:'validated',id:1,mediaKind:'tv'},title:'Series',year:2026,season:2,
       variants:[variant('full',1080)],hosts:['terabytez.org'],
       selections:[{key:'full',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'full',quality:'1080p',deliveryPath:{type:'controlc',entryUrl:'https://controlc.com/abcdef',lastUnlockedUrl:'https://controlc.com/abcdef'}}],
     })).resolves.toMatchObject({sources:[{versions:[{deliveryPaths:[{type:'controlc'}]}]}]});
@@ -69,7 +69,7 @@ describe('remote Follow preparation', () => {
   it('rejects duplicate package names before the first workflow is created', async () => {
     const duplicated = variant('four', 2160);
     await expect(buildRemoteFollowPreparation({
-      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', season:2,
+      metadata:{mode:'validated',id:12345,mediaKind:'tv'}, title:'Series', year:2026, season:2,
       variants:[duplicated,{...variant('full',1080),packageName:duplicated.packageName}],hosts:['terabytez.org'],
       selections:[
         {key:'four',siteId:'site-a',articleUrl:'https://a.example/show',sourceVariantKey:'a-4k',quality:'2160p',deliveryPath:{type:'direct',entryUrl:'https://a.example/show',lastUnlockedUrl:'https://a.example/show'}},

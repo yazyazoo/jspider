@@ -9,7 +9,7 @@ export interface TcsFollowSelectionVersion {
 }
 
 export interface TcsFollowRegistrationDraft {
-  show: {tmdbId: number; title: string; season: number};
+  show: {tmdbId: number; title: string; year: number; season: number};
   sources: FollowSource[];
   selection: {hosts: string[]; versions: TcsFollowSelectionVersion[]};
   submittedEpisodes?: number[];
@@ -21,6 +21,7 @@ export interface TcsFollowRegistration {
   tmdbId: number;
   seasonNumber: number;
   title: string;
+  year: number;
   collaborator: string | null;
   rootWorkflowId: string;
   submittedEpisodes?: number[];
@@ -55,6 +56,9 @@ export function buildTcsFollowRegistration({
 }): TcsFollowRegistration {
   const rootWorkflowId = required(workflowId, 'Workflow Follow');
   if (!Number.isFinite(Date.parse(startedAt))) throw new Error('Timestamp Start Follow non valido.');
+  if (!Number.isSafeInteger(draft.show.year) || draft.show.year < 1900 || draft.show.year > 2100) {
+    throw new Error('Anno Follow non valido.');
+  }
   const versions = draft.selection.versions.map(selection => {
     const source = draft.sources.find(item => item.sourceId === selection.sourceId);
     const sourceVersion = source?.versions.find(item => item.sourceVariantKey === selection.sourceVariantKey);
@@ -77,6 +81,7 @@ export function buildTcsFollowRegistration({
     tmdbId: draft.show.tmdbId,
     seasonNumber: draft.show.season,
     title: required(draft.show.title, 'Titolo Follow'),
+    year: draft.show.year,
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
     ...(draft.submittedEpisodes ? {submittedEpisodes: [...draft.submittedEpisodes]} : {}),

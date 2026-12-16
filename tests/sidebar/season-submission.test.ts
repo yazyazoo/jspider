@@ -88,7 +88,7 @@ it('requests the TCS origin and submits remote Follow with all selected first-ru
  const request=sent.find(m=>m.action==='taskflow.quickWorkflow')!;
  expect(request).not.toHaveProperty('follow');
  expect(request.remoteFollow).toMatchObject({
-  show:{tmdbId:1,title:'Series',season:2},
+  show:{tmdbId:1,title:'Series',year:2025,season:2},
   selection:{hosts:['terabytez.org'],versions:[
    {quality:'2160p',packageName:'Series S02 2160'},
    {quality:'1080p',packageName:'Series S02 1080'},

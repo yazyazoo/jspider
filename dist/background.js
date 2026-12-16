@@ -5295,6 +5295,9 @@ function buildTcsFollowRegistration({
 }) {
   const rootWorkflowId = required(workflowId, "Workflow Follow");
   if (!Number.isFinite(Date.parse(startedAt))) throw new Error("Timestamp Start Follow non valido.");
+  if (!Number.isSafeInteger(draft.show.year) || draft.show.year < 1900 || draft.show.year > 2100) {
+    throw new Error("Anno Follow non valido.");
+  }
   const versions = draft.selection.versions.map((selection) => {
     const source = draft.sources.find((item2) => item2.sourceId === selection.sourceId);
     const sourceVersion = source?.versions.find((item2) => item2.sourceVariantKey === selection.sourceVariantKey);
@@ -5317,6 +5320,7 @@ function buildTcsFollowRegistration({
     tmdbId: draft.show.tmdbId,
     seasonNumber: draft.show.season,
     title: required(draft.show.title, "Titolo Follow"),
+    year: draft.show.year,
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
     ...draft.submittedEpisodes ? { submittedEpisodes: [...draft.submittedEpisodes] } : {},
