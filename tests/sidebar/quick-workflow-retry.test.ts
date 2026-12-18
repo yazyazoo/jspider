@@ -13,7 +13,7 @@ beforeEach(async()=>{
  document.documentElement.innerHTML=markup;
  const style=document.createElement('style');style.textContent=stylesheet;document.head.append(style);
  const snapshot={siteId:'titanhd',siteName:'TitanHD',sourceUrl:'https://titanhd.space/catalogo/1',title:'Film',year:'2025',imdbId:'tt1234567',mediaKind:'movie',supportsThanks:false,thanksMode:'validate-selection',variants:[{key:'1080',packageName:'Film 1080p',password:'archive-test',links:['https://terabytez.org/abcdefghijkl/Film.rar'],linksLoaded:true,technical:{...parseTechnicalReport('','1080p HEVC'),resolution:1080,codec:'HEVC',videoBitrate:6e6,overallBitrate:7e6}}]};
- const settings={taskflowBaseUrl:'https://taskflow.example',taskflowToken:'test',tmdbCredential:'test',omdbApiKey:'',mdblistApiKey:'',prowlarrBaseUrl:'',prowlarrApiKey:'',amuleBaseUrl:'',amulePassword:'',embyBaseUrl:'',embyToken:'',logDirectoryConfig:'',configFileLinked:true,protectedExecution:false,taskflowConfigured:true,tmdbConfigured:true,omdbConfigured:false,mdblistConfigured:false,embyConfigured:false};
+ const settings={taskflowBaseUrl:'https://taskflow.example',taskflowToken:'test',tmdbCredential:'test',omdbApiKey:'',mdblistApiKey:'',seerrBaseUrl:'',seerrApiKey:'',prowlarrBaseUrl:'',prowlarrApiKey:'',amuleBaseUrl:'',amulePassword:'',embyBaseUrl:'',embyToken:'',logDirectoryConfig:'',configFileLinked:true,protectedExecution:false,taskflowConfigured:true,tmdbConfigured:true,omdbConfigured:false,mdblistConfigured:false,embyConfigured:false};
  vi.stubGlobal('chrome',{runtime:{getURL:(p:string)=>'chrome-extension://qa/'+p,sendMessage:vi.fn(async(m:Record<string,any>)=>{
   sent.push(structuredClone(m));
   if(m.action==='settings.get')return {ok:true,data:settings};

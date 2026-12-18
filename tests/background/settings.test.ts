@@ -166,6 +166,31 @@ describe('visible extension settings', () => {
     expect(storage[STORAGE_KEY]).toMatchObject({ prowlarrApiKey: '' });
   });
 
+  it('reads and saves Seerr-compatible connection settings without contacting the service', async () => {
+    localConfig = {
+      seerrBaseUrl: 'https://redprimerose-seerr.example',
+      seerrApiKey: 'file-seerr-key',
+      customSetting: 'keep',
+    };
+    expect(await loadSettings()).toMatchObject({
+      seerrBaseUrl: 'https://redprimerose-seerr.example',
+      seerrApiKey: 'file-seerr-key',
+    });
+    expect(await settingsSummary()).toMatchObject({
+      seerrBaseUrl: 'https://redprimerose-seerr.example',
+      seerrApiKey: 'file-seerr-key',
+    });
+    await updateSettings({
+      seerrBaseUrl: '  https://new-seerr.example/  ',
+      seerrApiKey: '  new-seerr-key  ',
+    });
+    expect(localConfig).toMatchObject({
+      seerrBaseUrl: 'https://new-seerr.example/',
+      seerrApiKey: 'new-seerr-key',
+      customSetting: 'keep',
+    });
+  });
+
   it('does not report or store a Prowlarr edit when writing the file fails', async () => {
     localConfig = { prowlarrBaseUrl: 'https://original.example', prowlarrApiKey: 'original' };
     await loadSettings();
@@ -210,6 +235,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -243,6 +270,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -256,6 +285,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.local',
       taskflowToken: 'local-taskflow',
       tmdbCredential: 'local-tmdb',
@@ -303,6 +334,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
       tmdbCredential: 'tmdb-secret',
@@ -337,6 +370,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
@@ -394,6 +429,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',
       tmdbCredential: '',
@@ -407,6 +444,8 @@ describe('visible extension settings', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',

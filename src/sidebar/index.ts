@@ -304,6 +304,8 @@ function settingsFields(): SettingsFields {
     amulePassword: input('amule-password'),
     prowlarrBaseUrl: input('prowlarr-url'),
     prowlarrApiKey: input('prowlarr-api-key'),
+    seerrBaseUrl: input('seerr-url'),
+    seerrApiKey: input('seerr-api-key'),
   };
 }
 
@@ -1100,6 +1102,8 @@ element('load-packages').addEventListener('click', () => {
 });
 
 void (async () => {
+  const entry = new URLSearchParams(location.search);
+  const standaloneSettings = entry.get('view') === 'settings' && entry.get('surface') !== 'overlay';
   input('limit').value = await bitrateLimitState.load().catch(() => '');
   await runSidebarStartup({
     loadSettings: loadSettingsSummary,
@@ -1110,7 +1114,7 @@ void (async () => {
       renderCreateState();
     },
     readSnapshot,
-  });
+  }, { readSnapshot: !standaloneSettings });
   await applySidebarEntryView(location.href, {
     async openLog() {
       if (element('quick-log-panel').hidden) quickLogButton.click();

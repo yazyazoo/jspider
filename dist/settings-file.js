@@ -138,7 +138,9 @@ function normalizeStored(value) {
     amuleBaseUrl: typeof raw.amuleBaseUrl === "string" ? raw.amuleBaseUrl : "",
     amulePassword: typeof raw.amulePassword === "string" ? raw.amulePassword : "",
     prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === "string" ? raw.prowlarrBaseUrl : "",
-    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : ""
+    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : "",
+    seerrBaseUrl: typeof raw.seerrBaseUrl === "string" ? raw.seerrBaseUrl : "",
+    seerrApiKey: typeof raw.seerrApiKey === "string" ? raw.seerrApiKey : ""
   };
 }
 async function settingsSummary() {
@@ -164,6 +166,8 @@ async function settingsSummary() {
     amulePassword: settings.amulePassword,
     prowlarrBaseUrl: settings.prowlarrBaseUrl,
     prowlarrApiKey: settings.prowlarrApiKey,
+    seerrBaseUrl: settings.seerrBaseUrl,
+    seerrApiKey: settings.seerrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",

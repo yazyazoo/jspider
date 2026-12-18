@@ -16,6 +16,8 @@ export interface StoredSettings {
   amulePassword: string;
   prowlarrBaseUrl: string;
   prowlarrApiKey: string;
+  seerrBaseUrl: string;
+  seerrApiKey: string;
 }
 
 export interface SettingsSummary {
@@ -33,6 +35,8 @@ export interface SettingsSummary {
   amulePassword: string;
   prowlarrBaseUrl: string;
   prowlarrApiKey: string;
+  seerrBaseUrl: string;
+  seerrApiKey: string;
   embyBaseUrl: string;
   embyToken: string;
   logDirectoryConfig: string;
@@ -65,6 +69,8 @@ const SETTINGS_KEYS = [
   'amulePassword',
   'prowlarrBaseUrl',
   'prowlarrApiKey',
+  'seerrBaseUrl',
+  'seerrApiKey',
 ] as const satisfies readonly (keyof StoredSettings)[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -123,6 +129,8 @@ function normalizeStored(value: unknown): StoredSettings {
     amulePassword: typeof raw.amulePassword === 'string' ? raw.amulePassword : '',
     prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === 'string' ? raw.prowlarrBaseUrl : '',
     prowlarrApiKey: typeof raw.prowlarrApiKey === 'string' ? raw.prowlarrApiKey : '',
+    seerrBaseUrl: typeof raw.seerrBaseUrl === 'string' ? raw.seerrBaseUrl : '',
+    seerrApiKey: typeof raw.seerrApiKey === 'string' ? raw.seerrApiKey : '',
   };
 }
 
@@ -164,6 +172,8 @@ export async function settingsSummary(): Promise<SettingsSummary> {
     amulePassword: settings.amulePassword,
     prowlarrBaseUrl: settings.prowlarrBaseUrl,
     prowlarrApiKey: settings.prowlarrApiKey,
+    seerrBaseUrl: settings.seerrBaseUrl,
+    seerrApiKey: settings.seerrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === 'string'
@@ -204,6 +214,8 @@ async function saveSettingsFile(patch: Record<string, unknown>): Promise<Setting
     amulePassword: typeof patch.amulePassword === 'string' ? patch.amulePassword : current.amulePassword,
     prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === 'string' ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
     prowlarrApiKey: typeof patch.prowlarrApiKey === 'string' ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
+    seerrBaseUrl: typeof patch.seerrBaseUrl === 'string' ? patch.seerrBaseUrl.trim() : current.seerrBaseUrl,
+    seerrApiKey: typeof patch.seerrApiKey === 'string' ? patch.seerrApiKey.trim() : current.seerrApiKey,
   };
   const document: Record<string, unknown> = { ...local, ...next };
   for (const key of ['embyBaseUrl', 'embyToken', '_logDirectory']) {

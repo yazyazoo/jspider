@@ -20,6 +20,8 @@ function fields(): SettingsFields {
     <input id="amule-password">
     <input id="prowlarr-url">
     <input id="prowlarr">
+    <input id="seerr-url">
+    <input id="seerr-key">
   `;
   return {
     taskflowBaseUrl: document.querySelector<HTMLInputElement>('#url')!,
@@ -33,6 +35,8 @@ function fields(): SettingsFields {
     amulePassword: document.querySelector<HTMLInputElement>('#amule-password')!,
     prowlarrBaseUrl: document.querySelector<HTMLInputElement>('#prowlarr-url')!,
     prowlarrApiKey: document.querySelector<HTMLInputElement>('#prowlarr')!,
+    seerrBaseUrl: document.querySelector<HTMLInputElement>('#seerr-url')!,
+    seerrApiKey: document.querySelector<HTMLInputElement>('#seerr-key')!,
   };
 }
 
@@ -71,6 +75,8 @@ describe('visible settings form', () => {
       amulePassword: '  exact password  ',
       prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
+      seerrBaseUrl: 'https://seerr.example',
+      seerrApiKey: 'seerr-secret',
     }, view);
 
     expect(readSettingsFields(view)).toEqual({
@@ -85,6 +91,8 @@ describe('visible settings form', () => {
       amulePassword: '  exact password  ',
       prowlarrBaseUrl: 'https://prowlarr.example',
       prowlarrApiKey: 'prowlarr-secret',
+      seerrBaseUrl: 'https://seerr.example',
+      seerrApiKey: 'seerr-secret',
     });
   });
 
@@ -108,6 +116,8 @@ describe('visible settings form', () => {
       amulePassword: '',
       prowlarrBaseUrl: '',
       prowlarrApiKey: '',
+      seerrBaseUrl: '',
+      seerrApiKey: '',
     });
   });
 });

@@ -26,6 +26,8 @@ describe('global search icon menu',()=>{
   expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.open',view:'log'});
   clicked!({menuItemId:'jspider-settings'},tab);await Promise.resolve();
   expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.open',view:'settings'});
+  clicked!({menuItemId:'jspider-settings'},{id:43,url:'chrome-extension://test/search.html'});await Promise.resolve();
+  expect(open).toHaveBeenCalledWith({url:'chrome-extension://test/sidebar.html?view=settings'});
   clicked!({menuItemId:'jspider-width-780'},tab);await Promise.resolve();
   expect(sendMessage).toHaveBeenCalledWith(42,{target:'content',action:'overlay.open',width:780});
  });

@@ -34,6 +34,11 @@ export function installActionSearchMenu(api = chrome): void {
         .catch(error => console.error('Apertura Ricerca globale non riuscita:', error));
       return;
     }
+    if (id === config.settingsId && (!tab?.url || !isSupportedOverlayUrl(tab.url))) {
+      void api.tabs.create({ url: api.runtime.getURL('sidebar.html?view=settings') })
+        .catch(error => console.error('Apertura impostazioni JSpider non riuscita:', error));
+      return;
+    }
     if (tab?.id === undefined || !tab.url || !isSupportedOverlayUrl(tab.url)) return;
     let request: Record<string, unknown> | null = null;
     if (id === config.logId) request = { view: 'log' };

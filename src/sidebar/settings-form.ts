@@ -10,6 +10,8 @@ export interface VisibleSettings {
   amulePassword: string;
   prowlarrBaseUrl: string;
   prowlarrApiKey: string;
+  seerrBaseUrl: string;
+  seerrApiKey: string;
 }
 
 export interface SettingsFields {
@@ -24,6 +26,8 @@ export interface SettingsFields {
   amulePassword: HTMLInputElement;
   prowlarrBaseUrl: HTMLInputElement;
   prowlarrApiKey: HTMLInputElement;
+  seerrBaseUrl: HTMLInputElement;
+  seerrApiKey: HTMLInputElement;
 }
 
 export function assertCompatibleSettingsFields(settings: unknown, fields: SettingsFields): asserts settings is VisibleSettings {
@@ -47,6 +51,8 @@ export function fillSettingsFields(settings: VisibleSettings, fields: SettingsFi
   fields.amulePassword.value = settings.amulePassword;
   fields.prowlarrBaseUrl.value = settings.prowlarrBaseUrl;
   fields.prowlarrApiKey.value = settings.prowlarrApiKey;
+  fields.seerrBaseUrl.value = settings.seerrBaseUrl;
+  fields.seerrApiKey.value = settings.seerrApiKey;
 }
 
 export function readSettingsFields(fields: SettingsFields): VisibleSettings {
@@ -62,5 +68,7 @@ export function readSettingsFields(fields: SettingsFields): VisibleSettings {
     amulePassword: fields.amulePassword.value,
     prowlarrBaseUrl: fields.prowlarrBaseUrl.value,
     prowlarrApiKey: fields.prowlarrApiKey.value,
+    seerrBaseUrl: fields.seerrBaseUrl.value,
+    seerrApiKey: fields.seerrApiKey.value,
   };
 }

@@ -41,6 +41,7 @@
         <button type="button" data-settings-jump="settings-config">Configurazione</button>
         <button type="button" data-settings-jump="settings-taskflow">TaskFlow</button>
         <button type="button" data-settings-jump="settings-tcs-follow">TCS Follow</button>
+        <button type="button" data-settings-jump="settings-seerr">Seerr</button>
         <button type="button" data-settings-jump="settings-prowlarr">Prowlarr</button>
         <button type="button" data-settings-jump="settings-amule">aMule</button>
         <button type="button" data-settings-jump="settings-tmdb">TMDB</button>
@@ -72,6 +73,25 @@
               <input id="tcs-follow-token" type="password" autocomplete="new-password" spellcheck="false"></div>
             <div><label for="tcs-follow-collaborator">Collaboratore (facoltativo)</label>
               <input id="tcs-follow-collaborator" maxlength="256" type="text" autocomplete="off" spellcheck="false"></div>
+          </div>
+        </section>
+        <section id="settings-seerr" class="settings-section">
+          <div class="settings-section-heading">
+            <span class="settings-app-mark" aria-hidden="true">SE</span>
+            <div>
+              <h3 tabindex="-1">Seerr</h3>
+              <p>Richieste da usare nella Ricerca globale.</p>
+            </div>
+          </div>
+          <div class="settings-fields">
+            <div>
+              <label for="seerr-url">URL base Seerr</label>
+              <input id="seerr-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://seerr.example">
+            </div>
+            <div>
+              <label for="seerr-api-key">API key Seerr</label>
+              <input id="seerr-api-key" type="text" autocomplete="off" spellcheck="false">
+            </div>
           </div>
         </section>
         <section id="settings-taskflow" class="settings-section">

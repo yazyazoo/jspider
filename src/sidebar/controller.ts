@@ -205,13 +205,16 @@ export interface SidebarStartupDependencies {
   readSnapshot(): Promise<void>;
 }
 
-export async function runSidebarStartup(dependencies: SidebarStartupDependencies): Promise<void> {
+export async function runSidebarStartup(
+  dependencies: SidebarStartupDependencies,
+  options: { readSnapshot?: boolean } = {},
+): Promise<void> {
   await Promise.all([
     dependencies.loadSettings(),
     dependencies.initializeOverlayWidth(),
   ]);
   void dependencies.loadCatalog().catch(() => undefined);
   void dependencies.refreshOptionalStatus().catch(() => undefined);
-  await dependencies.readSnapshot();
+  if (options.readSnapshot !== false) await dependencies.readSnapshot();
 }
 

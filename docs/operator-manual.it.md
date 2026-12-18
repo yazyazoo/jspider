@@ -40,7 +40,7 @@ La barra del titolo contiene:
 
 - **Larghezza**: sceglie una delle cinque larghezze dell’overlay portabile.
 - **Log JSON**: apre il registro locale dell’ultima esecuzione Quick Workflow.
-- **Impostazioni**: apre un pannello che copre tutta JSpider, alla larghezza scelta, con sezioni TaskFlow, Prowlarr, TMDB, OMDb, MDBList, Emby e log. I collegamenti in alto portano alle singole applicazioni; Salva resta visibile in basso. Torna a JSpider o Esc riapre la home con i dati raccolti.
+- **Impostazioni**: apre un pannello che copre tutta JSpider, alla larghezza scelta, con sezioni TaskFlow, Seerr, Prowlarr, TMDB, OMDb, MDBList, Emby e log. I collegamenti in alto portano alle singole applicazioni; Salva resta visibile in basso. Torna a JSpider o Esc riapre la home con i dati raccolti.
   Collega una volta `config.local.json` per consentire a **Salva impostazioni**
   di aggiornare il file. Chromium riceve solo una copia dei valori salvati.
 - **Aggiorna pagina**: rilegge la scheda corrente e le relative versioni.

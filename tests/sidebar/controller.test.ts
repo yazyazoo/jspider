@@ -304,6 +304,21 @@ describe('overlay width control', () => {
 });
 
 describe('sidebar startup', () => {
+  it('opens standalone settings without trying to read an article page', async () => {
+    const calls: string[] = [];
+
+    await runSidebarStartup({
+      loadSettings: async () => { calls.push('settings'); },
+      initializeOverlayWidth: async () => { calls.push('width'); },
+      loadCatalog: async () => { calls.push('catalog'); },
+      refreshOptionalStatus: async () => { calls.push('optional-status'); },
+      readSnapshot: async () => { calls.push('snapshot'); },
+    }, { readSnapshot: false });
+
+    expect(calls).toContain('settings');
+    expect(calls).not.toContain('snapshot');
+  });
+
   it('does not let a slow TaskFlow catalog block width or page loading', async () => {
     const calls: string[] = [];
     let releaseCatalog!: () => void;

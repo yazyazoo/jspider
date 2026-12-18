@@ -4523,7 +4523,9 @@ var SETTINGS_KEYS = [
   "amuleBaseUrl",
   "amulePassword",
   "prowlarrBaseUrl",
-  "prowlarrApiKey"
+  "prowlarrApiKey",
+  "seerrBaseUrl",
+  "seerrApiKey"
 ];
 function isRecord3(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -4580,7 +4582,9 @@ function normalizeStored(value) {
     amuleBaseUrl: typeof raw.amuleBaseUrl === "string" ? raw.amuleBaseUrl : "",
     amulePassword: typeof raw.amulePassword === "string" ? raw.amulePassword : "",
     prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === "string" ? raw.prowlarrBaseUrl : "",
-    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : ""
+    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : "",
+    seerrBaseUrl: typeof raw.seerrBaseUrl === "string" ? raw.seerrBaseUrl : "",
+    seerrApiKey: typeof raw.seerrApiKey === "string" ? raw.seerrApiKey : ""
   };
 }
 async function loadSettings() {
@@ -4619,6 +4623,8 @@ async function settingsSummary() {
     amulePassword: settings.amulePassword,
     prowlarrBaseUrl: settings.prowlarrBaseUrl,
     prowlarrApiKey: settings.prowlarrApiKey,
+    seerrBaseUrl: settings.seerrBaseUrl,
+    seerrApiKey: settings.seerrApiKey,
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
@@ -4652,7 +4658,9 @@ async function saveSettingsFile(patch) {
     amuleBaseUrl: typeof patch.amuleBaseUrl === "string" ? patch.amuleBaseUrl.trim() : current.amuleBaseUrl,
     amulePassword: typeof patch.amulePassword === "string" ? patch.amulePassword : current.amulePassword,
     prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === "string" ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
-    prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey
+    prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
+    seerrBaseUrl: typeof patch.seerrBaseUrl === "string" ? patch.seerrBaseUrl.trim() : current.seerrBaseUrl,
+    seerrApiKey: typeof patch.seerrApiKey === "string" ? patch.seerrApiKey.trim() : current.seerrApiKey
   };
   const document2 = { ...local, ...next };
   for (const key of ["embyBaseUrl", "embyToken", "_logDirectory"]) {

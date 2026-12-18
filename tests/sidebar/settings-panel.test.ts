@@ -32,7 +32,7 @@ describe('full-size settings panel', () => {
     const { panel } = setup();
     expect(panel.parentElement).toBe(document.body);
     expect(panel.getAttribute('aria-modal')).toBe('true');
-    for (const id of ['config','taskflow','prowlarr','amule','tmdb','omdb','mdblist','emby','logs']) {
+    for (const id of ['config','taskflow','seerr','prowlarr','amule','tmdb','omdb','mdblist','emby','logs']) {
       expect(panel.querySelector('#settings-' + id)).not.toBeNull();
       expect(panel.querySelector('[data-settings-jump="settings-' + id + '"]')).not.toBeNull();
     }
@@ -41,6 +41,8 @@ describe('full-size settings panel', () => {
     expect(panel.querySelector<HTMLInputElement>('#amule-password')?.type).toBe('text');
     expect(panel.querySelector<HTMLInputElement>('#amule-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#prowlarr-url')?.type).toBe('url');
+    expect(panel.querySelector<HTMLInputElement>('#seerr-url')?.type).toBe('url');
+    expect(panel.querySelector<HTMLInputElement>('#seerr-api-key')).not.toBeNull();
     expect(panel.querySelector<HTMLInputElement>('#tcs-follow-token')?.type).toBe('password');
     expect(panel.querySelector<HTMLInputElement>('#tcs-follow-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#tcs-follow-collaborator')).not.toBeNull();

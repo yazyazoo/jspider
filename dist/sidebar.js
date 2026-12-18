@@ -1248,14 +1248,14 @@ async function applySidebarEntryView(pageUrl, actions) {
   else return false;
   return true;
 }
-async function runSidebarStartup(dependencies) {
+async function runSidebarStartup(dependencies, options = {}) {
   await Promise.all([
     dependencies.loadSettings(),
     dependencies.initializeOverlayWidth()
   ]);
   void dependencies.loadCatalog().catch(() => void 0);
   void dependencies.refreshOptionalStatus().catch(() => void 0);
-  await dependencies.readSnapshot();
+  if (options.readSnapshot !== false) await dependencies.readSnapshot();
 }
 
 // src/sidebar/taskflow-create-bridge.ts
@@ -1739,6 +1739,8 @@ function fillSettingsFields(settings2, fields) {
   fields.amulePassword.value = settings2.amulePassword;
   fields.prowlarrBaseUrl.value = settings2.prowlarrBaseUrl;
   fields.prowlarrApiKey.value = settings2.prowlarrApiKey;
+  fields.seerrBaseUrl.value = settings2.seerrBaseUrl;
+  fields.seerrApiKey.value = settings2.seerrApiKey;
 }
 function readSettingsFields(fields) {
   return {
@@ -1752,7 +1754,9 @@ function readSettingsFields(fields) {
     amuleBaseUrl: fields.amuleBaseUrl.value,
     amulePassword: fields.amulePassword.value,
     prowlarrBaseUrl: fields.prowlarrBaseUrl.value,
-    prowlarrApiKey: fields.prowlarrApiKey.value
+    prowlarrApiKey: fields.prowlarrApiKey.value,
+    seerrBaseUrl: fields.seerrBaseUrl.value,
+    seerrApiKey: fields.seerrApiKey.value
   };
 }
 
@@ -2486,7 +2490,9 @@ function settingsFields() {
     amuleBaseUrl: input("amule-url"),
     amulePassword: input("amule-password"),
     prowlarrBaseUrl: input("prowlarr-url"),
-    prowlarrApiKey: input("prowlarr-api-key")
+    prowlarrApiKey: input("prowlarr-api-key"),
+    seerrBaseUrl: input("seerr-url"),
+    seerrApiKey: input("seerr-api-key")
   };
 }
 var seasonFilter = new SeasonFilter(element("season-filter"), () => renderVersions());
@@ -3260,6 +3266,8 @@ element("load-packages").addEventListener("click", () => {
   })().catch((reason) => reportSubmissionError(reason));
 });
 void (async () => {
+  const entry = new URLSearchParams(location.search);
+  const standaloneSettings = entry.get("view") === "settings" && entry.get("surface") !== "overlay";
   input("limit").value = await bitrateLimitState.load().catch(() => "");
   await runSidebarStartup({
     loadSettings: loadSettingsSummary,
@@ -3270,7 +3278,7 @@ void (async () => {
       renderCreateState();
     },
     readSnapshot
-  });
+  }, { readSnapshot: !standaloneSettings });
   await applySidebarEntryView(location.href, {
     async openLog() {
       if (element("quick-log-panel").hidden) quickLogButton.click();

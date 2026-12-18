@@ -10,6 +10,8 @@
   "mdblistApiKey": "INSERISCI_API_KEY_MDBLIST",
   "prowlarrBaseUrl": "https://prowlarr.example",
   "prowlarrApiKey": "INSERISCI_API_KEY_PROWLARR",
+  "seerrBaseUrl": "https://seerr.example",
+  "seerrApiKey": "INSERISCI_API_KEY_SEERR",
   "embyBaseUrl": "https://emby.example",
   "embyToken": "INSERISCI_TOKEN_EMBY",
   "_logDirectory": "INSERISCI_PERCORSO_COMPLETO_CARTELLA_LOG",

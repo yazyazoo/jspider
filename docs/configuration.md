@@ -15,7 +15,7 @@ write access. JSpider then reads the linked file directly. For source builds,
 select the repository-root file. The `dist` copy is only used for startup before
 linking and is refreshed by the build. Project-directory access is not required.
 
-Settings cover the full width and height of the JSpider panel. Use the application sections or shortcuts at the top; **Salva impostazioni** remains visible at the bottom. **Torna a JSpider** or Escape closes settings while preserving the home. **Prowlarr → URL base Prowlarr / API key Prowlarr** read and save `prowlarrBaseUrl` and `prowlarrApiKey` through the same JSON/storage flow as other services.
+Settings cover the full width and height of the JSpider panel. Use the application sections or shortcuts at the top; **Salva impostazioni** remains visible at the bottom. **Torna a JSpider** or Escape closes settings while preserving the home. The Seerr section stores one current instance through `seerrBaseUrl` and `seerrApiKey`; replacing both values switches the configured instance rather than keeping parallel configurations. No Seerr request is performed while saving.
 
 On the linking page, use **Conferma file già collegato** to reuse a file already remembered by Chromium without browsing folders. **Scegli config.local.json** remains available to choose a different file. After success, both the config and log-folder pages show a large green checkmark and ask you to close the page and return to JSpider.
 
@@ -35,6 +35,8 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `mdblistApiKey` | MDBList API key used for read-only ratings and awards lookup |
 | `prowlarrBaseUrl` | Prowlarr server base URL, including any configured subpath and without `/api/v1` |
 | `prowlarrApiKey` | Prowlarr API key, editable in its dedicated settings section |
+| `seerrBaseUrl` | Base URL of the single Seerr instance configured for Global Search requests |
+| `seerrApiKey` | API key for the configured Seerr instance |
 | `amuleBaseUrl` | aMule WebUI URL, editable in the aMule settings section |
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |

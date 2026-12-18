@@ -39,7 +39,7 @@ The title bar provides:
 - **Larghezza**: chooses one of five overlay widths when the portable overlay
   is in use.
 - **Log JSON**: opens the local record of the latest Quick Workflow run.
-- **Impostazioni**: opens settings across the entire JSpider panel at the selected width, with TaskFlow, Prowlarr, TMDB, OMDb, MDBList, Emby and log sections. Top shortcuts jump to each application; Save stays visible at the bottom. Torna a JSpider or Escape returns to the preserved home.
+- **Impostazioni**: opens settings across the entire JSpider panel at the selected width, with TaskFlow, Seerr, Prowlarr, TMDB, OMDb, MDBList, Emby and log sections. Top shortcuts jump to each application; Save stays visible at the bottom. Torna a JSpider or Escape returns to the preserved home.
   Link `config.local.json` once so **Save settings** can update the file.
   Chromium receives only a copy of the saved values.
 - **Aggiorna pagina**: rereads the current title page and its versions.
