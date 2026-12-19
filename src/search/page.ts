@@ -30,6 +30,10 @@ import presentationConfig from './presentation.config.json';
 import config from './config.json';
 import type { GlobalOffer, GlobalSearchState } from './contracts';
 import { rankGlobalOffers, reconcileGlobalSelection, setOfferSelected, type GlobalSelectionState } from './selection';
+import { initializeSeerrDrawer } from '../seerr/drawer';
+import { hasSeerrAccess, requestSeerrAccess } from '../seerr/permissions';
+import { buildSeerrSearchUrl } from '../seerr/search-link';
+import type { SeerrConnection, SeerrRequestFilter, SeerrRequestItem, SeerrRequestPage } from '../seerr/contracts';
 
 interface RuntimeResponse<T> { ok: boolean; data?: T; error?: { message?: string } }
 
@@ -179,6 +183,16 @@ const amulePanel = initializeAmulePanel(document, {
   loadConnection: () => background<AmuleConnection>('settings.get', {}),
   hasAccess: hasAmuleAccess,
   requestAccess: requestAmuleAccess,
+});
+
+const seerrDrawer = initializeSeerrDrawer(document, {
+  connection: () => background<SeerrConnection>('seerr.connection', {}),
+  hasAccess: hasSeerrAccess,
+  requestAccess: requestSeerrAccess,
+  list: (filter: SeerrRequestFilter, skip: number) => background<SeerrRequestPage>('seerr.requests', { filter, skip }),
+  approve: async (requestId: number) => { await background<{ approved: true }>('seerr.approve', { requestId }); },
+  openItem: (url: string) => { window.open(url, '_blank', 'noopener,noreferrer'); },
+  openSearch: (item: SeerrRequestItem) => { location.href = buildSeerrSearchUrl(location.href, item); },
 });
 
 function allOffers(): GlobalOffer[] { return state?.sites.flatMap(site => site.offers) ?? []; }
@@ -405,7 +419,17 @@ for (const field of [title, year, mediaKind, identifier]) field.addEventListener
   sourceImdbId = '';
 });
 titleValidation.sync();
-window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); });
+const seededTmdbId = Number(params.get('tmdbId'));
+const seededTitle = title.value.trim();
+const seededYear = year.value.trim();
+const seededKind = params.get('mediaKind');
+if (params.has('tmdbId') && seededTitle && seededTitle.length <= 200
+  && (!seededYear || /^\d{4}$/.test(seededYear))
+  && (seededKind === 'movie' || seededKind === 'tv')
+  && Number.isSafeInteger(seededTmdbId) && seededTmdbId > 0) {
+  titleValidation.acceptReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
+}
+window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); seerrDrawer.dispose(); });
 installSearchDiagnostics(() => state);
 render();
 const comparisonId=params.get('comparison');

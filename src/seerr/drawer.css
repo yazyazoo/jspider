@@ -33,7 +33,7 @@
 .seerr-close { font-size: 26px; line-height: 1; background: transparent; color: inherit; border: 0; cursor: pointer; }
 .seerr-controls { margin: 18px 0 8px; align-items: end; }
 .seerr-controls label { display: grid; flex: 1; gap: 5px; font-size: 12px; color: #bed0da; }
-.seerr-filter, .seerr-refresh, .seerr-more, .seerr-actions button {
+.seerr-filter, .seerr-refresh, .seerr-authorize, .seerr-more, .seerr-actions button {
   min-height: 36px;
   border: 1px solid #547283;
   border-radius: 7px;
@@ -41,7 +41,7 @@
   color: #f2fbff;
 }
 .seerr-filter { padding: 0 8px; }
-.seerr-refresh, .seerr-more, .seerr-actions button { padding: 7px 11px; cursor: pointer; }
+.seerr-refresh, .seerr-authorize, .seerr-more, .seerr-actions button { padding: 7px 11px; cursor: pointer; }
 .seerr-status { color: #bed0da; font-size: 13px; }
 .seerr-error, .seerr-card-error { color: #ffb8ae; }
 .seerr-cards { display: grid; gap: 12px; }

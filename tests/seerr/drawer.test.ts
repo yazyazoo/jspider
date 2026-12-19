@@ -48,7 +48,7 @@ it('creates one closed Seer drawer with the Jellyseerr filters and pending selec
     'all', 'approved', 'available', 'pending', 'processing', 'unavailable', 'failed', 'deleted',
   ]);
   expect(select.value).toBe('pending');
-  await vi.waitFor(() => expect(handle.disabled).toBe(false));
+  expect(handle.disabled).toBe(false);
   expect(ports.list).not.toHaveBeenCalled();
 });
 
@@ -56,7 +56,6 @@ it('loads pending requests only when opened and renders safe card actions', asyn
   const openItem = vi.fn(), openSearch = vi.fn();
   const { ports } = setup({ openItem, openSearch });
   const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
-  await vi.waitFor(() => expect(handle.disabled).toBe(false));
   handle.click();
   await vi.waitFor(() => expect(ports.list).toHaveBeenCalledWith('pending', 0));
   const card = document.querySelector<HTMLElement>('[data-seerr-request-id="1"]')!;
@@ -75,7 +74,6 @@ it('reloads filters, appends the next page, and removes duplicate request ids', 
     : page([item(2), item(3)], 20, 3));
   const { ports } = setup({ list });
   const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
-  await vi.waitFor(() => expect(handle.disabled).toBe(false));
   handle.click();
   await vi.waitFor(() => expect(document.querySelectorAll('.seerr-card')).toHaveLength(2));
   document.querySelector<HTMLButtonElement>('.seerr-more')!.click();
@@ -91,13 +89,14 @@ it('requests missing permission from the handle click and remains retryable when
   const list = vi.fn(), requestAccess = vi.fn(async () => false);
   const { ports } = setup({ hasAccess: vi.fn(async () => false), requestAccess, list });
   const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
-  await vi.waitFor(() => expect(handle.disabled).toBe(false));
   handle.click();
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.seerr-authorize')!.hidden).toBe(false));
+  document.querySelector<HTMLButtonElement>('.seerr-authorize')!.click();
   expect(requestAccess).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(document.querySelector('.seerr-error')?.textContent).toContain('non concesso'));
   expect(list).not.toHaveBeenCalled();
   expect(handle.disabled).toBe(false);
-  handle.click();
+  document.querySelector<HTMLButtonElement>('.seerr-authorize')!.click();
   expect(ports.requestAccess).toHaveBeenCalledTimes(2);
 });
 
@@ -110,7 +109,6 @@ it('prevents duplicate approvals, reloads the current filter, and reports failur
   const list = vi.fn(async () => page([item(1)]));
   setup({ approve, list });
   const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
-  await vi.waitFor(() => expect(handle.disabled).toBe(false));
   handle.click();
   await vi.waitFor(() => expect(document.querySelector('.seerr-approve')).not.toBeNull());
   const approveButton = document.querySelector<HTMLButtonElement>('.seerr-approve')!;

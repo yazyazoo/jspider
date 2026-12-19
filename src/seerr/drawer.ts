@@ -47,7 +47,6 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   handle.textContent = 'Seer';
   handle.setAttribute('aria-expanded', 'false');
   handle.setAttribute('aria-controls', 'seerr-drawer');
-  handle.disabled = true;
 
   const drawer = node(root, 'aside', 'seerr-drawer');
   drawer.id = 'seerr-drawer';
@@ -72,7 +71,9 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   filterLabel.append(filter);
   const refresh = node(root, 'button', 'seerr-refresh');
   refresh.type = 'button'; refresh.textContent = 'Aggiorna';
-  controls.append(filterLabel, refresh);
+  const authorize = node(root, 'button', 'seerr-authorize');
+  authorize.type = 'button'; authorize.textContent = 'Autorizza Seer'; authorize.hidden = true;
+  controls.append(filterLabel, refresh, authorize);
 
   const status = node(root, 'p', 'seerr-status'); status.textContent = 'Preparazione…';
   const error = node(root, 'p', 'seerr-error'); error.hidden = true;
@@ -138,6 +139,8 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
       ? 'Caricamento richieste…'
       : items.length ? `${items.length} di ${total} richieste` : 'Nessuna richiesta per questo filtro.';
     filter.disabled = loading; refresh.disabled = loading;
+    authorize.hidden = access || !connection?.configured;
+    authorize.disabled = loading;
     more.hidden = loading || !items.length || items.length >= total;
     more.disabled = loading;
   }
@@ -189,13 +192,28 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
     }).catch(cause => showError(message(cause, 'Permesso Seer non concesso.')));
   }
 
+  async function prepareAndLoad(): Promise<void> {
+    clearError(); status.textContent = 'Preparazione Seer…';
+    try {
+      connection ??= await ports.connection();
+      if (!connection.configured || !connection.baseUrl) {
+        showError('Configura URL e API key di Seer nelle impostazioni.'); render(); return;
+      }
+      access = await ports.hasAccess(connection.baseUrl);
+      if (access) await load(0, false);
+      else { status.textContent = 'Autorizza il collegamento a Seer.'; render(); }
+    } catch (cause) {
+      showError(message(cause, 'Configurazione Seer non disponibile.')); render();
+    }
+  }
+
   const openDrawer = () => {
     if (!drawer.hidden) {
       if (!access) grantAndLoad();
       return;
     }
     drawer.hidden = false; handle.setAttribute('aria-expanded', 'true'); close.focus();
-    grantAndLoad();
+    void prepareAndLoad();
   };
   const closeDrawer = () => { drawer.hidden = true; handle.setAttribute('aria-expanded', 'false'); handle.focus(); };
   const changeFilter = () => { items = []; total = 0; nextOffset = 0; approvalErrors.clear(); void load(0, false); };
@@ -204,20 +222,14 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); };
 
   handle.addEventListener('click', openDrawer); close.addEventListener('click', closeDrawer);
+  authorize.addEventListener('click', grantAndLoad);
   filter.addEventListener('change', changeFilter); refresh.addEventListener('click', refreshList);
   more.addEventListener('click', loadMore); root.addEventListener('keydown', escape);
-
-  void ports.connection().then(async value => {
-    connection = value;
-    if (value.configured && value.baseUrl) access = await ports.hasAccess(value.baseUrl);
-    if (!disposed) { handle.disabled = false; status.textContent = 'Apri Seer per caricare le richieste.'; }
-  }).catch(cause => {
-    if (!disposed) { handle.disabled = false; showError(message(cause, 'Configurazione Seer non disponibile.')); }
-  });
 
   return { dispose() {
     disposed = true; generation++;
     handle.removeEventListener('click', openDrawer); close.removeEventListener('click', closeDrawer);
+    authorize.removeEventListener('click', grantAndLoad);
     filter.removeEventListener('change', changeFilter); refresh.removeEventListener('click', refreshList);
     more.removeEventListener('click', loadMore); root.removeEventListener('keydown', escape);
     handle.remove(); drawer.remove();

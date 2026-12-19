@@ -76,7 +76,7 @@ export function initializeTitleValidation(root:Document,ports:Ports){
   acceptReference(identity:ConfirmedSearchTitle){
    generation++;busy=false;fields.title.value=identity.title;fields.year.value=identity.year;fields.kind.value=identity.mediaKind;fields.identifier.value='';mediaId.sync();
    confirmed={...identity};confirmedSignature=signature();candidates=[];ratings=new Map();selected=null;
-   status.textContent='Convalidato nella sidebar: '+identity.title+(identity.year?' ('+identity.year+')':'');render();ports.changed();
+   status.textContent='Convalidato: '+identity.title+(identity.year?' ('+identity.year+')':'')+(identity.tmdbId?' · TMDB '+identity.tmdbId:'');render();ports.changed();
   },
   dispose(){generation++;form.removeEventListener('submit',submit);imdb.removeEventListener('click',fromImdb);for(const field of identityFields)field.removeEventListener('input',invalidate);},
  };
