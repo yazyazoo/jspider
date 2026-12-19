@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add one shared `Seer` drawer to the JSpider sidebar and Global Search so an operator can filter Jellyseerr requests, approve pending requests, and load a request into Global Search with its TMDB identity already validated.
+**Goal:** Add a `Seer` drawer to Global Search so an operator can filter Jellyseerr requests, approve pending requests, and load a request with its TMDB identity already validated.
 
-**Architecture:** A background-only Jellyseerr client owns the API key, normalizes request data, enriches only the visible page with Jellyseerr media details, and exposes three narrow message actions. One DOM drawer component is initialized by both UI surfaces; loading a request always navigates to a canonical Global Search URL, opening a new tab from the site sidebar and replacing the current page from Global Search.
+**Architecture:** A background-only Jellyseerr client owns the API key, normalizes request data, enriches only the visible page with Jellyseerr media details, and exposes three narrow message actions. One DOM drawer component is initialized only by Global Search; loading a request navigates the current page to a canonical Global Search URL.
 
 **Tech Stack:** TypeScript, Chrome Manifest V3 messaging and optional host permissions, DOM/CSS, Vitest + jsdom, existing TMDB-validated Global Search flow.
 
@@ -18,7 +18,7 @@
 - No site, Prowlarr, or aMule search starts automatically.
 - No request is approved automatically.
 - Load 20 requests per page and expose `Carica altre`; enrich only the loaded page.
-- Reuse one client and one drawer component across both UI surfaces.
+- Keep Seer out of the article sidebar; initialize it only in Global Search.
 
 ## Review Focus
 
@@ -129,7 +129,7 @@ git add src/background/application.ts src/background/settings.ts tests/backgroun
 git commit -m "feat: expose Jellyseerr request actions"
 ```
 
-### Task 3: Shared Seer drawer component
+### Task 3: Seer drawer component
 
 **Files:**
 - Create: `src/seerr/drawer.ts`
@@ -138,7 +138,7 @@ git commit -m "feat: expose Jellyseerr request actions"
 
 **Interfaces:**
 - Consumes: Task 1 contracts and permission helpers; Task 2 message responses.
-- Produces: `initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): { dispose(): void }`.
+- Produces: `initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): { dispose(): void }` for Global Search.
 - `SeerrDrawerPorts` supplies `connection`, `hasAccess`, `requestAccess`, `list`, `approve`, `openItem`, and `openSearch` operations; it never exposes an API key.
 
 - [ ] **Step 1: Write failing render/filter tests**
@@ -159,7 +159,7 @@ Run: `npm test -- --run tests/seerr/drawer.test.ts`
 
 - [ ] **Step 5: Implement the shared drawer and compact responsive CSS**
 
-Create all drawer DOM inside the component so sidebar and Global Search do not duplicate markup. Keep the drawer overlay inside the current extension surface and preserve keyboard focus/close behavior.
+Create all drawer DOM inside the component. Keep the drawer overlay inside Global Search and preserve keyboard focus/close behavior.
 
 - [ ] **Step 6: Run Task 3 tests**
 
@@ -178,14 +178,11 @@ git commit -m "feat: add shared Seer request drawer"
 
 **Files:**
 - Create: `src/seerr/search-link.ts`
-- Modify: `src/sidebar/index.ts`
-- Modify: `src/sidebar/sidebar.html`
 - Modify: `src/search/page.ts`
 - Modify: `src/search/search.html`
 - Modify: `scripts/build.mjs`
 - Create: `tests/seerr/search-link.test.ts`
 - Modify: `tests/global-search-validation.test.ts`
-- Modify: `tests/sidebar/settings-panel.test.ts`
 
 **Interfaces:**
 - Consumes: Tasks 1–3.
@@ -206,22 +203,22 @@ Run: `npm test -- --run tests/seerr/search-link.test.ts tests/global-search-vali
 
 - [ ] **Step 4: Implement canonical search links and Global Search bootstrap**
 
-From Global Search, `openSearch` navigates the current tab to the canonical URL so stale results are discarded. From the site sidebar, `openSearch` creates a new Global Search tab. Both surfaces use the same drawer ports and background actions.
+`openSearch` navigates the current Global Search tab to the canonical URL so stale results are discarded. Do not initialize or expose Seer from the article sidebar.
 
 - [ ] **Step 5: Include shared CSS in both pages and distribution build**
 
-Add `seerr-drawer.css` links to both HTML pages and copy the stylesheet from `src/seerr/drawer.css` into `dist` in `scripts/build.mjs`.
+Add the `seerr-drawer.css` link only to `search.html` and copy the stylesheet from `src/seerr/drawer.css` into `dist` in `scripts/build.mjs`.
 
 - [ ] **Step 6: Run integration and existing UI tests**
 
-Run: `npm test -- --run tests/seerr tests/global-search-validation.test.ts tests/sidebar/settings-panel.test.ts`
+Run: `npm test -- --run tests/seerr tests/global-search-validation.test.ts`
 
 Expected: PASS, with no automatic engine search.
 
 - [ ] **Step 7: Commit Task 4**
 
 ```bash
-git add src/seerr/search-link.ts src/sidebar/index.ts src/sidebar/sidebar.html src/search/page.ts src/search/search.html scripts/build.mjs tests/seerr/search-link.test.ts tests/global-search-validation.test.ts tests/sidebar/settings-panel.test.ts
+git add src/seerr/search-link.ts src/search/page.ts src/search/search.html scripts/build.mjs tests/seerr/search-link.test.ts tests/global-search-validation.test.ts
 git commit -m "feat: integrate Seer drawer into JSpider"
 ```
 
