@@ -29,6 +29,7 @@ describe('JSpider action routing', () => {
   it('recognizes only exact supported title and article URLs', () => {
     expect(isSupportedOverlayUrl('https://titanhd.space/catalogo/14481')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.tel/film/webdl-1080/123-film.html')).toBe(true);
+    expect(isSupportedOverlayUrl('https://oltreilparadiso.dad/serie-tv/seri-tvhd-completaita/1208020-i-12-segni-di-valentina-stagione-1-2026-mkv-webdl-720p-e-ac3-ita-eng-por.html')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/webdl-1080/123-film.html')).toBe(true);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/film/')).toBe(false);
     expect(isSupportedOverlayUrl('https://oltreilparadiso.fans/libreria/123-libro.html')).toBe(false);

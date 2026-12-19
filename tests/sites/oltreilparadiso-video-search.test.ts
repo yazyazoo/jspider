@@ -4,7 +4,7 @@ import { buildSearchUrl, searchSite } from '../../src/search/providers';
 import { resolveArticleModule } from '../../src/sites/registry';
 import type { GlobalQuery } from '../../src/search/contracts';
 
-const origin = 'https://oltreilparadiso.tel';
+const origin = 'https://oltreilparadiso.dad';
 const primary = origin + '/film/webdl-1080/123-dune.html';
 const alternate = origin + '/film/hevc-1080p/124-dune.html';
 const query: GlobalQuery = { title:'Dune', year:'2021', mediaKind:'movie', profile:'4k1080', limitMbps:0 };

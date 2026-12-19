@@ -102,8 +102,10 @@ describe('sidebar fallback action', () => {
     expect(manifest.host_permissions).toContain('https://www.ddlitalia.biz/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.fans/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.tel/*');
+    expect(manifest.host_permissions).toContain('https://oltreilparadiso.dad/*');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.tel/*.html');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.dad/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://www.ddlitalia.biz/*.html');
     expect(manifest.host_permissions).not.toContain('https://www.rottentomatoes.com/*');
     expect(manifest.icons).toEqual({
@@ -116,19 +118,19 @@ describe('sidebar fallback action', () => {
     expect(manifest.web_accessible_resources[0].resources).toContain('icons/jspider.png');
   });
 
-  it('keeps the Oltre il Paradiso password-file origins synchronized', () => {
+  it('keeps every Paradiso origin available to the overlay', () => {
     const expected = [
+      'https://oltreilparadiso.dad',
       'https://oltreilparadiso.tel',
       'https://oltreilparadiso.link',
       'https://oltreilparadiso.fans',
     ];
-    for (const relative of [
-      '../../YMM/follow/config/tcs-follow-sites.credentials.json',
-      '../../YMM/follow/tcs-follow-sites.credentials.json',
-    ]) {
-      const credentials = JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
-      expect(credentials.sites.oltreilparadiso.origins).toEqual(expected);
-      expect(credentials.sites.oltreilparadiso.login).toBeTypeOf('object');
+    const catalog = JSON.parse(readFileSync(new URL('../../src/sites/catalog.json', import.meta.url), 'utf8'));
+    const baseManifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8'));
+    const manifest = createExtensionManifest(baseManifest, catalog);
+    expect(catalog.find(site => site.siteId === 'oltreilparadiso').origins).toEqual(expected);
+    for (const origin of expected) {
+      expect(manifest.web_accessible_resources[0].matches).toContain(origin + '/*');
     }
   });
 
