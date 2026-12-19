@@ -12,7 +12,9 @@ An ordinary empty or prefilled page never auto-starts engines. **Confronta con a
 
 The vertical **Seer** handle is available only in Global Search. On first use it reads the configuration and, when needed, shows **Autorizza Seer**; no Jellyseerr request runs before the drawer is opened. The initial filter is **Stato richiesta: Da approvare**, and **Carica altre** appends 20 requests at a time.
 
-The title and poster open the item in the configured Jellyseerr instance. **Approva richiesta** appears only for approvable requests and always requires an explicit click. **Carica nella ricerca** replaces the current page with a clean, prefilled Global Search whose TMDB identity is already validated. It does not start Sites, Prowlarr or aMule; choose the desired engine manually.
+The title and poster open the item in the configured Jellyseerr instance. **Approva richiesta** appears only for approvable requests and always requires an explicit click. **Carica nella ricerca** replaces the current page with a clean Global Search, puts the TMDB ID in the visible field, resolves it and automatically validates the single matching result. It does not start Sites, Prowlarr or aMule; choose the desired engine manually. Loading another request discards the previous results and selections.
+
+The handle stays in the upper corner: while closed it sits on the page’s right edge; while open it attaches to the drawer’s left edge. Clicking opens or closes without losing the loaded requests, filter or pagination. Drag it horizontally to resize the drawer; the chosen width is remembered.
 
 
 ## Sites and Prowlarr

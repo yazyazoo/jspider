@@ -12,7 +12,9 @@ La pagina normale aperta vuota o precompilata non avvia ricerche automaticamente
 
 La maniglia verticale **Seer** è disponibile soltanto nella Ricerca globale. Al primo uso legge la configurazione e, se necessario, mostra **Autorizza Seer**; nessuna richiesta Jellyseerr parte prima dell’apertura. Il filtro iniziale è **Stato richiesta: Da approvare** e **Carica altre** aggiunge 20 richieste per volta.
 
-Titolo e locandina aprono l’elemento nella propria istanza Jellyseerr. **Approva richiesta** è visibile solo quando lo stato lo consente e richiede sempre un clic esplicito. **Carica nella ricerca** sostituisce la pagina corrente con una Ricerca globale pulita, precompilata e già convalidata tramite TMDB. Non avvia Siti, Prowlarr o aMule: scegli poi manualmente il motore desiderato.
+Titolo e locandina aprono l’elemento nella propria istanza Jellyseerr. **Approva richiesta** è visibile solo quando lo stato lo consente e richiede sempre un clic esplicito. **Carica nella ricerca** sostituisce la pagina corrente con una Ricerca globale pulita, inserisce l’ID TMDB nel campo visibile, lo risolve e convalida automaticamente l’unico risultato corrispondente. Non avvia Siti, Prowlarr o aMule: scegli poi manualmente il motore desiderato. Caricare un’altra richiesta elimina risultati e selezioni della precedente.
+
+La maniglia resta nell’angolo superiore: chiusa è sul bordo destro della pagina, aperta si aggancia al bordo sinistro del drawer. Un clic apre o chiude senza perdere richieste, filtro e paginazione già caricati; trascinandola orizzontalmente si ridimensiona il drawer e la larghezza viene ricordata.
 
 
 ## Siti e Prowlarr

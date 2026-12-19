@@ -2423,8 +2423,8 @@ function initializeTitleValidation(root, ports) {
     ports.invalidated?.();
     ports.changed();
   }
-  function accept(candidate, fallback) {
-    if (busy || resultsSignature !== signature() || !candidates.includes(candidate)) return;
+  function accept(candidate, fallback, automatic = false) {
+    if (busy && !automatic || resultsSignature !== signature() || !candidates.includes(candidate)) return;
     if (fallback && !/^\d{4}$/.test(candidate.year)) return;
     mediaId.apply(candidate);
     selected = candidate;
@@ -2437,7 +2437,7 @@ function initializeTitleValidation(root, ports) {
     ports.accepted?.(candidate, fallback);
     ports.changed();
   }
-  async function search(mode) {
+  async function search(mode, autoAcceptTmdbId) {
     let input;
     try {
       input = mediaId.read(mode, ports.sourceImdbId());
@@ -2479,6 +2479,11 @@ function initializeTitleValidation(root, ports) {
         render2();
         ports.changed();
       }).catch(() => void 0);
+      if (autoAcceptTmdbId !== void 0) {
+        const exact = candidates.length === 1 && candidates[0].id === autoAcceptTmdbId && candidates[0].mediaKind === input.mediaKind ? candidates[0] : null;
+        if (!exact) throw new Error("TMDB non ha confermato l\u2019identificativo Seer.");
+        accept(exact, false, true);
+      }
     } catch (reason) {
       if (token === generation2) status2.textContent = reason instanceof Error ? reason.message : String(reason);
     } finally {
@@ -2528,6 +2533,21 @@ function initializeTitleValidation(root, ports) {
       status2.textContent = "Convalidato: " + identity.title + (identity.year ? " (" + identity.year + ")" : "") + (identity.tmdbId ? " \xB7 TMDB " + identity.tmdbId : "");
       render2();
       ports.changed();
+    },
+    resolveTmdbReference(identity) {
+      generation2++;
+      busy = false;
+      confirmed = null;
+      selected = null;
+      candidates = [];
+      ratings = /* @__PURE__ */ new Map();
+      lookupImdb = "";
+      fields.title.value = identity.title;
+      fields.year.value = identity.year;
+      fields.kind.value = identity.mediaKind;
+      fields.identifier.value = String(identity.tmdbId);
+      mediaId.sync();
+      return search("auto", identity.tmdbId);
     },
     dispose() {
       generation2++;
@@ -3003,6 +3023,11 @@ var FILTER_LABELS = {
   failed: "Fallite",
   deleted: "Eliminate"
 };
+var WIDTH_STORAGE_KEY = "jspider.seerrDrawerWidth";
+var DEFAULT_WIDTH = 430;
+var MIN_WIDTH = 320;
+var MAX_WIDTH = 720;
+var OPEN_HANDLE_TOP = 18;
 function node(document2, tag, className) {
   const element2 = document2.createElement(tag);
   if (className) element2.className = className;
@@ -3066,10 +3091,21 @@ function initializeSeerrDrawer(root, ports) {
   let access = false;
   let disposed = false;
   let loading = false;
+  let loaded = false;
   let generation2 = 0;
   let items = [];
   let total = 0;
   let nextOffset = 0;
+  let drawerWidth = DEFAULT_WIDTH;
+  try {
+    const stored = Number(root.defaultView?.localStorage.getItem(WIDTH_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored >= MIN_WIDTH && stored <= MAX_WIDTH) drawerWidth = Math.round(stored);
+  } catch {
+  }
+  let dragStartX = null;
+  let dragStartWidth = drawerWidth;
+  let dragged = false;
+  let dragShield = null;
   const approving = /* @__PURE__ */ new Set();
   const approvalErrors = /* @__PURE__ */ new Map();
   const currentFilter = () => filter.value;
@@ -3080,6 +3116,20 @@ function initializeSeerrDrawer(root, ports) {
   const clearError = () => {
     error2.textContent = "";
     error2.hidden = true;
+  };
+  const visibleWidth = () => Math.min(drawerWidth, root.defaultView?.innerWidth || drawerWidth);
+  const positionDrawer = (open) => {
+    const width = visibleWidth();
+    drawer.style.width = `${width}px`;
+    handle.style.top = open ? `${OPEN_HANDLE_TOP}px` : "0px";
+    handle.style.right = open ? `${width}px` : "0px";
+    handle.style.cursor = open ? "ew-resize" : "pointer";
+  };
+  const persistWidth = () => {
+    try {
+      root.defaultView?.localStorage.setItem(WIDTH_STORAGE_KEY, String(drawerWidth));
+    } catch {
+    }
   };
   function render2() {
     cards.replaceChildren();
@@ -3156,6 +3206,7 @@ function initializeSeerrDrawer(root, ports) {
       items = [...new Map(merged.map((item) => [item.requestId, item])).values()];
       total = page.total;
       nextOffset = page.offset + page.limit;
+      loaded = true;
     } catch (cause) {
       if (token === generation2) showError2(message(cause, "Lettura richieste Seer non riuscita."));
     } finally {
@@ -3212,6 +3263,11 @@ function initializeSeerrDrawer(root, ports) {
     clearError();
     status2.textContent = "Preparazione Seer\u2026";
     try {
+      if (connection?.configured && access) {
+        if (loaded) render2();
+        else await load(0, false);
+        return;
+      }
       connection ??= await ports.connection();
       if (!connection.configured || !connection.baseUrl) {
         showError2("Configura URL e API key di Seer nelle impostazioni.");
@@ -3219,8 +3275,10 @@ function initializeSeerrDrawer(root, ports) {
         return;
       }
       access = await ports.hasAccess(connection.baseUrl);
-      if (access) await load(0, false);
-      else {
+      if (access) {
+        if (loaded) render2();
+        else await load(0, false);
+      } else {
         status2.textContent = "Autorizza il collegamento a Seer.";
         render2();
       }
@@ -3230,24 +3288,28 @@ function initializeSeerrDrawer(root, ports) {
     }
   }
   const openDrawer = () => {
-    if (!drawer.hidden) {
-      if (!access) grantAndLoad();
-      return;
-    }
+    if (!drawer.hidden) return;
     drawer.hidden = false;
     handle.setAttribute("aria-expanded", "true");
     close.focus();
+    positionDrawer(true);
     void prepareAndLoad();
   };
   const closeDrawer = () => {
     drawer.hidden = true;
     handle.setAttribute("aria-expanded", "false");
+    positionDrawer(false);
     handle.focus();
+  };
+  const toggleDrawer = () => {
+    if (drawer.hidden) openDrawer();
+    else closeDrawer();
   };
   const changeFilter = () => {
     items = [];
     total = 0;
     nextOffset = 0;
+    loaded = false;
     approvalErrors.clear();
     void load(0, false);
   };
@@ -3255,6 +3317,7 @@ function initializeSeerrDrawer(root, ports) {
     items = [];
     total = 0;
     nextOffset = 0;
+    loaded = false;
     approvalErrors.clear();
     void load(0, false);
   };
@@ -3264,17 +3327,61 @@ function initializeSeerrDrawer(root, ports) {
   const escape = (event) => {
     if (event.key === "Escape" && !drawer.hidden) closeDrawer();
   };
-  handle.addEventListener("click", openDrawer);
+  const finishDrag = (persist) => {
+    if (dragStartX === null) return;
+    dragShield?.removeEventListener("mousemove", dragMove);
+    dragShield?.removeEventListener("mouseup", dragEnd);
+    dragShield?.remove();
+    dragShield = null;
+    root.defaultView?.removeEventListener("blur", dragBlur);
+    dragStartX = null;
+    if (persist && dragged) persistWidth();
+  };
+  const dragMove = (event) => {
+    if (dragStartX === null || drawer.hidden) return;
+    if ((event.buttons & 1) === 0) {
+      finishDrag(true);
+      return;
+    }
+    const delta = dragStartX - event.clientX;
+    if (Math.abs(delta) > 2) dragged = true;
+    drawerWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(dragStartWidth + delta)));
+    positionDrawer(true);
+  };
+  const dragEnd = () => {
+    const activate = !dragged;
+    finishDrag(true);
+    if (activate) closeDrawer();
+  };
+  const dragBlur = () => finishDrag(true);
+  const startDrag = (event) => {
+    if (event.button !== 0 || drawer.hidden) return;
+    event.preventDefault();
+    dragStartX = event.clientX;
+    dragStartWidth = drawerWidth;
+    dragged = false;
+    dragShield?.remove();
+    dragShield = node(root, "div", "seerr-drag-shield");
+    dragShield.addEventListener("mousemove", dragMove);
+    dragShield.addEventListener("mouseup", dragEnd);
+    root.body.append(dragShield);
+    root.defaultView?.addEventListener("blur", dragBlur);
+  };
+  handle.addEventListener("click", toggleDrawer);
+  handle.addEventListener("mousedown", startDrag);
   close.addEventListener("click", closeDrawer);
   authorize.addEventListener("click", grantAndLoad);
   filter.addEventListener("change", changeFilter);
   refresh.addEventListener("click", refreshList);
   more.addEventListener("click", loadMore);
   root.addEventListener("keydown", escape);
+  positionDrawer(false);
   return { dispose() {
     disposed = true;
     generation2++;
-    handle.removeEventListener("click", openDrawer);
+    finishDrag(false);
+    handle.removeEventListener("click", toggleDrawer);
+    handle.removeEventListener("mousedown", startDrag);
     close.removeEventListener("click", closeDrawer);
     authorize.removeEventListener("click", grantAndLoad);
     filter.removeEventListener("change", changeFilter);
@@ -3822,7 +3929,7 @@ var seededTitle = title.value.trim();
 var seededYear = year.value.trim();
 var seededKind = params.get("mediaKind");
 if (params.has("tmdbId") && seededTitle && seededTitle.length <= 200 && (!seededYear || /^\d{4}$/.test(seededYear)) && (seededKind === "movie" || seededKind === "tv") && Number.isSafeInteger(seededTmdbId) && seededTmdbId > 0) {
-  titleValidation.acceptReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
+  void titleValidation.resolveTmdbReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
 }
 window.addEventListener("pagehide", () => {
   comparisonQueue.dispose();

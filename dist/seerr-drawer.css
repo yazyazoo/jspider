@@ -2,7 +2,7 @@
   position: fixed;
   z-index: 1100;
   right: 0;
-  top: 45%;
+  top: 0;
   padding: 14px 8px;
   border: 1px solid #6dd6c9;
   border-right: 0;
@@ -12,6 +12,8 @@
   font-weight: 800;
   writing-mode: vertical-rl;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
 }
 .seerr-handle:disabled { opacity: .55; cursor: wait; }
 .seerr-drawer {
@@ -25,7 +27,9 @@
   color: #f2fbff;
   border-left: 1px solid #547283;
   box-shadow: -12px 0 30px #0008;
+  box-sizing: border-box;
 }
+.seerr-drag-shield { position: fixed; inset: 0; z-index: 1101; cursor: ew-resize; background: transparent; user-select: none; }
 .seerr-drawer[hidden] { display: none; }
 .seerr-header, .seerr-controls, .seerr-actions { display: flex; align-items: center; gap: 10px; }
 .seerr-header { justify-content: space-between; }

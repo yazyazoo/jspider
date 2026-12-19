@@ -35,7 +35,7 @@ function setup(overrides: Partial<SeerrDrawerPorts> = {}) {
   return { ports, controller };
 }
 
-beforeEach(() => { document.body.replaceChildren(); });
+beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 
 it('creates one closed Seer drawer with the Jellyseerr filters and pending selected', async () => {
   const { ports } = setup();
@@ -43,6 +43,8 @@ it('creates one closed Seer drawer with the Jellyseerr filters and pending selec
   const drawer = document.querySelector<HTMLElement>('.seerr-drawer')!;
   expect(handle.textContent).toBe('Seer');
   expect(drawer.hidden).toBe(true);
+  expect(handle.style.top).toBe('0px');
+  expect(handle.style.right).toBe('0px');
   const select = document.querySelector<HTMLSelectElement>('.seerr-filter')!;
   expect([...select.options].map(option => option.value)).toEqual([
     'all', 'approved', 'available', 'pending', 'processing', 'unavailable', 'failed', 'deleted',
@@ -56,8 +58,12 @@ it('loads pending requests only when opened and renders safe card actions', asyn
   const openItem = vi.fn(), openSearch = vi.fn();
   const { ports } = setup({ openItem, openSearch });
   const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
+  const drawer = document.querySelector<HTMLElement>('.seerr-drawer')!;
   handle.click();
   await vi.waitFor(() => expect(ports.list).toHaveBeenCalledWith('pending', 0));
+  expect(drawer.style.width).toBe('430px');
+  expect(handle.style.top).toBe('18px');
+  expect(handle.style.right).toBe('430px');
   const card = document.querySelector<HTMLElement>('[data-seerr-request-id="1"]')!;
   expect(card.textContent).toContain('Serie 1');
   expect(card.textContent).toContain('Da approvare');
@@ -66,6 +72,39 @@ it('loads pending requests only when opened and renders safe card actions', asyn
   expect(openItem).toHaveBeenCalledWith('https://seer.example/tv/1001');
   card.querySelector<HTMLButtonElement>('.seerr-search')!.click();
   expect(openSearch).toHaveBeenCalledWith(expect.objectContaining({ requestId: 1, tmdbId: 1001 }));
+});
+
+it('closes from the attached handle, preserves loaded data, and reopens without another request', async () => {
+  const { ports } = setup();
+  const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
+  const drawer = document.querySelector<HTMLElement>('.seerr-drawer')!;
+  handle.click();
+  await vi.waitFor(() => expect(ports.list).toHaveBeenCalledOnce());
+  handle.click();
+  expect(drawer.hidden).toBe(true);
+  expect(handle.style.top).toBe('0px');
+  expect(handle.style.right).toBe('0px');
+  handle.click();
+  expect(drawer.hidden).toBe(false);
+  expect(document.querySelector('[data-seerr-request-id="1"]')).not.toBeNull();
+  await Promise.resolve();
+  expect(ports.list).toHaveBeenCalledOnce();
+});
+
+it('resizes from the attached handle while dragging and remembers the width', async () => {
+  setup();
+  const handle = document.querySelector<HTMLButtonElement>('.seerr-handle')!;
+  const drawer = document.querySelector<HTMLElement>('.seerr-drawer')!;
+  handle.click();
+  await vi.waitFor(() => expect(document.querySelector('.seerr-card')).not.toBeNull());
+  handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 600 }));
+  const shield = document.querySelector<HTMLElement>('.seerr-drag-shield')!;
+  expect(shield).not.toBeNull();
+  shield.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 500 }));
+  expect(drawer.style.width).toBe('530px');
+  expect(handle.style.right).toBe('530px');
+  shield.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 500 }));
+  expect(localStorage.getItem('jspider.seerrDrawerWidth')).toBe('530');
 });
 
 it('reloads filters, appends the next page, and removes duplicate request ids', async () => {

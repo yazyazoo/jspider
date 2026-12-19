@@ -27,6 +27,12 @@ const FILTER_LABELS: Record<SeerrRequestFilter, string> = {
   deleted: 'Eliminate',
 };
 
+const WIDTH_STORAGE_KEY = 'jspider.seerrDrawerWidth';
+const DEFAULT_WIDTH = 430;
+const MIN_WIDTH = 320;
+const MAX_WIDTH = 720;
+const OPEN_HANDLE_TOP = 18;
+
 function node<K extends keyof HTMLElementTagNameMap>(
   document: Document,
   tag: K,
@@ -87,16 +93,38 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   let access = false;
   let disposed = false;
   let loading = false;
+  let loaded = false;
   let generation = 0;
   let items: SeerrRequestItem[] = [];
   let total = 0;
   let nextOffset = 0;
+  let drawerWidth = DEFAULT_WIDTH;
+  try {
+    const stored = Number(root.defaultView?.localStorage.getItem(WIDTH_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored >= MIN_WIDTH && stored <= MAX_WIDTH) drawerWidth = Math.round(stored);
+  } catch { /* The drawer still works when local storage is unavailable. */ }
+  let dragStartX: number | null = null;
+  let dragStartWidth = drawerWidth;
+  let dragged = false;
+  let dragShield: HTMLDivElement | null = null;
   const approving = new Set<number>();
   const approvalErrors = new Map<number, string>();
 
   const currentFilter = () => filter.value as SeerrRequestFilter;
   const showError = (text: string) => { error.textContent = text; error.hidden = false; };
   const clearError = () => { error.textContent = ''; error.hidden = true; };
+  const visibleWidth = () => Math.min(drawerWidth, root.defaultView?.innerWidth || drawerWidth);
+  const positionDrawer = (open: boolean) => {
+    const width = visibleWidth();
+    drawer.style.width = `${width}px`;
+    handle.style.top = open ? `${OPEN_HANDLE_TOP}px` : '0px';
+    handle.style.right = open ? `${width}px` : '0px';
+    handle.style.cursor = open ? 'ew-resize' : 'pointer';
+  };
+  const persistWidth = () => {
+    try { root.defaultView?.localStorage.setItem(WIDTH_STORAGE_KEY, String(drawerWidth)); }
+    catch { /* Resizing remains available for the current page. */ }
+  };
 
   function render(): void {
     cards.replaceChildren();
@@ -155,6 +183,7 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
       items = [...new Map(merged.map(item => [item.requestId, item])).values()];
       total = page.total;
       nextOffset = page.offset + page.limit;
+      loaded = true;
     } catch (cause) {
       if (token === generation) showError(message(cause, 'Lettura richieste Seer non riuscita.'));
     } finally {
@@ -195,12 +224,16 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   async function prepareAndLoad(): Promise<void> {
     clearError(); status.textContent = 'Preparazione Seer…';
     try {
+      if (connection?.configured && access) {
+        if (loaded) render(); else await load(0, false);
+        return;
+      }
       connection ??= await ports.connection();
       if (!connection.configured || !connection.baseUrl) {
         showError('Configura URL e API key di Seer nelle impostazioni.'); render(); return;
       }
       access = await ports.hasAccess(connection.baseUrl);
-      if (access) await load(0, false);
+      if (access) { if (loaded) render(); else await load(0, false); }
       else { status.textContent = 'Autorizza il collegamento a Seer.'; render(); }
     } catch (cause) {
       showError(message(cause, 'Configurazione Seer non disponibile.')); render();
@@ -208,27 +241,59 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
   }
 
   const openDrawer = () => {
-    if (!drawer.hidden) {
-      if (!access) grantAndLoad();
-      return;
-    }
+    if (!drawer.hidden) return;
     drawer.hidden = false; handle.setAttribute('aria-expanded', 'true'); close.focus();
+    positionDrawer(true);
     void prepareAndLoad();
   };
-  const closeDrawer = () => { drawer.hidden = true; handle.setAttribute('aria-expanded', 'false'); handle.focus(); };
-  const changeFilter = () => { items = []; total = 0; nextOffset = 0; approvalErrors.clear(); void load(0, false); };
-  const refreshList = () => { items = []; total = 0; nextOffset = 0; approvalErrors.clear(); void load(0, false); };
+  const closeDrawer = () => { drawer.hidden = true; handle.setAttribute('aria-expanded', 'false'); positionDrawer(false); handle.focus(); };
+  const toggleDrawer = () => { if (drawer.hidden) openDrawer(); else closeDrawer(); };
+  const changeFilter = () => { items = []; total = 0; nextOffset = 0; loaded = false; approvalErrors.clear(); void load(0, false); };
+  const refreshList = () => { items = []; total = 0; nextOffset = 0; loaded = false; approvalErrors.clear(); void load(0, false); };
   const loadMore = () => { void load(nextOffset, true); };
   const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); };
 
-  handle.addEventListener('click', openDrawer); close.addEventListener('click', closeDrawer);
+  const finishDrag = (persist: boolean) => {
+    if (dragStartX === null) return;
+    dragShield?.removeEventListener('mousemove', dragMove);
+    dragShield?.removeEventListener('mouseup', dragEnd);
+    dragShield?.remove(); dragShield = null;
+    root.defaultView?.removeEventListener('blur', dragBlur);
+    dragStartX = null;
+    if (persist && dragged) persistWidth();
+  };
+  const dragMove = (event: MouseEvent) => {
+    if (dragStartX === null || drawer.hidden) return;
+    if ((event.buttons & 1) === 0) { finishDrag(true); return; }
+    const delta = dragStartX - event.clientX;
+    if (Math.abs(delta) > 2) dragged = true;
+    drawerWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(dragStartWidth + delta)));
+    positionDrawer(true);
+  };
+  const dragEnd = () => {
+    const activate = !dragged;
+    finishDrag(true);
+    if (activate) closeDrawer();
+  };
+  const dragBlur = () => finishDrag(true);
+  const startDrag = (event: MouseEvent) => {
+    if (event.button !== 0 || drawer.hidden) return;
+    event.preventDefault();
+    dragStartX = event.clientX; dragStartWidth = drawerWidth; dragged = false;
+    dragShield?.remove(); dragShield = node(root, 'div', 'seerr-drag-shield');
+    dragShield.addEventListener('mousemove', dragMove); dragShield.addEventListener('mouseup', dragEnd);
+    root.body.append(dragShield); root.defaultView?.addEventListener('blur', dragBlur);
+  };
+
+  handle.addEventListener('click', toggleDrawer); handle.addEventListener('mousedown', startDrag); close.addEventListener('click', closeDrawer);
   authorize.addEventListener('click', grantAndLoad);
   filter.addEventListener('change', changeFilter); refresh.addEventListener('click', refreshList);
   more.addEventListener('click', loadMore); root.addEventListener('keydown', escape);
+  positionDrawer(false);
 
   return { dispose() {
-    disposed = true; generation++;
-    handle.removeEventListener('click', openDrawer); close.removeEventListener('click', closeDrawer);
+    disposed = true; generation++; finishDrag(false);
+    handle.removeEventListener('click', toggleDrawer); handle.removeEventListener('mousedown', startDrag); close.removeEventListener('click', closeDrawer);
     authorize.removeEventListener('click', grantAndLoad);
     filter.removeEventListener('change', changeFilter); refresh.removeEventListener('click', refreshList);
     more.removeEventListener('click', loadMore); root.removeEventListener('keydown', escape);

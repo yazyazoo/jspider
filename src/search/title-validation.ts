@@ -28,8 +28,8 @@ export function initializeTitleValidation(root:Document,ports:Ports){
   renderCandidateCards(results,candidates,valid()?selected?.id??null:null,{validate:c=>accept(c,false),fallback:c=>accept(c,true)},ratings);
  }
  function invalidate(){generation++;busy=false;confirmed=null;selected=null;candidates=[];ratings=new Map();lookupImdb='';mediaId.sync();status.textContent='Convalida il titolo per abilitare la fase 2.';render();ports.invalidated?.();ports.changed();}
- function accept(candidate:TmdbCandidate,fallback:boolean){
-  if(busy||resultsSignature!==signature()||!candidates.includes(candidate))return;
+ function accept(candidate:TmdbCandidate,fallback:boolean,automatic=false){
+  if((busy&&!automatic)||resultsSignature!==signature()||!candidates.includes(candidate))return;
   if(fallback&&!/^\d{4}$/.test(candidate.year))return;
   mediaId.apply(candidate);selected=candidate;
   const imdbId=candidateImdbId(candidate)||lookupImdb;
@@ -38,7 +38,7 @@ export function initializeTitleValidation(root:Document,ports:Ports){
   status.textContent='Convalidato: '+candidate.title+(candidate.year?' ('+candidate.year+')':'')+(fallback?' · titolo e anno':' · TMDB '+candidate.id);
   render();ports.accepted?.(candidate,fallback);ports.changed();
  }
- async function search(mode:TmdbSearchInput['mode']){
+ async function search(mode:TmdbSearchInput['mode'],autoAcceptTmdbId?:number){
   let input:TmdbSearchInput;
   try {input=mediaId.read(mode,ports.sourceImdbId());}
   catch(reason){status.textContent=reason instanceof Error?reason.message:String(reason);return;}
@@ -60,6 +60,11 @@ export function initializeTitleValidation(root:Document,ports:Ports){
     if(token!==generation||expectedSignature!==resultsSignature)return;
     ratings=result;render();ports.changed();
    }).catch(()=>undefined);
+   if(autoAcceptTmdbId!==undefined){
+    const exact=candidates.length===1&&candidates[0]!.id===autoAcceptTmdbId&&candidates[0]!.mediaKind===input.mediaKind?candidates[0]:null;
+    if(!exact)throw new Error('TMDB non ha confermato l’identificativo Seer.');
+    accept(exact,false,true);
+   }
   }catch(reason){if(token===generation)status.textContent=reason instanceof Error?reason.message:String(reason);}
   finally{if(token===generation){busy=false;render();ports.changed();}}
  }
@@ -77,6 +82,11 @@ export function initializeTitleValidation(root:Document,ports:Ports){
    generation++;busy=false;fields.title.value=identity.title;fields.year.value=identity.year;fields.kind.value=identity.mediaKind;fields.identifier.value='';mediaId.sync();
    confirmed={...identity};confirmedSignature=signature();candidates=[];ratings=new Map();selected=null;
    status.textContent='Convalidato: '+identity.title+(identity.year?' ('+identity.year+')':'')+(identity.tmdbId?' · TMDB '+identity.tmdbId:'');render();ports.changed();
+  },
+  resolveTmdbReference(identity:ConfirmedSearchTitle&{tmdbId:number}){
+   generation++;busy=false;confirmed=null;selected=null;candidates=[];ratings=new Map();lookupImdb='';
+   fields.title.value=identity.title;fields.year.value=identity.year;fields.kind.value=identity.mediaKind;fields.identifier.value=String(identity.tmdbId);mediaId.sync();
+   return search('auto',identity.tmdbId);
   },
   dispose(){generation++;form.removeEventListener('submit',submit);imdb.removeEventListener('click',fromImdb);for(const field of identityFields)field.removeEventListener('input',invalidate);},
  };

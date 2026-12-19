@@ -427,7 +427,7 @@ if (params.has('tmdbId') && seededTitle && seededTitle.length <= 200
   && (!seededYear || /^\d{4}$/.test(seededYear))
   && (seededKind === 'movie' || seededKind === 'tv')
   && Number.isSafeInteger(seededTmdbId) && seededTmdbId > 0) {
-  titleValidation.acceptReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
+  void titleValidation.resolveTmdbReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
 }
 window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); seerrDrawer.dispose(); });
 installSearchDiagnostics(() => state);

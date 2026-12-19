@@ -102,11 +102,15 @@ it('does not auto search on a prefilled normal page or an ID-only link',async()=
  history.replaceState(null,'','/?title=Alien&year=1979&identifier=tt0078748');await import('../src/search/page');await Promise.resolve();
  expect(send).not.toHaveBeenCalled();expect(get<HTMLInputElement>('title').value).toBe('Alien');expect(get('start-search').matches(':disabled')).toBe(true);
 });
-it('accepts a Seer TMDB identity without starting any search engine',async()=>{
+it('resolves and validates the visible Seer TMDB id without starting any search engine',async()=>{
  history.replaceState(null,'','/?title=Alien&year=1979&mediaKind=movie&tmdbId=348');await import('../src/search/page');await Promise.resolve();
- expect(get<HTMLInputElement>('title').value).toBe('Alien');expect(get('start-search').matches(':disabled')).toBe(false);
+ await vi.waitFor(()=>expect(send.mock.calls.some(call=>call[0].action==='tmdb.search')).toBe(true));
+ const tmdbCall=send.mock.calls.find(call=>call[0].action==='tmdb.search')?.[0];
+ expect(tmdbCall.input).toMatchObject({mode:'auto',identifier:'348',mediaKind:'movie'});
+ expect(get<HTMLInputElement>('media-id').value).toBe('348');
+ await vi.waitFor(()=>expect(get('start-search').matches(':disabled')).toBe(false));
  expect(get('title-status').textContent).toContain('TMDB 348');
- expect(send.mock.calls.some(call=>['search.start','prowlarr.search','amule.search','tmdb.search'].includes(call[0].action))).toBe(false);
+ expect(send.mock.calls.some(call=>['search.start','prowlarr.search','amule.search'].includes(call[0].action))).toBe(false);
 });
 it('accepts a full ID link without title/year and waits for manual validation',async()=>{
  await import('../src/search/page');get<HTMLInputElement>('media-id').value='https://www.imdb.com/title/tt0078748/';get('media-id').dispatchEvent(new Event('input'));get('imdb-search').click();
