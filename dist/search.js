@@ -741,8 +741,8 @@ function linkDeliveryLabels(variant) {
     else {
       let service = "";
       try {
-        const origin3 = new URL(url).origin;
-        service = config_default.origins.includes(origin3) ? "Filecrypt" : config_default2.origins.includes(origin3) ? "Keeplinks" : "";
+        const origin4 = new URL(url).origin;
+        service = config_default.origins.includes(origin4) ? "Filecrypt" : config_default2.origins.includes(origin4) ? "Keeplinks" : "";
       } catch {
       }
       labels3.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
@@ -797,10 +797,10 @@ var labels = {
   "authentication-required": "Accesso richiesto"
 };
 function badge(document2, text, className = "") {
-  const node = document2.createElement("span");
-  node.className = "badge " + className;
-  node.textContent = text;
-  return node;
+  const node2 = document2.createElement("span");
+  node2.className = "badge " + className;
+  node2.textContent = text;
+  return node2;
 }
 function articleLink(document2, offer) {
   const link = document2.createElement("a");
@@ -961,17 +961,17 @@ function renderCards(document2, target, input) {
       statuses.className = "source-statuses";
       statuses.setAttribute("aria-label", title2);
       for (const site of sites2) {
-        const node = document2.createElement("li");
-        node.dataset.status = site.status;
-        node.textContent = site.siteName + " \xB7 " + labels[site.status] + (site.message ? " \xB7 " + site.message : "") + (site.truncated ? " \xB7 Risultati parziali: raggiunto il limite di ricerca." : "");
-        statuses.append(node);
+        const node2 = document2.createElement("li");
+        node2.dataset.status = site.status;
+        node2.textContent = site.siteName + " \xB7 " + labels[site.status] + (site.message ? " \xB7 " + site.message : "") + (site.truncated ? " \xB7 Risultati parziali: raggiunto il limite di ricerca." : "");
+        statuses.append(node2);
       }
       group.append(heading, statuses);
       fragment.append(group);
     }
   }
   target.replaceChildren(fragment);
-  if (focus) [...target.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focus)?.focus({ preventScroll: true });
+  if (focus) [...target.querySelectorAll("[data-focus-key]")].find((node2) => node2.dataset.focusKey === focus)?.focus({ preventScroll: true });
 }
 
 // src/search/views/link-count.ts
@@ -1360,12 +1360,12 @@ var AmuleClient = class {
 
 // src/amule/frame-bridge.ts
 function createAmuleFrameBridge(frame, base, nonce) {
-  const owner = frame.ownerDocument.defaultView, origin3 = new URL(base).origin;
+  const owner = frame.ownerDocument.defaultView, origin4 = new URL(base).origin;
   let isReady = false, closed = false;
   const waiting = /* @__PURE__ */ new Set();
   const requests = /* @__PURE__ */ new Map();
-  const message = (event) => {
-    if (event.origin !== origin3 || event.source !== frame.contentWindow || event.data?.channel !== config_default4.channel || event.data.nonce !== nonce) return;
+  const message2 = (event) => {
+    if (event.origin !== origin4 || event.source !== frame.contentWindow || event.data?.channel !== config_default4.channel || event.data.nonce !== nonce) return;
     if (event.data.type === "ready") {
       isReady = true;
       for (const waiter of waiting) waiter.resolve();
@@ -1379,7 +1379,7 @@ function createAmuleFrameBridge(frame, base, nonce) {
       else task.reject(new Error(typeof event.data.error === "string" ? event.data.error : "Ricerca aMule non verificata. Controlla la WebUI prima di ripetere."));
     }
   };
-  owner.addEventListener("message", message);
+  owner.addEventListener("message", message2);
   const ready = async () => {
     if (closed) throw new Error("WebUI aMule chiusa.");
     if (!isReady) await new Promise((resolve, reject) => waiting.add({ resolve, reject }));
@@ -1390,12 +1390,12 @@ function createAmuleFrameBridge(frame, base, nonce) {
     const id = crypto.randomUUID();
     await new Promise((resolve, reject) => {
       requests.set(id, { resolve, reject });
-      frame.contentWindow.postMessage({ channel: config_default4.channel, nonce, type: "search", id, query }, origin3);
+      frame.contentWindow.postMessage({ channel: config_default4.channel, nonce, type: "search", id, query }, origin4);
     });
   };
   return { ready, search, dispose() {
     closed = true;
-    owner.removeEventListener("message", message);
+    owner.removeEventListener("message", message2);
     const error2 = new Error("Collegamento WebUI aMule terminato.");
     for (const task of [...waiting, ...requests.values()]) task.reject(error2);
     waiting.clear();
@@ -1683,7 +1683,7 @@ function createProwlarrDownloads(changed) {
       for (const mode of ["client", "file"]) {
         const key = JSON.stringify([context?.base, mode, item.grab?.indexerId, item.grab?.guid, mode === "file" ? item.downloadPath : ""]);
         const state2 = states.get(key), available = mode === "client" ? Boolean(item.grab) : Boolean(item.downloadPath);
-        const button = doc.createElement("button"), message = doc.createElement("span");
+        const button = doc.createElement("button"), message2 = doc.createElement("span");
         button.className = mode === "client" ? "prowlarr-grab" : "prowlarr-file secondary";
         button.type = "button";
         button.textContent = state2?.phase === "pending" ? mode === "client" ? "Invio\u2026" : "Download\u2026" : mode === "client" && state2?.phase === "done" ? "Inviato al client" : mode === "client" ? "Invia al client" : "Scarica .torrent";
@@ -1696,10 +1696,10 @@ function createProwlarrDownloads(changed) {
         button.classList.toggle("is-pending", state2?.phase === "pending");
         if (state2?.phase === "pending" || state2?.phase === "done") button.title = (mode === "file" && state2.phase === "done" ? "Download avviato. Scarica di nuovo il .torrent" : label.textContent) ?? "";
         button.setAttribute("aria-label", label.textContent + ": " + item.title);
-        message.className = "prowlarr-download-message";
-        message.setAttribute("role", "status");
-        message.textContent = state2?.message ?? "";
-        message.classList.add(state2?.phase === "error" ? "failed" : "visually-hidden");
+        message2.className = "prowlarr-download-message";
+        message2.setAttribute("role", "status");
+        message2.textContent = state2?.message ?? "";
+        message2.classList.add(state2?.phase === "error" ? "failed" : "visually-hidden");
         button.addEventListener("click", () => {
           const current = states.get(key);
           if (!context || !available || current?.phase === "pending" || mode === "client" && current?.phase === "done") return;
@@ -1717,7 +1717,7 @@ function createProwlarrDownloads(changed) {
           })();
         });
         actions.append(button);
-        cell.append(message);
+        cell.append(message2);
       }
       return cell;
     }
@@ -2525,7 +2525,7 @@ function initializeTitleValidation(root, ports) {
       candidates = [];
       ratings = /* @__PURE__ */ new Map();
       selected = null;
-      status2.textContent = "Convalidato nella sidebar: " + identity.title + (identity.year ? " (" + identity.year + ")" : "");
+      status2.textContent = "Convalidato: " + identity.title + (identity.year ? " (" + identity.year + ")" : "") + (identity.tmdbId ? " \xB7 TMDB " + identity.tmdbId : "");
       render2();
       ports.changed();
     },
@@ -2584,8 +2584,8 @@ function ratingValue(source, value2) {
 function searchQuery(input) {
   return [input.title.trim(), input.year.trim()].filter(Boolean).join(" ");
 }
-function queryUrl(origin3, pathname, key, value2) {
-  const url = new URL(pathname, origin3);
+function queryUrl(origin4, pathname, key, value2) {
+  const url = new URL(pathname, origin4);
   url.searchParams.set(key, value2);
   return url.toString();
 }
@@ -2722,10 +2722,10 @@ async function loadCandidateEnrichments(candidates, configured, lookup, justWatc
 
 // src/sidebar/emby-status.ts
 function led(document2, state2) {
-  const node = document2.createElement("span");
-  node.className = `emby-led ${state2}`;
-  node.setAttribute("aria-hidden", "true");
-  return node;
+  const node2 = document2.createElement("span");
+  node2.className = `emby-led ${state2}`;
+  node2.setAttribute("aria-hidden", "true");
+  return node2;
 }
 function renderEmbyStatus(container, status2, options = {}) {
   const document2 = container.ownerDocument;
@@ -2759,12 +2759,12 @@ function renderEmbyStatus(container, status2, options = {}) {
     const selectedSeries = status2.state === "present" ? status2.series : void 0;
     const selectedSeasonId = selectedSeries?.selectedSeasonId ?? null;
     const loading = selectedSeasonId !== null && options.loadingSeasonId === selectedSeasonId;
-    const message = selectedSeries && status2.files.length === 0 ? options.seasonError ?? (loading ? "Caricamento episodio 1\u2026" : "Episodio 1 non presente.") : null;
-    const files = status2.files.length ? status2.files : message ? [] : ["Nome file non disponibile"];
-    if (message) {
+    const message2 = selectedSeries && status2.files.length === 0 ? options.seasonError ?? (loading ? "Caricamento episodio 1\u2026" : "Episodio 1 non presente.") : null;
+    const files = status2.files.length ? status2.files : message2 ? [] : ["Nome file non disponibile"];
+    if (message2) {
       const row = document2.createElement("div");
       row.className = "emby-file-row";
-      row.append(led(document2, options.seasonError ? "unavailable" : loading ? "checking" : "absent"), message);
+      row.append(led(document2, options.seasonError ? "unavailable" : loading ? "checking" : "absent"), message2);
       list.append(row);
     }
     for (const file of files) {
@@ -2864,7 +2864,7 @@ var sensitiveControl = (element2) => {
 };
 function sanitizeDiagnosticHtml(root) {
   const copy = root.documentElement.cloneNode(true);
-  copy.querySelectorAll("script").forEach((node) => node.remove());
+  copy.querySelectorAll("script").forEach((node2) => node2.remove());
   const actual = [...root.querySelectorAll("input,textarea,select")];
   const cloned = [...copy.querySelectorAll("input,textarea,select")];
   actual.forEach((control, index) => {
@@ -2883,13 +2883,13 @@ function sanitizeDiagnosticHtml(root) {
       [...clone.options].forEach((option) => option.toggleAttribute("selected", option.value === control.value));
     }
   });
-  copy.querySelectorAll("[data-secret]").forEach((node) => node.remove());
+  copy.querySelectorAll("[data-secret]").forEach((node2) => node2.remove());
   return "<!doctype html>\n" + copy.outerHTML;
 }
 function installPageDiagnostics(options, api = chrome, root = document) {
   if (!api.runtime.onMessageExternal) return;
-  api.runtime.onMessageExternal.addListener((message, sender, reply) => {
-    if (!options.actions.includes(String(message?.action ?? ""))) return void 0;
+  api.runtime.onMessageExternal.addListener((message2, sender, reply) => {
+    if (!options.actions.includes(String(message2?.action ?? ""))) return void 0;
     void (async () => {
       const url = new URL(root.location.href);
       if (url.protocol !== "chrome-extension:" || url.hostname !== api.runtime.id || url.pathname !== options.path) {
@@ -2901,7 +2901,7 @@ function installPageDiagnostics(options, api = chrome, root = document) {
       const config = await response.json();
       if (config.diagnosticBridgeExtensionId !== sender.id) throw new Error("bridge_not_authorized");
       const tab = await api.tabs.getCurrent();
-      if (!tab?.id || tab.id !== message.tabId) return null;
+      if (!tab?.id || tab.id !== message2.tabId) return null;
       return options.snapshot(url.href);
     })().then(
       (data) => {
@@ -2964,7 +2964,7 @@ function renderSearchResults(document2, target, input) {
     target.append(note);
   }
   if (focus)
-    [...target.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focus)?.focus({ preventScroll: true });
+    [...target.querySelectorAll("[data-focus-key]")].find((node2) => node2.dataset.focusKey === focus)?.focus({ preventScroll: true });
 }
 
 // src/search/config.json
@@ -2979,6 +2979,359 @@ var config_default6 = {
   sessionLifetimeMs: 36e5,
   existingTabProbeTimeoutMs: 2e3
 };
+
+// src/seerr/contracts.ts
+var SEERR_REQUEST_FILTERS = [
+  "all",
+  "approved",
+  "available",
+  "pending",
+  "processing",
+  "unavailable",
+  "failed",
+  "deleted"
+];
+
+// src/seerr/drawer.ts
+var FILTER_LABELS = {
+  all: "Tutte",
+  approved: "Approvate",
+  available: "Disponibili",
+  pending: "Da approvare",
+  processing: "In elaborazione",
+  unavailable: "Non disponibili",
+  failed: "Fallite",
+  deleted: "Eliminate"
+};
+function node(document2, tag, className) {
+  const element2 = document2.createElement(tag);
+  if (className) element2.className = className;
+  return element2;
+}
+function message(cause, fallback) {
+  return cause instanceof Error && cause.message ? cause.message : fallback;
+}
+function initializeSeerrDrawer(root, ports) {
+  const handle = node(root, "button", "seerr-handle");
+  handle.type = "button";
+  handle.textContent = "Seer";
+  handle.setAttribute("aria-expanded", "false");
+  handle.setAttribute("aria-controls", "seerr-drawer");
+  const drawer = node(root, "aside", "seerr-drawer");
+  drawer.id = "seerr-drawer";
+  drawer.hidden = true;
+  drawer.setAttribute("aria-label", "Richieste Seer");
+  const header = node(root, "header", "seerr-header");
+  const title2 = node(root, "h2");
+  title2.textContent = "Richieste Seer";
+  const close = node(root, "button", "seerr-close");
+  close.type = "button";
+  close.textContent = "\xD7";
+  close.title = "Chiudi";
+  close.setAttribute("aria-label", "Chiudi Seer");
+  header.append(title2, close);
+  const controls = node(root, "div", "seerr-controls");
+  const filterLabel = node(root, "label");
+  filterLabel.textContent = "Stato richiesta";
+  const filter = node(root, "select", "seerr-filter");
+  filter.setAttribute("aria-label", "Stato richiesta");
+  for (const value2 of SEERR_REQUEST_FILTERS) {
+    const option = node(root, "option");
+    option.value = value2;
+    option.textContent = FILTER_LABELS[value2];
+    filter.append(option);
+  }
+  filter.value = "pending";
+  filterLabel.append(filter);
+  const refresh = node(root, "button", "seerr-refresh");
+  refresh.type = "button";
+  refresh.textContent = "Aggiorna";
+  const authorize = node(root, "button", "seerr-authorize");
+  authorize.type = "button";
+  authorize.textContent = "Autorizza Seer";
+  authorize.hidden = true;
+  controls.append(filterLabel, refresh, authorize);
+  const status2 = node(root, "p", "seerr-status");
+  status2.textContent = "Preparazione\u2026";
+  const error2 = node(root, "p", "seerr-error");
+  error2.hidden = true;
+  const cards = node(root, "div", "seerr-cards");
+  const more = node(root, "button", "seerr-more");
+  more.type = "button";
+  more.textContent = "Carica altre";
+  more.hidden = true;
+  drawer.append(header, controls, status2, error2, cards, more);
+  root.body.append(handle, drawer);
+  let connection;
+  let access = false;
+  let disposed = false;
+  let loading = false;
+  let generation2 = 0;
+  let items = [];
+  let total = 0;
+  let nextOffset = 0;
+  const approving = /* @__PURE__ */ new Set();
+  const approvalErrors = /* @__PURE__ */ new Map();
+  const currentFilter = () => filter.value;
+  const showError2 = (text) => {
+    error2.textContent = text;
+    error2.hidden = false;
+  };
+  const clearError = () => {
+    error2.textContent = "";
+    error2.hidden = true;
+  };
+  function render2() {
+    cards.replaceChildren();
+    for (const item of items) {
+      const card = node(root, "article", "seerr-card");
+      card.dataset.seerrRequestId = String(item.requestId);
+      const itemLink = node(root, "a", "seerr-poster");
+      itemLink.href = item.itemUrl;
+      itemLink.target = "_blank";
+      itemLink.rel = "noopener noreferrer";
+      itemLink.setAttribute("aria-label", `Apri ${item.title} in Seer`);
+      if (item.posterUrl) {
+        const poster = node(root, "img");
+        poster.src = item.posterUrl;
+        poster.alt = "";
+        itemLink.append(poster);
+      }
+      const content = node(root, "div", "seerr-card-content");
+      const heading = node(root, "a", "seerr-title");
+      heading.href = item.itemUrl;
+      heading.target = "_blank";
+      heading.rel = "noopener noreferrer";
+      heading.textContent = item.year ? `${item.title} (${item.year})` : item.title;
+      const state2 = node(root, "p", "seerr-state");
+      state2.textContent = item.status;
+      const actions = node(root, "div", "seerr-actions");
+      if (item.canApprove) {
+        const approve = node(root, "button", "seerr-approve");
+        approve.type = "button";
+        approve.textContent = approving.has(item.requestId) ? "Approvazione\u2026" : "Approva richiesta";
+        approve.disabled = approving.has(item.requestId);
+        approve.addEventListener("click", () => {
+          void approveRequest(item);
+        });
+        actions.append(approve);
+      }
+      const search = node(root, "button", "seerr-search");
+      search.type = "button";
+      search.textContent = "Carica nella ricerca";
+      search.addEventListener("click", () => ports.openSearch(item));
+      actions.append(search);
+      const cardError = node(root, "p", "seerr-card-error");
+      const failure = approvalErrors.get(item.requestId);
+      cardError.hidden = !failure;
+      cardError.textContent = failure ?? "";
+      const open = (event) => {
+        event.preventDefault();
+        ports.openItem(item.itemUrl);
+      };
+      itemLink.addEventListener("click", open);
+      heading.addEventListener("click", open);
+      content.append(heading, state2, actions, cardError);
+      card.append(itemLink, content);
+      cards.append(card);
+    }
+    status2.textContent = loading ? "Caricamento richieste\u2026" : items.length ? `${items.length} di ${total} richieste` : "Nessuna richiesta per questo filtro.";
+    filter.disabled = loading;
+    refresh.disabled = loading;
+    authorize.hidden = access || !connection?.configured;
+    authorize.disabled = loading;
+    more.hidden = loading || !items.length || items.length >= total;
+    more.disabled = loading;
+  }
+  async function load(skip, append) {
+    if (loading || !access) return;
+    const token = ++generation2;
+    loading = true;
+    clearError();
+    render2();
+    try {
+      const page = await ports.list(currentFilter(), skip);
+      if (disposed || token !== generation2) return;
+      const merged = append ? [...items, ...page.items] : page.items;
+      items = [...new Map(merged.map((item) => [item.requestId, item])).values()];
+      total = page.total;
+      nextOffset = page.offset + page.limit;
+    } catch (cause) {
+      if (token === generation2) showError2(message(cause, "Lettura richieste Seer non riuscita."));
+    } finally {
+      if (token === generation2) {
+        loading = false;
+        render2();
+      }
+    }
+  }
+  async function approveRequest(item) {
+    if (approving.has(item.requestId)) return;
+    approving.add(item.requestId);
+    approvalErrors.delete(item.requestId);
+    render2();
+    try {
+      await ports.approve(item.requestId);
+      if (!disposed) await load(0, false);
+    } catch (cause) {
+      approvalErrors.set(item.requestId, message(cause, "Approvazione non riuscita."));
+    } finally {
+      approving.delete(item.requestId);
+      if (!disposed) render2();
+    }
+  }
+  function grantAndLoad() {
+    if (!connection?.configured || !connection.baseUrl) {
+      showError2("Configura URL e API key di Seer nelle impostazioni.");
+      return;
+    }
+    if (access) {
+      void load(0, false);
+      return;
+    }
+    clearError();
+    status2.textContent = "Autorizzazione Seer\u2026";
+    let permission;
+    try {
+      permission = ports.requestAccess(connection.baseUrl);
+    } catch (cause) {
+      showError2(message(cause, "Permesso Seer non concesso."));
+      return;
+    }
+    void permission.then((granted) => {
+      if (disposed) return;
+      if (!granted) {
+        showError2("Permesso di collegamento a Seer non concesso. Riprova dalla maniglia Seer.");
+        return;
+      }
+      access = true;
+      void load(0, false);
+    }).catch((cause) => showError2(message(cause, "Permesso Seer non concesso.")));
+  }
+  async function prepareAndLoad() {
+    clearError();
+    status2.textContent = "Preparazione Seer\u2026";
+    try {
+      connection ??= await ports.connection();
+      if (!connection.configured || !connection.baseUrl) {
+        showError2("Configura URL e API key di Seer nelle impostazioni.");
+        render2();
+        return;
+      }
+      access = await ports.hasAccess(connection.baseUrl);
+      if (access) await load(0, false);
+      else {
+        status2.textContent = "Autorizza il collegamento a Seer.";
+        render2();
+      }
+    } catch (cause) {
+      showError2(message(cause, "Configurazione Seer non disponibile."));
+      render2();
+    }
+  }
+  const openDrawer = () => {
+    if (!drawer.hidden) {
+      if (!access) grantAndLoad();
+      return;
+    }
+    drawer.hidden = false;
+    handle.setAttribute("aria-expanded", "true");
+    close.focus();
+    void prepareAndLoad();
+  };
+  const closeDrawer = () => {
+    drawer.hidden = true;
+    handle.setAttribute("aria-expanded", "false");
+    handle.focus();
+  };
+  const changeFilter = () => {
+    items = [];
+    total = 0;
+    nextOffset = 0;
+    approvalErrors.clear();
+    void load(0, false);
+  };
+  const refreshList = () => {
+    items = [];
+    total = 0;
+    nextOffset = 0;
+    approvalErrors.clear();
+    void load(0, false);
+  };
+  const loadMore = () => {
+    void load(nextOffset, true);
+  };
+  const escape = (event) => {
+    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
+  };
+  handle.addEventListener("click", openDrawer);
+  close.addEventListener("click", closeDrawer);
+  authorize.addEventListener("click", grantAndLoad);
+  filter.addEventListener("change", changeFilter);
+  refresh.addEventListener("click", refreshList);
+  more.addEventListener("click", loadMore);
+  root.addEventListener("keydown", escape);
+  return { dispose() {
+    disposed = true;
+    generation2++;
+    handle.removeEventListener("click", openDrawer);
+    close.removeEventListener("click", closeDrawer);
+    authorize.removeEventListener("click", grantAndLoad);
+    filter.removeEventListener("change", changeFilter);
+    refresh.removeEventListener("click", refreshList);
+    more.removeEventListener("click", loadMore);
+    root.removeEventListener("keydown", escape);
+    handle.remove();
+    drawer.remove();
+  } };
+}
+
+// src/seerr/client.ts
+function normalizeSeerrBaseUrl(value2) {
+  let url;
+  try {
+    url = new URL(value2.trim());
+  } catch {
+    throw new Error("URL base Jellyseerr non valido.");
+  }
+  const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (url.protocol !== "https:" && !localHttp || url.username || url.password || url.search || url.hash || !["", "/"].includes(url.pathname)) {
+    throw new Error("URL base Jellyseerr non valido.");
+  }
+  return url.origin;
+}
+
+// src/seerr/permissions.ts
+function origin3(baseUrl) {
+  const url = new URL(normalizeSeerrBaseUrl(baseUrl));
+  return `${url.protocol}//${url.hostname}/*`;
+}
+function hasSeerrAccess(baseUrl, permissions = chrome.permissions) {
+  return permissions.contains({ origins: [origin3(baseUrl)] });
+}
+function requestSeerrAccess(baseUrl, permissions = chrome.permissions) {
+  return permissions.request({ origins: [origin3(baseUrl)] });
+}
+
+// src/seerr/search-link.ts
+function buildSeerrSearchUrl(baseUrl, item) {
+  const destination = new URL(baseUrl);
+  if (destination.protocol !== "chrome-extension:" || !destination.pathname.endsWith("/search.html")) {
+    throw new Error("Destinazione della Ricerca globale non valida.");
+  }
+  const title2 = item.title.trim();
+  if (!title2 || title2.length > 200) throw new Error("Il titolo Seer non \xE8 valido.");
+  if (!Number.isSafeInteger(item.tmdbId) || item.tmdbId <= 0) throw new Error("ID TMDB Seer non valido.");
+  if (item.mediaKind !== "movie" && item.mediaKind !== "tv") throw new Error("Il tipo Seer non \xE8 valido.");
+  if (item.year && !/^\d{4}$/.test(item.year)) throw new Error("L\u2019anno Seer non \xE8 valido.");
+  destination.search = "";
+  destination.hash = "";
+  destination.searchParams.set("title", title2);
+  destination.searchParams.set("year", item.year);
+  destination.searchParams.set("mediaKind", item.mediaKind);
+  destination.searchParams.set("tmdbId", String(item.tmdbId));
+  return destination.href;
+}
 
 // src/search/page.ts
 async function background(action, data) {
@@ -3087,8 +3440,8 @@ var comparisonQueue = new ComparisonQueue({
     render();
     if (!offerId) schedulePoll(generation);
   },
-  onError(offerId, message) {
-    unlockErrors[offerId] = message;
+  onError(offerId, message2) {
+    unlockErrors[offerId] = message2;
   }
 });
 function comparisonState() {
@@ -3120,9 +3473,9 @@ comparisonRoot.querySelector("[data-comparison-stop]").addEventListener("click",
     }
   }).catch((cause) => showError("Letture fermate in questa pagina. " + String(cause.message ?? cause)));
 });
-function showError(message) {
-  error.textContent = message;
-  error.hidden = !message;
+function showError(message2) {
+  error.textContent = message2;
+  error.hidden = !message2;
 }
 var globalSettings = null;
 var loadGlobalSettings = () => globalSettings ??= background("settings.get", {});
@@ -3186,6 +3539,21 @@ var amulePanel = initializeAmulePanel(document, {
   loadConnection: () => background("settings.get", {}),
   hasAccess: hasAmuleAccess,
   requestAccess: requestAmuleAccess
+});
+var seerrDrawer = initializeSeerrDrawer(document, {
+  connection: () => background("seerr.connection", {}),
+  hasAccess: hasSeerrAccess,
+  requestAccess: requestSeerrAccess,
+  list: (filter, skip) => background("seerr.requests", { filter, skip }),
+  approve: async (requestId) => {
+    await background("seerr.approve", { requestId });
+  },
+  openItem: (url) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  },
+  openSearch: (item) => {
+    location.href = buildSeerrSearchUrl(location.href, item);
+  }
 });
 function allOffers() {
   return state?.sites.flatMap((site) => site.offers) ?? [];
@@ -3449,6 +3817,13 @@ for (const field of [title, year, mediaKind, identifier]) field.addEventListener
   sourceImdbId = "";
 });
 titleValidation.sync();
+var seededTmdbId = Number(params.get("tmdbId"));
+var seededTitle = title.value.trim();
+var seededYear = year.value.trim();
+var seededKind = params.get("mediaKind");
+if (params.has("tmdbId") && seededTitle && seededTitle.length <= 200 && (!seededYear || /^\d{4}$/.test(seededYear)) && (seededKind === "movie" || seededKind === "tv") && Number.isSafeInteger(seededTmdbId) && seededTmdbId > 0) {
+  titleValidation.acceptReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
+}
 window.addEventListener("pagehide", () => {
   comparisonQueue.dispose();
   generation++;
@@ -3456,6 +3831,7 @@ window.addEventListener("pagehide", () => {
   titleValidation.dispose();
   prowlarrPanel.dispose();
   amulePanel.dispose();
+  seerrDrawer.dispose();
 });
 installSearchDiagnostics(() => state);
 render();

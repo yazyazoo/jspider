@@ -8,6 +8,12 @@
 
 La pagina normale aperta vuota o precompilata non avvia ricerche automaticamente. **Confronta con altri siti** è un comando esplicito dalla sidebar: richiede prima il titolo convalidato e trasferisce il suo riferimento alla pagina di confronto.
 
+## Richieste Seer
+
+La maniglia verticale **Seer** è disponibile soltanto nella Ricerca globale. Al primo uso legge la configurazione e, se necessario, mostra **Autorizza Seer**; nessuna richiesta Jellyseerr parte prima dell’apertura. Il filtro iniziale è **Stato richiesta: Da approvare** e **Carica altre** aggiunge 20 richieste per volta.
+
+Titolo e locandina aprono l’elemento nella propria istanza Jellyseerr. **Approva richiesta** è visibile solo quando lo stato lo consente e richiede sempre un clic esplicito. **Carica nella ricerca** sostituisce la pagina corrente con una Ricerca globale pulita, precompilata e già convalidata tramite TMDB. Non avvia Siti, Prowlarr o aMule: scegli poi manualmente il motore desiderato.
+
 
 ## Siti e Prowlarr
 

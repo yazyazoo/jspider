@@ -17,6 +17,8 @@ linking and is refreshed by the build. Project-directory access is not required.
 
 Settings cover the full width and height of the JSpider panel. Use the application sections or shortcuts at the top; **Salva impostazioni** remains visible at the bottom. **Torna a JSpider** or Escape closes settings while preserving the home. The Seerr section stores one current instance through `seerrBaseUrl` and `seerrApiKey`; replacing both values switches the configured instance rather than keeping parallel configurations. No Seerr request is performed while saving.
 
+The **Seer** handle appears only in Global Search. Opening it does not start Sites, Prowlarr or aMule. On first use choose **Autorizza Seer** to grant browser access only to the configured origin; the URL and API key must belong to the same Jellyseerr/Seerr instance. The key stays in the background and is sent only in the `X-Api-Key` header.
+
 On the linking page, use **Conferma file già collegato** to reuse a file already remembered by Chromium without browsing folders. **Scegli config.local.json** remains available to choose a different file. After success, both the config and log-folder pages show a large green checkmark and ask you to close the page and return to JSpider.
 
 Once linked, Local Configuration shows the green **Collegato · config.local.json** status. The button changes to **Cambia file**: it only selects a different config and does not mean that linking is still required.

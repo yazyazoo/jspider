@@ -168,6 +168,7 @@ async function settingsSummary() {
     prowlarrApiKey: settings.prowlarrApiKey,
     seerrBaseUrl: settings.seerrBaseUrl,
     seerrApiKey: settings.seerrApiKey,
+    seerrConfigured: Boolean(settings.seerrBaseUrl && settings.seerrApiKey),
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
