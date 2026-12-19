@@ -235,4 +235,3 @@ export function initializeSeerrDrawer(root: Document, ports: SeerrDrawerPorts): 
     handle.remove(); drawer.remove();
   } };
 }
-

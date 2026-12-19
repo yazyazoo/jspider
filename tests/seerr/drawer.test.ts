@@ -123,4 +123,3 @@ it('prevents duplicate approvals, reloads the current filter, and reports failur
   await vi.waitFor(() => expect(document.querySelector('.seerr-card-error')?.textContent).toContain('non riuscita'));
   expect(list).toHaveBeenCalledTimes(2);
 });
-

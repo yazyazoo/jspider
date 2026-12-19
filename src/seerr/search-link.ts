@@ -18,4 +18,3 @@ export function buildSeerrSearchUrl(baseUrl: string, item: SeerrRequestItem): st
   destination.searchParams.set('tmdbId', String(item.tmdbId));
   return destination.href;
 }
-

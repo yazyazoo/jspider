@@ -32,4 +32,3 @@ it('rejects invalid TMDB identities and non-search destinations', () => {
   expect(() => buildSeerrSearchUrl('chrome-extension://jspider/search.html', { ...request, mediaKind: 'person' as never })).toThrow('tipo');
   expect(() => buildSeerrSearchUrl('chrome-extension://jspider/search.html', { ...request, title: ' ' })).toThrow('titolo');
 });
-
