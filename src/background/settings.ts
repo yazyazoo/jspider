@@ -37,6 +37,7 @@ export interface SettingsSummary {
   prowlarrApiKey: string;
   seerrBaseUrl: string;
   seerrApiKey: string;
+  seerrConfigured: boolean;
   embyBaseUrl: string;
   embyToken: string;
   logDirectoryConfig: string;
@@ -174,6 +175,7 @@ export async function settingsSummary(): Promise<SettingsSummary> {
     prowlarrApiKey: settings.prowlarrApiKey,
     seerrBaseUrl: settings.seerrBaseUrl,
     seerrApiKey: settings.seerrApiKey,
+    seerrConfigured: Boolean(settings.seerrBaseUrl && settings.seerrApiKey),
     embyBaseUrl: emby.baseUrl,
     embyToken: emby.token,
     logDirectoryConfig: typeof local._logDirectory === 'string'

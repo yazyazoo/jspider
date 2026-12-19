@@ -35,6 +35,8 @@ import type { MdbListLookupInput } from '../domain/media-ratings';
 import { MdbListClient } from './mdblist-client';
 import { JustWatchClient, type JustWatchLookupInput } from './justwatch-client';
 import { OmdbClient } from './omdb-client';
+import { SeerrClient } from '../seerr/client';
+import { SEERR_REQUEST_FILTERS, type SeerrRequestFilter } from '../seerr/contracts';
 import {
   handleQuickWorkflowLogAction,
   QuickWorkflowLogStore,
@@ -218,6 +220,39 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     const settings = await loadSettings();
     if (!settings.taskflowToken) throw new Error('Token TaskFlow non configurato.');
     return { token: settings.taskflowToken, baseUrl: settings.taskflowBaseUrl };
+  }
+  if (message.action === 'seerr.connection') {
+    const settings = await loadSettings();
+    return {
+      baseUrl: settings.seerrBaseUrl,
+      configured: Boolean(settings.seerrBaseUrl && settings.seerrApiKey),
+    };
+  }
+  if (message.action === 'seerr.requests') {
+    const filter = message.filter === undefined ? 'pending' : message.filter;
+    const skip = message.skip === undefined ? 0 : message.skip;
+    if (typeof filter !== 'string' || !SEERR_REQUEST_FILTERS.includes(filter as SeerrRequestFilter)
+      || !Number.isSafeInteger(skip) || Number(skip) < 0) {
+      throw new Error('Parametri richieste Jellyseerr non validi.');
+    }
+    const settings = await loadSettings();
+    if (!settings.seerrBaseUrl || !settings.seerrApiKey) {
+      throw new Error('Jellyseerr non configurato nelle impostazioni.');
+    }
+    return new SeerrClient(settings.seerrBaseUrl, settings.seerrApiKey)
+      .list(filter as SeerrRequestFilter, Number(skip));
+  }
+  if (message.action === 'seerr.approve') {
+    if (!Number.isSafeInteger(message.requestId) || Number(message.requestId) <= 0) {
+      throw new Error('ID richiesta Jellyseerr non valido.');
+    }
+    const settings = await loadSettings();
+    if (!settings.seerrBaseUrl || !settings.seerrApiKey) {
+      throw new Error('Jellyseerr non configurato nelle impostazioni.');
+    }
+    await new SeerrClient(settings.seerrBaseUrl, settings.seerrApiKey)
+      .approve(Number(message.requestId));
+    return { approved: true };
   }
   if (message.action === 'emby.check') {
     const emby = await loadEmbySettings();

@@ -19,6 +19,8 @@ dalla build. Non serve autorizzare l’intera cartella progetto.
 
 Le impostazioni occupano tutta la larghezza e altezza del pannello JSpider. Usa le sezioni per applicazione o i collegamenti rapidi in alto; **Salva impostazioni** resta visibile in basso. **Torna a JSpider** o Esc chiude il pannello conservando la home. La sezione Seerr conserva una sola istanza corrente tramite `seerrBaseUrl` e `seerrApiKey`: sostituire entrambi i valori cambia l’istanza configurata, senza mantenere configurazioni parallele. Il salvataggio non esegue richieste verso Seerr.
 
+La maniglia **Seer** compare soltanto nella Ricerca globale. Aprirla non avvia Siti, Prowlarr o aMule. Al primo uso premi **Autorizza Seer** per concedere al browser l’accesso alla sola origine configurata; URL e API key devono appartenere alla stessa istanza Jellyseerr/Seerr. La chiave resta nel background e viene inviata solo nell’header `X-Api-Key`.
+
 Nella pagina di collegamento, se Chromium conserva già il file, usa **Conferma file già collegato** per riutilizzarlo senza navigare tra le cartelle. **Scegli config.local.json** resta disponibile per cambiarlo. Dopo il successo, sia per il file sia per la cartella log, una grande spunta verde conferma il collegamento e invita a chiudere la pagina e tornare a JSpider.
 
 Quando il file è collegato, la sezione Configurazione locale mostra il LED verde **Collegato · config.local.json**. Il pulsante diventa **Cambia file**: serve solo per scegliere un altro config, non richiede un nuovo collegamento.

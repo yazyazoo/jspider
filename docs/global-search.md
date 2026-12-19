@@ -8,6 +8,12 @@
 
 An ordinary empty or prefilled page never auto-starts engines. **Confronta con altri siti** is an explicit sidebar command: it requires a confirmed title and hands its reference to the comparison page.
 
+## Seer requests
+
+The vertical **Seer** handle is available only in Global Search. On first use it reads the configuration and, when needed, shows **Autorizza Seer**; no Jellyseerr request runs before the drawer is opened. The initial filter is **Stato richiesta: Da approvare**, and **Carica altre** appends 20 requests at a time.
+
+The title and poster open the item in the configured Jellyseerr instance. **Approva richiesta** appears only for approvable requests and always requires an explicit click. **Carica nella ricerca** replaces the current page with a clean, prefilled Global Search whose TMDB identity is already validated. It does not start Sites, Prowlarr or aMule; choose the desired engine manually.
+
 
 ## Sites and Prowlarr
 

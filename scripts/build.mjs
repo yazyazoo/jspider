@@ -78,6 +78,7 @@ await Promise.all([
 await Promise.all([
   copyFile(resolve(root, 'src/search/search.html'), resolve(output, 'search.html')),
   copyFile(resolve(root, 'src/search/search.css'), resolve(output, 'search.css')),
+  copyFile(resolve(root, 'src/seerr/drawer.css'), resolve(output, 'seerr-drawer.css')),
   copyFile(resolve(root, 'src/ui/season-filter.css'), resolve(output, 'season-filter.css')),
   copyFile(resolve(root, 'src/settings-file.html'), resolve(output, 'settings-file.html')),
   copyFile(resolve(root, 'src/workflow-runner/workflow-runner.html'), resolve(output, 'workflow-runner.html')),

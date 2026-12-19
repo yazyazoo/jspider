@@ -14,6 +14,8 @@ queste azioni:
 | --- | --- |
 | `Ringrazia e carica le versioni` / `Ringrazia e rileggi articolo` | Ringrazia l’articolo della card e rilegge versioni/MediaInfo; non invia package a JD/TaskFlow |
 | `Importa nella raccolta` | Nessun invio esterno: prepara la raccolta locale e apre JSpider a pagina intera nella stessa scheda |
+| `Approva richiesta` nel drawer Seer | Approva soltanto la richiesta Jellyseerr selezionata |
+| `Carica nella ricerca` nel drawer Seer | Precompila e convalida TMDB nella Ricerca globale; non avvia alcun motore |
 | `Ringrazia le versioni selezionate` | Invia il ringraziamento al sito sorgente e rilegge i link sbloccati |
 | `Quick Workflow` | Invia i package a TaskFlow/JD e può creare e avviare un workflow |
 | `Carica package su JD` | Invia i package a TaskFlow/JD, senza creare ancora il workflow |
@@ -58,6 +60,7 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 La pagina separa **1 · Convalida del contenuto** da **2 · Ricerca**. Dopo la convalida si abilitano i tre motori indipendenti **Siti**, **Prowlarr** e **aMule**; Prowlarr si avvia solo col suo pulsante e dispone di filtro temporaneo sui nomi (es. S01). Chiudere uno spoiler conserva i risultati. La raccolta si importa dai soli Siti. Ogni risultato Prowlarr ha due icone inline con tooltip: **Invia al client** (configurato in Prowlarr) e **Scarica .torrent** sul PC quando disponibile, con stati ed errori nella riga. [Dettagli della ricerca Prowlarr](global-search.it.md#siti-e-prowlarr).
 
 1. Apri **Ricerca globale** dalla barra JSpider per usare il titolo corrente, oppure usa **clic destro sull’icona → Ricerca globale** per partire da una ricerca vuota.
+   In alternativa apri la maniglia **Seer**: il filtro iniziale è **Stato richiesta: Da approvare**. Puoi cambiare stato, aprire la scheda Jellyseerr, approvare manualmente una richiesta oppure usare **Carica nella ricerca**. Quest’ultimo comando ricarica la pagina con titolo, anno, tipo e TMDB già convalidati, ma non avvia ricerche.
 2. Nella fase 1 inserisci titolo/anno/tipo oppure un ID/link, usa **Cerca su IMDb** o **Cerca su TMDB** e premi **Valida questo titolo** sul candidato corretto. I candidati aggiungono rating e premi MDBList, rating JustWatch e premi OMDb solo in fallback; il controllo Emby successivo è informativo. Invio cerca solo i metadati. La fase 2 si abilita dopo la convalida: scegli stagione, profilo e soglia e avvia il motore con il suo pulsante. Nessuna ricerca parte automaticamente all’apertura. I risultati e gli stati dei siti arrivano progressivamente e, dopo ogni sito concluso, le migliori proposte correnti salgono in cima senza modificare la selezione manuale.
 3. Sblocca gli articoli con dati nascosti tramite il pulsante nella loro card. Dopo ogni ringraziamento riuscito il confronto viene rifatto e i flag seguono le nuove proposte. Completa quindi la scelta finale delle versioni.
 4. Premi **Importa nella raccolta**. La stessa scheda passa dalla Ricerca globale a JSpider a pagina intera con le sole versioni scelte, anche provenienti da siti diversi. Il lavoro prosegue qui, senza tornare alla sidebar precedente. La provenienza di ogni versione resta disponibile nel collegamento al relativo articolo.

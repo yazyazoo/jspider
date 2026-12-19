@@ -6,7 +6,7 @@ Portare le richieste Jellyseerr dentro JSpider senza automatizzare la scelta del
 
 ## Interfaccia
 
-- Una maniglia `Seer` apre lo stesso cassetto nella sidebar JSpider e nella Ricerca globale.
+- Una maniglia `Seer` apre il cassetto esclusivamente nella Ricerca globale.
 - Il cassetto mostra le richieste Jellyseerr e usa gli stessi filtri esposti da Jellyseerr; all'apertura il filtro predefinito è `Stato richiesta: Da approvare`.
 - Ogni richiesta mostra soltanto:
   - stato;
@@ -20,7 +20,6 @@ Portare le richieste Jellyseerr dentro JSpider senza automatizzare la scelta del
 
 - `Approva richiesta` approva la richiesta tramite l'API Jellyseerr e aggiorna quella card. In caso di errore mostra l'errore nella card e non presume che l'approvazione sia riuscita.
 - `Carica nella ricerca` usa `tmdbId` e tipo media forniti da Jellyseerr.
-- Dalla sidebar JSpider apre la Ricerca globale in una nuova scheda con l'item caricato.
 - Dalla Ricerca globale sostituisce l'item corrente con quello scelto.
 - JSpider convalida automaticamente il TMDB ID e popola titolo, anno e tipo.
 - Dopo la convalida non parte alcuna ricerca: restano disponibili i normali pulsanti `Cerca nei siti`, `Cerca su Prowlarr` e `Cerca su aMule`.
@@ -31,7 +30,7 @@ Portare le richieste Jellyseerr dentro JSpider senza automatizzare la scelta del
 - La pagina non riceve né visualizza la API key.
 - L'elenco viene caricato all'apertura del cassetto e può essere aggiornato manualmente.
 - Il cassetto carica 20 richieste per volta e offre `Carica altre`, così anche il filtro `Tutte` non avvia centinaia di letture dei dettagli in una volta sola.
-- Il componente grafico e il client Jellyseerr sono condivisi fra sidebar e Ricerca globale, evitando due implementazioni divergenti.
+- Il client Jellyseerr resta separato dal componente grafico della Ricerca globale.
 
 ## Fuori ambito
 
@@ -42,6 +41,6 @@ Portare le richieste Jellyseerr dentro JSpider senza automatizzare la scelta del
 
 ## Approcci considerati
 
-1. **Cassetto condiviso** — scelto: accessibile da entrambe le superfici e non occupa spazio quando è chiuso.
-2. **Elenco fisso nella Ricerca globale** — scartato: occupa spazio e non risolve l'accesso dalla sidebar.
+1. **Cassetto nella Ricerca globale** — scelto: non occupa spazio quando è chiuso e vive nella superficie dedicata alle ricerche.
+2. **Elenco fisso nella Ricerca globale** — scartato: occupa spazio anche quando non serve.
 3. **Pagina richieste dedicata** — scartato: aggiunge navigazione e complessità non necessarie al flusso manuale.

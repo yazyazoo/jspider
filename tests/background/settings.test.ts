@@ -179,6 +179,7 @@ describe('visible extension settings', () => {
     expect(await settingsSummary()).toMatchObject({
       seerrBaseUrl: 'https://redprimerose-seerr.example',
       seerrApiKey: 'file-seerr-key',
+      seerrConfigured: true,
     });
     await updateSettings({
       seerrBaseUrl: '  https://new-seerr.example/  ',
@@ -372,6 +373,7 @@ describe('visible extension settings', () => {
       prowlarrApiKey: '',
       seerrBaseUrl: '',
       seerrApiKey: '',
+      seerrConfigured: false,
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
@@ -446,6 +448,7 @@ describe('visible extension settings', () => {
       prowlarrApiKey: '',
       seerrBaseUrl: '',
       seerrApiKey: '',
+      seerrConfigured: false,
       configFileLinked: true,
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',

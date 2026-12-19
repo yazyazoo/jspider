@@ -13,6 +13,8 @@ the operator explicitly performs one of these actions:
 | --- | --- |
 | `Ringrazia e carica le versioni` / `Ringrazia e rileggi articolo` | Thanks the card’s article and reloads releases/MediaInfo; no package submission to JD/TaskFlow |
 | `Importa nella raccolta` | No external submission: prepares the local collection and opens full-page JSpider in the same tab |
+| `Approva richiesta` in the Seer drawer | Approves only the selected Jellyseerr request |
+| `Carica nella ricerca` in the Seer drawer | Prefills and validates TMDB in Global Search; starts no engine |
 | `Ringrazia le versioni selezionate` | Sends thanks to the source site and rereads unlocked links |
 | `Quick Workflow` | Submits packages to TaskFlow/JD and may create and start a workflow |
 | `Carica package su JD` | Submits packages to TaskFlow/JD, without creating a workflow yet |
@@ -57,6 +59,7 @@ at the bottom reports operation progress and errors.
 The page separates **1 · Content validation** from **2 · Search**. Confirming a title unlocks the three independent engines **Siti**, **Prowlarr** and **aMule**. Prowlarr starts only from its own button and has a temporary title filter (e.g. S01). Collapsing retains results. Collection import applies only to Sites. Each Prowlarr result has two inline icons with tooltips: **Invia al client** (configured in Prowlarr) and **Scarica .torrent** for the PC when available, with row-local status and errors. [Prowlarr search details](global-search.md#sites-and-prowlarr).
 
 1. Open **Ricerca globale** from JSpider’s toolbar to use the current title, or **right-click the extension icon → Ricerca globale** for a blank search.
+   Alternatively open the **Seer** handle. Its initial filter is **Stato richiesta: Da approvare**. You can change status, open the Jellyseerr item, manually approve a request, or choose **Carica nella ricerca**. That action reloads the page with title, year, type and TMDB already validated, but starts no search.
 2. In phase 1, enter title/year/type or an ID/link, use **Cerca su IMDb** or **Cerca su TMDB**, then choose **Valida questo titolo** on the correct candidate. Candidates add MDBList ratings/awards, the JustWatch rating and OMDb awards only as fallback; the following Emby check is informational. Enter searches metadata only. Phase 2 unlocks after confirmation: set season, profile and bitrate limit and start the desired engine with its button. Opening a page never auto-starts a search. Site results and statuses arrive progressively; after each site completes, the best current proposals move to the top without changing manual selections.
 3. Unlock articles hiding data through their card button. Every successful thanks reruns comparison and updates checkboxes to the new recommendations. Make the final version selection afterwards.
 4. Choose **Importa nella raccolta**. The same browser tab changes from Global Search to the full-page JSpider view with only the chosen releases, including selections from different sites. Continue here without returning to the previous sidebar. Each release keeps its source article link.
