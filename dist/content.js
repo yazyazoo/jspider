@@ -2283,14 +2283,14 @@ ${value}
 
   // src/sites/laforestaincantata/article.ts
   function identity2(raw, body = "") {
-    const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? "";
+    const year = raw.match(/\(\s*(19\d{2}|20\d{2})/)?.[1] ?? "";
     const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
     let seasons = seasonText ? [...new Set((seasonText.match(/\d+/g) ?? []).map(Number))] : [];
     if (seasonText && seasons.length === 2 && /[-–]/.test(seasonText) && seasons[1] > seasons[0] && seasons[1] - seasons[0] < 100) {
       seasons = Array.from({ length: seasons[1] - seasons[0] + 1 }, (_, index) => seasons[0] + index);
     }
     const episodic = isEpisodicTitle(raw);
-    const title = clean5(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
+    const title = clean5(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\(\s*(?:19|20)\d{2}/i)[0]).replace(/\s*[-–—:]\s*$/, "");
     const aliases = [title];
     for (const line of body.split("\n")) {
       const match = line.match(/^\s*Titolo (?:originale|italiano)\s*:\s*(.+)$/i);

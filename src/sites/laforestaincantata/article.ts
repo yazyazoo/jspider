@@ -32,7 +32,7 @@ const normalized = (value: unknown) => clean(value).normalize('NFD').replace(/[\
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function identity(raw: string, body = ''): Identity {
-  const year = raw.match(/\((19\d{2}|20\d{2})/)?.[1] ?? '';
+  const year = raw.match(/\(\s*(19\d{2}|20\d{2})/)?.[1] ?? '';
   const seasonText = raw.match(/stagion[ei]\s+(\d+(?:\s*[-–,/]\s*\d+)*)/i)?.[1];
   let seasons = seasonText ? [...new Set((seasonText.match(/\d+/g) ?? []).map(Number))] : [];
   if (seasonText && seasons.length === 2 && /[-–]/.test(seasonText)
@@ -40,7 +40,7 @@ function identity(raw: string, body = ''): Identity {
     seasons = Array.from({ length: seasons[1]! - seasons[0]! + 1 }, (_, index) => seasons[0]! + index);
   }
   const episodic = isEpisodicTitle(raw);
-  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\((?:19|20)\d{2}/i)[0])
+  const title = clean(raw.split(/\s*[-–—:]?\s*stagion[ei]\b|\s*\(\s*(?:19|20)\d{2}/i)[0])
     .replace(/\s*[-–—:]\s*$/, '');
   const aliases = [title];
   for (const line of body.split('\n')) {
