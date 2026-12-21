@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilecryptSessions } from '../../src/background/filecrypt';
 const url='https://filecrypt.cc/Container/638BC8E0AE.html';
 function fixture(){
@@ -19,6 +19,13 @@ function fixture(){
  return {ports,tabs,sessions:new FilecryptSessions(ports),unlock(){unlocked=true;},expire(){now+=300001;}};
 }
 describe('Filecrypt owned verification tab',()=>{
+ afterEach(()=>vi.unstubAllGlobals());
+ it('accepts Global Search as the launcher and preserves its query string',async()=>{
+  vi.stubGlobal('chrome',{runtime:{getURL:(path:string)=>'chrome-extension://qa/'+path.replace(/^\//,'')}});
+  const {tabs,sessions,ports}=fixture();tabs.set(1,{url:'chrome-extension://qa/search.html?tmdbId=123',active:false});
+  expect(await sessions.run(1,url,'prepare')).toMatchObject({state:'waiting'});
+  expect(ports.createTab).toHaveBeenCalledWith(url,1);
+ });
  it('opens only on explicit prepare and waits for a human without submitting a form',async()=>{
   const {ports,sessions}=fixture();
   expect(await sessions.run(1,url,'prepare')).toMatchObject({state:'waiting'});

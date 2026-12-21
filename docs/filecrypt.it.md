@@ -4,14 +4,14 @@
 
 La prova usa la sessione del browser e non richiede il bridge locale in produzione.
 
-1. Seleziona la versione e premi **Sblocca Filecrypt** nel suo riquadro.
+1. Nella sidebar o nella Ricerca globale, premi **Sblocca Filecrypt** nel riquadro della versione.
 2. JSpider apre una propria scheda Filecrypt. Completa lì la verifica
    Cloudflare/CutCaptcha richiesta dal sito.
 3. JSpider legge la pagina sbloccata e decifra localmente gli URL che contiene.
    Non preme Scarica, Click'n'Load o DLC, non intercetta l'estensione ufficiale
    e non invia richieste a JDownloader.
 4. Quando recupera i link Filestore/Terabytez, chiude soltanto la propria scheda
-   di appoggio. Se era attiva, torna all'articolo con JSpider.
+   di appoggio. Se era attiva, torna alla sidebar o alla Ricerca globale che ha avviato lo sblocco.
 5. Conferma e conteggio rimangono dentro la versione sbloccata. Lo sblocco non
    avvia alcuna operazione JD o TaskFlow. Prosegui con Quick Workflow quando
    tutte le versioni selezionate hanno i link degli host desiderati.
@@ -35,6 +35,7 @@ dall'operatore non vengono riutilizzate né chiuse.
   le schede; la sidebar presenta attesa ed esito per versione.
 - Risposte non riconosciute, schede chiuse o timeout sono errori espliciti.
   Non vengono trasformati in link pronti.
+- Filecrypt non è ammesso per **Segui stagione**: i cookie della verifica possono scadere prima dei run successivi.
 - Il flusso completo è stato verificato in Brave su Lezioni di piano: dopo la
   verifica manuale JSpider ha mostrato 8 URL Filestore (7 RAR e 1 REV) dentro
   la versione sbloccata, senza invii a JD o TaskFlow.

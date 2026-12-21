@@ -31,6 +31,12 @@ describe('global collection',()=>{
  locked.variant.technical.resolution=1080;
  expect(()=>collectionFollowSelections(selection([locked]),[locked.variant],new Map())).toThrow(/percorso/i);
  });
+ it('blocks Follow when current links came from a cookie-bound Keeplinks or Filecrypt unlock',()=>{
+  const temporary={...offer('temporary',[link('aaaaaaaaaaaa')]),manualCollector:'keeplinks' as const};
+  temporary.variant.technical.resolution=1080;
+  expect(()=>collectionFollowSelections(selection([temporary]),[temporary.variant],new Map()))
+   .toThrow(/Keeplinks.*Follow|Follow.*Keeplinks/i);
+ });
  it('keeps true source and every supported archive host for the post-import choice',()=>{
  const a=offer('a',[link('aaaaaaaaaaaa'),filestore('bbbbbbbbbbbb')]);
  const snapshot=collectionSnapshot(selection([a]));

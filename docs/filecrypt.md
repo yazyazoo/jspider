@@ -4,14 +4,14 @@ English | [Italiano](filecrypt.it.md)
 
 This experiment uses the browser session. The local bridge is not a runtime dependency.
 
-1. Select a version and press **Sblocca Filecrypt** in its card.
+1. In the sidebar or Global Search, press **Sblocca Filecrypt** in the offer card.
 2. JSpider opens its own Filecrypt tab. Complete the site's Cloudflare/CutCaptcha
    verification there.
 3. JSpider reads the unlocked page and decrypts its archive URLs locally.
    It never presses Download, Click'n'Load or DLC, intercepts the official
    extension, or sends requests to JDownloader.
 4. Once Filestore/Terabytez links are available, it closes only its own support
-   tab. If that tab was active, it returns to the article with JSpider.
+   tab. If that tab was active, it returns to the sidebar or Global Search page that launched it.
 5. Confirmation and counts remain inside the unlocked version card. Unlocking
    never starts JD or TaskFlow operations. Continue with Quick Workflow once
    all selected versions contain links for the chosen hosts.
@@ -35,6 +35,7 @@ or closed.
   tabs, and the sidebar presents per-version progress and results.
 - Unknown formats, closed tabs and timeouts produce explicit errors rather
   than usable-looking links.
+- Filecrypt is not allowed for **Follow season** because verification cookies can expire before later runs.
 - The complete flow was verified in Brave on Piano: after manual verification,
   JSpider displayed 8 Filestore URLs (7 RAR and 1 REV) inside the unlocked
   version card, without submitting anything to JD or TaskFlow.

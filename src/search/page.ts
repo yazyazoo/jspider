@@ -34,6 +34,8 @@ import { initializeSeerrDrawer } from '../seerr/drawer';
 import { hasSeerrAccess, requestSeerrAccess } from '../seerr/permissions';
 import { buildSeerrSearchUrl } from '../seerr/search-link';
 import type { SeerrConnection, SeerrRequestFilter, SeerrRequestItem, SeerrRequestPage } from '../seerr/contracts';
+import { CollectorUnlockController } from '../sidebar/collector-unlock';
+import { normalizeArchiveUrl } from '../domain/archive-links';
 
 interface RuntimeResponse<T> { ok: boolean; data?: T; error?: { message?: string } }
 
@@ -99,6 +101,19 @@ let interrupted = false;
 let unlocking: string | null = null;
 let unlockErrors: Record<string, string> = {};
 let renderedSites = '';
+const collectorUnlock = new CollectorUnlockController({
+  request: (action, data) => background(action, data),
+  redraw() { renderedSites = ''; render(); },
+  isActive(identity, offerId) {
+    return state?.id === identity && allOffers().some(offer => offer.id === offerId
+      && Boolean(offer.variant.collectors?.length));
+  },
+  hasUsableDirectLinks: variant => (variant.links ?? []).some(link => normalizeArchiveUrl(link) !== null),
+  async resolved(identity, offerId, url, links, path) {
+    const result = await background<GlobalSearchState>('search.collector.resolve', { id: identity, offerId, url, links, path });
+    if (state?.id === identity) state = result;
+  },
+});
 const seasonFilter=new SeasonFilter(element('season-filter'),()=>render());
 const comparisonRoot=element('reference-comparison');
 const comparisonQueue=new ComparisonQueue({
@@ -233,6 +248,8 @@ function render(): void {
   renderComparisonPanel(comparisonRoot,state,comparison,Boolean(unlocking)||importing);
   if (ranking) selection = reconcileGlobalSelection(selection, offers, ranking);
   const selected = new Set(selection?.selectedIds ?? []);
+  const collectorOffers = new Set(offers.filter(offer => offer.variant.collectors?.length).map(offer => offer.id));
+  collectorUnlock.synchronize(state?.id ?? '', collectorOffers);
   element<HTMLFieldSetElement>('search-controls').disabled = !titleValidation.valid;
   element('engine-results').inert = !titleValidation.valid;
   element('engines-state').textContent = titleValidation.valid ? 'Titolo convalidato. Avvia il motore desiderato con il suo pulsante.' : 'Convalida il titolo nella fase 1 per abilitare le ricerche.';
@@ -279,6 +296,9 @@ function render(): void {
   if (ranking) renderSearchResults(document, sites, {
     ...(comparison?{comparisonMarks:comparison.marks}:{}),
     identity:state?.id, sites: scopedSites, statusSites: state?.sites??[], ranking, selected, presentation, display, onSort:changeSort, importing, unlocking, unlockErrors:displayedErrors, onUnlock: unlockArticle,
+    renderCollectors(container, offer) {
+      collectorUnlock.render(container, state?.id ?? '', { ...offer.variant, key: offer.id }, true);
+    },
     onToggle(id, checked) { selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, scopedOffers(), id, checked); render(); },
   });
   else sites.replaceChildren();
@@ -446,7 +466,7 @@ if (params.has('tmdbId') && seededTitle && seededTitle.length <= 200
   && Number.isSafeInteger(seededTmdbId) && seededTmdbId > 0) {
   void titleValidation.resolveTmdbReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
 }
-window.addEventListener('pagehide', () => { comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); seerrDrawer.dispose(); });
+window.addEventListener('pagehide', () => { collectorUnlock.synchronize('',new Set()); comparisonQueue.dispose(); generation++; clearTimeout(timer); titleValidation.dispose(); prowlarrPanel.dispose(); amulePanel.dispose(); seerrDrawer.dispose(); });
 installSearchDiagnostics(() => state);
 render();
 const comparisonId=params.get('comparison');

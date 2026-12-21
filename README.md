@@ -18,7 +18,7 @@ responsibility of the official MyJDownloader extension.
 
 ## Install a release
 
-1. Download [jspider-v0.2.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.2.0/jspider-v0.2.0.zip)
+1. Download [jspider-v0.4.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.4.0/jspider-v0.4.0.zip)
    from [GitHub Releases](https://github.com/yazyazoo/jspider/releases).
 2. Extract it to a permanent directory.
 3. Copy `config.example.json` to `config.local.json` and enter the required
@@ -102,7 +102,7 @@ The archive is written under `release/` with `manifest.json` at its root.
 - [Architecture](docs/architecture.md)
 - [Operator manual](docs/operator-manual.md)
 - [Oltre il Paradiso and domain changes](docs/sites-oltreilparadiso.md)
-- [Manual Keeplinks CAPTCHA experiment](docs/keeplinks.md)
+- [Manual Keeplinks verification on the original page](docs/keeplinks.md)
 - [Manual Filecrypt verification experiment](docs/filecrypt.md)
 
 ## Main workflow

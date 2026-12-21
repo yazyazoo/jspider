@@ -35,6 +35,13 @@ beforeEach(async()=>{
    submittedLinks.some(link=>new URL(link).hostname==='terabytez.org')
     ?{type:'controlc',entryUrl:'https://controlc.com/container',lastUnlockedUrl:'https://controlc.com/container'}:null);
  }
+ if(currentTestName.includes('cookie-bound collector')){
+  const {CollectorUnlockController}=await import('../../src/sidebar/collector-unlock');
+  vi.spyOn(CollectorUnlockController.prototype,'resolvedDeliveryPath').mockReturnValue({
+   type:'keeplinks',entryUrl:'https://www.keeplinks.org/p3/a9ps9cd2v242z',
+   lastUnlockedUrl:'https://www.keeplinks.org/p3/a9ps9cd2v242z',
+  } as never);
+ }
  await import('../../src/sidebar/index');
  await vi.waitFor(()=>expect(document.querySelectorAll('#versions input:checked')).toHaveLength(4));
  document.querySelector<HTMLInputElement>('#season-filter [data-season="1"]')!.click();
@@ -98,6 +105,13 @@ it('requests the TCS origin and submits remote Follow with all selected first-ru
  expect(request.variants.flatMap((item:{links:string[]})=>item.links)).toHaveLength(2);
  expect(permissionRequest).toHaveBeenCalledWith({origins:['https://tcs.example/*']});
  expect(sent.some(m=>m.action==='taskflow.followSeason.prepare')).toBe(false);
+});
+
+it('blocks Follow when a selected version uses a cookie-bound collector',async()=>{
+ const toggle=document.getElementById('follow-season') as HTMLInputElement;
+ await vi.waitFor(()=>expect(toggle.disabled).toBe(false));toggle.click();
+ await vi.waitFor(()=>expect(document.getElementById('follow-season-state')!.textContent).toMatch(/Keeplinks.*cookie/i));
+ expect(sent.some(m=>m.action==='taskflow.quickWorkflow'&&m.remoteFollow)).toBe(false);
 });
 
 it('ignores a collector landing that contributed only links excluded by the selected host',async()=>{

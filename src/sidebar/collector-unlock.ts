@@ -8,14 +8,14 @@ import { resolveCollector, type CollectorId } from '../collectors/registry';
 import { normalizeFollowSourceUrl, type FollowDeliveryPath } from '../domain/tcs-follow-sources';
 
 type CollectorResult = KeeplinksResult | FilecryptResult | ControlcResult;
-interface Challenge { busy: boolean; waiting: boolean; image: string; code: string; message: string; error: boolean }
+interface Challenge { busy: boolean; waiting: boolean; message: string; error: boolean }
 interface Entry { identity: string; variantKey: string; url: string; provider: CollectorId; challenge: Challenge }
 interface Dependencies {
   request(action: string, data: Record<string, unknown>): Promise<CollectorResult | null>;
   redraw(): void;
   isActive(identity: string, variantKey: string): boolean;
   hasUsableDirectLinks?(variant:ReleaseVariant):boolean;
-  resolved(identity: string, variantKey: string, url: string, links: string[], path: FollowDeliveryPath): void;
+  resolved(identity: string, variantKey: string, url: string, links: string[], path: FollowDeliveryPath): void | Promise<void>;
 }
 const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt', controlc: 'ControlC' };
 
@@ -49,7 +49,7 @@ export class CollectorUnlockController {
     return result ? {...result.path} : null;
   }
 
-  private async run(entry: Entry, action: 'prepare' | 'refresh' | 'submit' | 'check' | 'focus'): Promise<void> {
+  private async run(entry: Entry, action: 'prepare' | 'check' | 'focus'): Promise<void> {
     if (entry.challenge.busy || !this.dependencies.isActive(entry.identity, entry.variantKey)) return;
     const key = this.key(entry.identity, entry.variantKey, entry.url);
     this.stopPolling(key);
@@ -57,9 +57,7 @@ export class CollectorUnlockController {
     entry.challenge.error = false;
     this.dependencies.redraw();
     try {
-      const result = await this.dependencies.request(entry.provider + '.' + action, {
-        url: entry.url, ...(action === 'submit' ? { code: entry.challenge.code } : {}),
-      });
+      const result = await this.dependencies.request(entry.provider + '.' + action, { url: entry.url });
       if (this.entries.get(key) !== entry) return;
       if (!this.dependencies.isActive(entry.identity, entry.variantKey)) {
         this.stopPolling(key);
@@ -80,15 +78,10 @@ export class CollectorUnlockController {
             entryUrl: normalizeFollowSourceUrl(result.entryUrl),
             lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
           } as FollowDeliveryPath;
+        await this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
-        this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
-      } else if (result?.state === 'captcha') {
-        entry.challenge.waiting = false;
-        entry.challenge.image = result.image;
-        entry.challenge.code = '';
-        entry.challenge.message = result.message;
-      } else if (result?.state === 'waiting' && entry.provider === 'filecrypt') {
+      } else if (result?.state === 'waiting' && (entry.provider === 'filecrypt' || entry.provider === 'keeplinks')) {
         entry.challenge.waiting = true;
         entry.challenge.message = result.message;
       } else throw new Error('Risposta del contenitore non valida.');
@@ -96,7 +89,7 @@ export class CollectorUnlockController {
       if (this.entries.get(key) === entry) {
         Object.assign(entry.challenge, {
           message: error instanceof Error ? error.message : 'Sblocco non riuscito.',
-          error: true, waiting: false, image: '', code: '',
+          error: true, waiting: false,
         });
       }
     } finally {
@@ -158,12 +151,12 @@ export class CollectorUnlockController {
         button.title = provider === 'controlc'
           ? 'Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow.'
           : provider === 'keeplinks'
-          ? 'Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow.'
+          ? 'Apre la pagina Keeplinks originale. Completa lì la verifica: i link torneranno automaticamente a questa versione.'
           : 'Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.';
         button.addEventListener('click', () => {
           if (!this.dependencies.isActive(identity, variant.key)) return;
           const created: Entry = { identity, variantKey: variant.key, url, provider,
-            challenge: { busy: false, waiting: false, image: '', code: '', message: '', error: false } };
+            challenge: { busy: false, waiting: false, message: '', error: false } };
           this.entries.set(key, created);
           void this.run(created, 'prepare');
         });
@@ -178,31 +171,10 @@ export class CollectorUnlockController {
         box.append(message);
         if (state.waiting) {
           const focus = document.createElement('button');
-          focus.type = 'button'; focus.className = 'secondary'; focus.textContent = 'Apri verifica Filecrypt';
+          focus.type = 'button'; focus.className = 'secondary'; focus.textContent = 'Apri verifica ' + label;
           focus.disabled = state.busy;
           focus.addEventListener('click', () => void this.run(entry, 'focus'));
           box.append(focus);
-        } else if (state.image) {
-          const image = document.createElement('img');
-          image.className = 'collector-captcha'; image.src = state.image;
-          image.alt = 'Codice CAPTCHA Keeplinks da trascrivere';
-          const form = document.createElement('form'); form.className = 'collector-captcha-form';
-          const inputLabel = document.createElement('label'); inputLabel.textContent = 'Codice CAPTCHA';
-          const input = document.createElement('input');
-          input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
-          input.maxLength = 64; input.value = state.code; input.required = true; input.disabled = state.busy;
-          input.addEventListener('input', () => { state.code = input.value; });
-          inputLabel.append(input);
-          const submit = document.createElement('button');
-          submit.type = 'submit'; submit.textContent = 'Conferma codice'; submit.disabled = state.busy;
-          const refresh = document.createElement('button');
-          refresh.type = 'button'; refresh.className = 'secondary'; refresh.textContent = 'Rigenera'; refresh.disabled = state.busy;
-          refresh.addEventListener('click', () => void this.run(entry, 'refresh'));
-          form.addEventListener('submit', event => {
-            event.preventDefault();
-            if (state.code.trim()) void this.run(entry, 'submit');
-          });
-          form.append(inputLabel, submit, refresh); box.append(image, form);
         } else if (!state.busy) {
           const retry = document.createElement('button');
           retry.type = 'button'; retry.className = 'secondary'; retry.textContent = 'Riprova sblocco';

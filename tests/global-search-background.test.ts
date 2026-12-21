@@ -25,6 +25,18 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('global search sessions', () => {
 
+  it('persists links and delivery path only for the collector belonging to that offer', async () => {
+    const { parseTechnicalReport } = await import('../src/domain/technical');
+    const collector='https://www.keeplinks.org/p3/a9ps9cd2v242z';
+    const offer={id:'with-collector',siteId:'one',siteName:'One',articleUrl:'https://titanhd.space/catalogo/1',sourceKey:'source',snapshot:{title:'Dune',year:'2021',mediaKind:'movie' as const,imdbId:''},host:'locked' as const,variant:{key:'source',packageName:'Dune',password:'',links:[],linksLoaded:false,collectors:[collector],technical:parseTechnicalReport('')}};
+    const {sessions}=setup(async id=>id==='one'?{...empty(id),status:'complete',offers:[offer]}:empty(id));
+    const initial=await sessions.start(query);await settle();
+    await expect(sessions.resolveCollector(initial.id,offer.id,'https://evil.example',['https://filestore.me/abcdefghijkl'],{type:'keeplinks',entryUrl:collector,lastUnlockedUrl:collector})).rejects.toThrow(/contenitore/i);
+    const updated=await sessions.resolveCollector(initial.id,offer.id,collector,['https://filestore.me/abcdefghijkl'],{type:'keeplinks',entryUrl:collector,lastUnlockedUrl:collector});
+    const resolved=updated.sites[0]!.offers[0]!;
+    expect(resolved.host).toBe('available');expect(resolved.variant.links).toEqual(['https://filestore.me/abcdefghijkl']);expect(resolved.variant.collectors).toEqual([]);expect(resolved.manualCollector).toBe('keeplinks');
+  });
+
   it('replaces only the unlocked article while concurrent sites finish', async () => {
     const { offersFromSnapshot } = await import('../src/search/offers');
     const { parseTechnicalReport } = await import('../src/domain/technical');

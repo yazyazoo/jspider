@@ -581,10 +581,9 @@ var config_default2 = {
     "https://keeplinks.org/p*/*"
   ],
   containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-  captchaPath: "/coolcaptcha/captcha.php",
-  timeoutMs: 12e3,
-  maxHtmlBytes: 2097152,
-  maxImageBytes: 262144,
+  pollMs: 1500,
+  sessionTimeoutMs: 3e5,
+  readyTimeoutMs: 15e3,
   linkSelectors: [
     ".livelbl a[href]",
     "textarea.link_textarea",
@@ -731,13 +730,13 @@ function resolutionGroups(offers, ranking) {
   ];
 }
 function linkDeliveryLabels(variant) {
-  const labels3 = /* @__PURE__ */ new Set();
-  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels3.add("Link diretti");
-  if (variant.links.some((link) => normalizeArchiveUrl(link) !== null)) return [...labels3];
+  const labels4 = /* @__PURE__ */ new Set();
+  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels4.add("Link diretti");
+  if (variant.links.some((link) => normalizeArchiveUrl(link) !== null)) return [...labels4];
   for (const url of [...variant.collectors ?? [], ...variant.unsupportedCollectors ?? []]) {
     const interactive = resolveCollector(url);
-    if (interactive) labels3.add(interactive.label);
-    else if (normalizeLfiCryptUrl(url)) labels3.add("LFiCrypt");
+    if (interactive) labels4.add(interactive.label);
+    else if (normalizeLfiCryptUrl(url)) labels4.add("LFiCrypt");
     else {
       let service = "";
       try {
@@ -745,11 +744,11 @@ function linkDeliveryLabels(variant) {
         service = config_default.origins.includes(origin4) ? "Filecrypt" : config_default2.origins.includes(origin4) ? "Keeplinks" : "";
       } catch {
       }
-      labels3.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
+      labels4.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
     }
   }
-  if (!labels3.size) labels3.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
-  return [...labels3];
+  if (!labels4.size) labels4.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
+  return [...labels4];
 }
 
 // src/search/article-publication.ts
@@ -871,7 +870,7 @@ function renderOffer(document2, offer, input) {
     note.textContent = [
       reason,
       offer.identityUncertain ? "Titolo, anno o stagione da verificare." : "",
-      offer.host === "locked" ? "Disponibilit\xE0 e versioni effettive da verificare nella raccolta." : "",
+      offer.host === "locked" ? "Disponibilit\xE0 effettiva da verificare con i controlli della versione." : "",
       offer.variant.linkError
     ].filter(Boolean).join(" ");
     body.append(note);
@@ -902,6 +901,7 @@ function renderOffer(document2, offer, input) {
     note.textContent = unlockError;
     body.append(note);
   }
+  input.renderCollectors?.(body, offer);
   if (!offer.metadataLocked) row.append(checkbox);
   row.append(body);
   return row;
@@ -1145,9 +1145,10 @@ function renderTable(doc, target, input) {
     }
     if (offer.host === "locked" && !offer.canThank) {
       const note = doc.createElement("small");
-      note.textContent = "Sblocco nella raccolta";
+      note.textContent = offer.variant.collectors?.length ? "Sblocca il contenitore qui sotto" : "Link da verificare";
       delivery.append(note);
     }
+    input.renderCollectors?.(delivery, offer);
     const error2 = input.unlockErrors?.[offer.id];
     if (error2) {
       const note = doc.createElement("span");
@@ -3479,6 +3480,199 @@ function buildSeerrSearchUrl(baseUrl, item) {
   return destination.href;
 }
 
+// src/domain/tcs-follow-sources.ts
+function normalizeFollowSourceUrl(value2) {
+  if (typeof value2 !== "string" || value2.length === 0 || value2.length > 8192) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  let url;
+  try {
+    url = new URL(value2);
+  } catch {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  url.hash = "";
+  return url.toString();
+}
+
+// src/sidebar/collector-unlock.ts
+var labels3 = { keeplinks: "Keeplinks", filecrypt: "Filecrypt", controlc: "ControlC" };
+var CollectorUnlockController = class {
+  constructor(dependencies) {
+    this.dependencies = dependencies;
+  }
+  dependencies;
+  entries = /* @__PURE__ */ new Map();
+  completed = /* @__PURE__ */ new Map();
+  polling = /* @__PURE__ */ new Map();
+  key(identity, variantKey, url) {
+    return JSON.stringify([identity, variantKey, url]);
+  }
+  stopPolling(key) {
+    const timer2 = this.polling.get(key);
+    if (timer2 !== void 0) clearTimeout(timer2);
+    this.polling.delete(key);
+  }
+  synchronize(identity, selected) {
+    for (const [key, result] of this.completed) if (result.identity !== identity) this.completed.delete(key);
+    for (const [key, entry] of this.entries) {
+      if (entry.identity === identity && selected.has(entry.variantKey)) continue;
+      this.stopPolling(key);
+      this.entries.delete(key);
+      void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+    }
+  }
+  busy() {
+    return [...this.entries.values()].some((entry) => entry.challenge.busy || entry.challenge.waiting);
+  }
+  resolvedDeliveryPath(identity, variantKey, submittedLinks) {
+    const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url) => url !== null));
+    const result = [...this.completed.values()].find((candidate) => candidate.identity === identity && candidate.variantKey === variantKey && candidate.links.some((link) => submitted.has(link)));
+    return result ? { ...result.path } : null;
+  }
+  async run(entry, action) {
+    if (entry.challenge.busy || !this.dependencies.isActive(entry.identity, entry.variantKey)) return;
+    const key = this.key(entry.identity, entry.variantKey, entry.url);
+    this.stopPolling(key);
+    entry.challenge.busy = true;
+    entry.challenge.error = false;
+    this.dependencies.redraw();
+    try {
+      const result = await this.dependencies.request(entry.provider + "." + action, { url: entry.url });
+      if (this.entries.get(key) !== entry) return;
+      if (!this.dependencies.isActive(entry.identity, entry.variantKey)) {
+        this.stopPolling(key);
+        this.entries.delete(key);
+        if (result && result.state !== "ready") {
+          void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+        }
+        return;
+      }
+      if (result?.state === "ready") {
+        const links = [...new Set(result.links.map(normalizeArchiveUrl).filter((url) => url !== null))];
+        if (!links.length) throw new Error("Il contenitore non contiene link Filestore o Terabytez supportati.");
+        if (typeof result.entryUrl !== "string" || typeof result.lastUnlockedUrl !== "string") {
+          throw new Error("Risposta del contenitore senza provenienza riutilizzabile.");
+        }
+        const path = {
+          type: entry.provider,
+          entryUrl: normalizeFollowSourceUrl(result.entryUrl),
+          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl)
+        };
+        await this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
+        this.entries.delete(key);
+        this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
+      } else if (result?.state === "waiting" && (entry.provider === "filecrypt" || entry.provider === "keeplinks")) {
+        entry.challenge.waiting = true;
+        entry.challenge.message = result.message;
+      } else throw new Error("Risposta del contenitore non valida.");
+    } catch (error2) {
+      if (this.entries.get(key) === entry) {
+        Object.assign(entry.challenge, {
+          message: error2 instanceof Error ? error2.message : "Sblocco non riuscito.",
+          error: true,
+          waiting: false
+        });
+      }
+    } finally {
+      entry.challenge.busy = false;
+      this.dependencies.redraw();
+      if (this.entries.get(key) === entry && entry.challenge.waiting && !entry.challenge.error && this.dependencies.isActive(entry.identity, entry.variantKey)) {
+        this.polling.set(key, setTimeout(() => {
+          this.polling.delete(key);
+          void this.run(entry, "check");
+        }, config_default.pollMs));
+      }
+    }
+  }
+  render(card, identity, variant, selected) {
+    const document2 = card.ownerDocument;
+    const available = new Set(variant.links ?? []);
+    for (const provider of ["keeplinks", "filecrypt", "controlc"]) {
+      const recovered = [...new Set([...this.completed.values()].filter((result) => result.identity === identity && result.variantKey === variant.key && result.provider === provider && result.links.every((link) => available.has(link))).flatMap((result) => result.links))];
+      if (!recovered.length) continue;
+      const notice = document2.createElement("p");
+      notice.className = "collector-unlock-result small";
+      notice.setAttribute("role", "status");
+      notice.textContent = labels3[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
+      card.append(notice);
+    }
+    const recoveredAny = [...this.completed.values()].some((result) => result.identity === identity && result.variantKey === variant.key);
+    if (this.dependencies.hasUsableDirectLinks?.(variant) && !recoveredAny) {
+      for (const [key, entry] of this.entries) {
+        if (entry.identity !== identity || entry.variantKey !== variant.key) continue;
+        this.stopPolling(key);
+        this.entries.delete(key);
+        void this.dependencies.request(entry.provider + ".cancel", { url: entry.url }).catch(() => void 0);
+      }
+      return;
+    }
+    const collectors = [...new Map((variant.collectors ?? []).flatMap((value2) => {
+      const collector = resolveCollector(value2);
+      return collector ? [[collector.url, collector]] : [];
+    })).values()];
+    for (const [index, collector] of collectors.entries()) {
+      const { url, id: provider, label } = collector;
+      const key = this.key(identity, variant.key, url);
+      const entry = this.entries.get(key);
+      const box = document2.createElement("div");
+      box.className = "collector-unlock";
+      const title2 = document2.createElement("strong");
+      title2.textContent = label + (collectors.length > 1 ? " \xB7 contenitore " + (index + 1) : "");
+      box.append(title2);
+      if (!entry) {
+        const button = document2.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = provider === "controlc" ? "Leggi ControlC" : "Sblocca " + label;
+        button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
+        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.addEventListener("click", () => {
+          if (!this.dependencies.isActive(identity, variant.key)) return;
+          const created = {
+            identity,
+            variantKey: variant.key,
+            url,
+            provider,
+            challenge: { busy: false, waiting: false, message: "", error: false }
+          };
+          this.entries.set(key, created);
+          void this.run(created, "prepare");
+        });
+        box.append(button);
+      } else {
+        const state2 = entry.challenge;
+        box.setAttribute("aria-busy", String(state2.busy));
+        const message2 = document2.createElement("p");
+        message2.className = "small" + (state2.error ? " collector-error" : "");
+        message2.setAttribute("role", "status");
+        message2.textContent = state2.busy ? "Lettura " + label + " in corso\u2026" : state2.message;
+        box.append(message2);
+        if (state2.waiting) {
+          const focus = document2.createElement("button");
+          focus.type = "button";
+          focus.className = "secondary";
+          focus.textContent = "Apri verifica " + label;
+          focus.disabled = state2.busy;
+          focus.addEventListener("click", () => void this.run(entry, "focus"));
+          box.append(focus);
+        } else if (!state2.busy) {
+          const retry = document2.createElement("button");
+          retry.type = "button";
+          retry.className = "secondary";
+          retry.textContent = "Riprova sblocco";
+          retry.addEventListener("click", () => void this.run(entry, "prepare"));
+          box.append(retry);
+        }
+      }
+      card.append(box);
+    }
+  }
+};
+
 // src/search/page.ts
 async function background(action, data) {
   const response = await chrome.runtime.sendMessage({ target: "background", action, ...data });
@@ -3572,6 +3766,21 @@ var interrupted = false;
 var unlocking = null;
 var unlockErrors = {};
 var renderedSites = "";
+var collectorUnlock = new CollectorUnlockController({
+  request: (action, data) => background(action, data),
+  redraw() {
+    renderedSites = "";
+    render();
+  },
+  isActive(identity, offerId) {
+    return state?.id === identity && allOffers().some((offer) => offer.id === offerId && Boolean(offer.variant.collectors?.length));
+  },
+  hasUsableDirectLinks: (variant) => (variant.links ?? []).some((link) => normalizeArchiveUrl(link) !== null),
+  async resolved(identity, offerId, url, links, path) {
+    const result = await background("search.collector.resolve", { id: identity, offerId, url, links, path });
+    if (state?.id === identity) state = result;
+  }
+});
 var seasonFilter = new SeasonFilter(element("season-filter"), () => render());
 var comparisonRoot = element("reference-comparison");
 var comparisonQueue = new ComparisonQueue({
@@ -3747,6 +3956,8 @@ function render() {
   renderComparisonPanel(comparisonRoot, state, comparison, Boolean(unlocking) || importing);
   if (ranking) selection = reconcileGlobalSelection(selection, offers, ranking);
   const selected = new Set(selection?.selectedIds ?? []);
+  const collectorOffers = new Set(offers.filter((offer) => offer.variant.collectors?.length).map((offer) => offer.id));
+  collectorUnlock.synchronize(state?.id ?? "", collectorOffers);
   element("search-controls").disabled = !titleValidation.valid;
   element("engine-results").inert = !titleValidation.valid;
   element("engines-state").textContent = titleValidation.valid ? "Titolo convalidato. Avvia il motore desiderato con il suo pulsante." : "Convalida il titolo nella fase 1 per abilitare le ricerche.";
@@ -3803,6 +4014,9 @@ function render() {
     unlocking,
     unlockErrors: displayedErrors,
     onUnlock: unlockArticle,
+    renderCollectors(container, offer) {
+      collectorUnlock.render(container, state?.id ?? "", { ...offer.variant, key: offer.id }, true);
+    },
     onToggle(id, checked) {
       selection = setOfferSelected(selection ?? { selectedIds: [], manuallyAdjusted: false }, scopedOffers(), id, checked);
       render();
@@ -3990,6 +4204,7 @@ if (params.has("tmdbId") && seededTitle && seededTitle.length <= 200 && (!seeded
   void titleValidation.resolveTmdbReference({ title: seededTitle, year: seededYear, mediaKind: seededKind, tmdbId: seededTmdbId });
 }
 window.addEventListener("pagehide", () => {
+  collectorUnlock.synchronize("", /* @__PURE__ */ new Set());
   comparisonQueue.dispose();
   generation++;
   clearTimeout(timer);

@@ -7,7 +7,7 @@ pubblica contiene `config.local.json` o credenziali private.
 
 ## ZIP della Release
 
-Scarica [jspider-v0.2.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.2.0/jspider-v0.2.0.zip)
+Scarica [jspider-v0.4.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.4.0/jspider-v0.4.0.zip)
 dalla [pagina Release di JSpider](https://github.com/yazyazoo/jspider/releases),
 quindi:
 

@@ -50,9 +50,11 @@ describe('manual collector controls', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('shows the challenge inline and submits only the manually typed code', async () => {
+  it('opens Keeplinks in its original tab and never mirrors the captcha inline', async () => {
+    vi.useFakeTimers();
+    try {
     const card=document.createElement('article');
-    const request=vi.fn().mockResolvedValueOnce({state:'captcha',image:'data:image/png;base64,YQ==',message:'Code'})
+    const request=vi.fn().mockResolvedValueOnce({state:'waiting',message:'Complete the challenge'})
       .mockResolvedValueOnce(ready(url));
     const resolved=vi.fn();
     let controller:CollectorUnlockController;
@@ -60,15 +62,17 @@ describe('manual collector controls', () => {
     controller=new CollectorUnlockController({request,redraw:render,isActive:()=>true,resolved});
     render();
     card.querySelector('button')!.click();
-    await vi.waitFor(()=>expect(card.querySelector('img')).not.toBeNull());
-    const input=card.querySelector('input')!;
-    input.value='jointed';
-    input.dispatchEvent(new Event('input'));
-    card.querySelector('form')!.dispatchEvent(new Event('submit',{cancelable:true}));
-    await vi.waitFor(()=>expect(resolved).toHaveBeenCalledWith('article','version',url,['https://filestore.me/abcdefghijkl'],{
+    await vi.advanceTimersByTimeAsync(0);
+    expect(card.textContent).toContain('Complete the challenge');
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.querySelector('input')).toBeNull();
+    expect(card.textContent).toContain('Apri verifica Keeplinks');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(resolved).toHaveBeenCalledWith('article','version',url,['https://filestore.me/abcdefghijkl'],{
       type:'keeplinks',entryUrl:url,lastUnlockedUrl:url,
-    }));
-    expect(request.mock.calls[1]).toEqual(['keeplinks.submit',{url,code:'jointed'}]);
+    });
+    expect(request.mock.calls.map(call=>call[0])).toEqual(['keeplinks.prepare','keeplinks.check']);
+    } finally { vi.useRealTimers(); }
   });
 
   it('keeps success inside the resolved version after its unlock buttons disappear', async () => {
@@ -155,9 +159,7 @@ describe('manual collector controls', () => {
     controller.render(card,'article',current,true);card.querySelector('button')!.click();
     controller.synchronize('article',new Set());
     card.replaceChildren();controller.render(card,'article',current,true);card.querySelector('button')!.click();
-    finishOld(provider==='keeplinks'
-      ?{state:'captcha',image:'data:image/png;base64,YQ==',message:'old'}
-      :{state:'waiting',message:'old'});
+    finishOld({state:'waiting',message:'old'});
     await new Promise(resolve=>setTimeout(resolve,0));
     expect(request.mock.calls.map(call=>call[0])).toEqual([provider+'.prepare',provider+'.cancel',provider+'.prepare']);
     expect(controller.busy()).toBe(true);

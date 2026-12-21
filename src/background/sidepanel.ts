@@ -23,6 +23,18 @@ export function isSupportedOverlayUrl(value: string): boolean {
   }
 }
 
+export function isCollectorOwnerUrl(value: string): boolean {
+  if (isSupportedOverlayUrl(value)) return true;
+  try {
+    const url = new URL(value);
+    const extension = new URL(chrome.runtime.getURL('/'));
+    return url.origin === extension.origin && !url.hash
+      && (url.pathname === '/sidebar.html' || url.pathname === '/search.html');
+  } catch {
+    return false;
+  }
+}
+
 export async function handleActionClick(
   tab: ActionTab,
   dependencies: ActionDependencies,

@@ -54,6 +54,7 @@ import type { ReleaseVariant } from '../domain/models';
 import type { ArchiveHost } from '../domain/archive-links';
 import { SubmissionRetryTracker } from '../domain/submission-retry';
 import type { FollowDeliveryPath } from '../domain/tcs-follow-sources';
+import { resolveSearchCollector } from '../search/background';
 
 type Message = { target?: string; action?: string; [key: string]: unknown };
 
@@ -158,6 +159,10 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
   if (message.action === 'search.get') return getGlobalSearch(String(message.id ?? ''));
   if (message.action === 'search.cancel') return cancelGlobalSearch(String(message.id ?? ''));
   if (message.action === 'search.unlock') return unlockSearchArticle(String(message.id ?? ''), String(message.offerId ?? ''));
+  if (message.action === 'search.collector.resolve') {
+    return resolveSearchCollector(String(message.id ?? ''), String(message.offerId ?? ''), message.url, message.links,
+      message.path as FollowDeliveryPath);
+  }
   if (message.action === 'search.import') return importSearchSelection(String(message.id ?? ''), Array.isArray(message.offerIds) ? message.offerIds as string[] : []);
   if (message.action?.startsWith('filecrypt.')) {
     const action = message.action.slice('filecrypt.'.length);
@@ -169,12 +174,11 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
   }
   if (message.action?.startsWith('keeplinks.')) {
     const action = message.action.slice('keeplinks.'.length);
-    if (action !== 'prepare' && action !== 'refresh' && action !== 'submit' && action !== 'cancel') {
+    if (action !== 'prepare' && action !== 'check' && action !== 'focus' && action !== 'cancel') {
       throw new Error('Azione Keeplinks non valida.');
     }
     keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
-    return keeplinks.run(sender.tab?.id, message.url, action,
-      typeof message.code === 'string' ? message.code : undefined);
+    return keeplinks.run(sender.tab?.id, message.url, action);
   }
   if (message.action?.startsWith('controlc.')) {
     const action = message.action.slice('controlc.'.length);

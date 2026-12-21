@@ -777,10 +777,9 @@ ${value}
           "https://keeplinks.org/p*/*"
         ],
         containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-        captchaPath: "/coolcaptcha/captcha.php",
-        timeoutMs: 12e3,
-        maxHtmlBytes: 2097152,
-        maxImageBytes: 262144,
+        pollMs: 1500,
+        sessionTimeoutMs: 3e5,
+        readyTimeoutMs: 15e3,
         linkSelectors: [
           ".livelbl a[href]",
           "textarea.link_textarea",

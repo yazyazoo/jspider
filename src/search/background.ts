@@ -4,6 +4,9 @@ import {mergeReference} from './comparison/merge';
 import { siteDefinitions } from '../sites/catalog';
 import { browserSearchSite, recoverOwnedSearchTabs } from './browser-transport';
 import type { GlobalOffer, GlobalQuery, GlobalSearchState, SiteProgress, SiteSearchResult } from './contracts';
+import { normalizeArchiveUrl } from '../domain/archive-links';
+import { resolveCollector } from '../collectors/registry';
+import { normalizeFollowSourceUrl, type FollowDeliveryPath } from '../domain/tcs-follow-sources';
 
 export interface StoredSearchSession { state: GlobalSearchState; createdAt: number }
 interface SearchSessionPorts {
@@ -108,6 +111,40 @@ export class SearchSessions {
         delete site.message;
         if (!offers.length) site.message = 'Articolo riletto: nessuna versione compatibile con la ricerca e gli host supportati.';
         else if (others.some(offer => offer.identityUncertain)) site.message = 'Metadati incompleti: alcune offerte sono provvisorie.';
+      }
+      await this.ports.write(record);
+      return structuredClone(record.state);
+    });
+  }
+
+  resolveCollector(id: string, offerId: string, container: unknown, links: unknown, path: {type:string;entryUrl:string;lastUnlockedUrl:string}): Promise<GlobalSearchState> {
+    return this.serialized(async () => {
+      const record = await this.ports.read(id);
+      if (!record || this.now() - record.createdAt >= this.ports.sessionLifetimeMs) throw new Error('Ricerca non più disponibile.');
+      const offer = record.state.sites.flatMap(site => site.offers).find(item => item.id === offerId);
+      if (!offer) throw new Error('Versione non più disponibile nella ricerca.');
+      const collector = resolveCollector(container);
+      const allowed = (offer.variant.collectors ?? []).map(resolveCollector).find(item => item?.url === collector?.url);
+      if (!collector || !allowed) throw new Error('Contenitore non appartenente alla versione selezionata.');
+      const archives = Array.isArray(links)
+        ? [...new Set(links.map(normalizeArchiveUrl).filter((value): value is string => value !== null))] : [];
+      if (!archives.length) throw new Error('Il contenitore non contiene archivi supportati.');
+      if (!path || path.type !== collector.id || resolveCollector(path.entryUrl)?.url !== collector.url
+        || resolveCollector(path.lastUnlockedUrl)?.url !== collector.url) {
+        throw new Error('Provenienza del contenitore non valida.');
+      }
+      offer.variant.links = [...new Set([...(offer.variant.links ?? []).map(normalizeArchiveUrl)
+        .filter((value): value is string => value !== null), ...archives])];
+      offer.variant.linksLoaded = true;
+      offer.variant.collectors = (offer.variant.collectors ?? []).filter(value => resolveCollector(value)?.url !== collector.url);
+      delete offer.variant.linkError;
+      offer.host = 'available';
+      if (collector.id === 'controlc') {
+        offer.deliveryPath = { type: 'controlc', entryUrl: normalizeFollowSourceUrl(path.entryUrl),
+          lastUnlockedUrl: normalizeFollowSourceUrl(path.lastUnlockedUrl) };
+      } else {
+        offer.manualCollector = collector.id;
+        delete offer.deliveryPath;
       }
       await this.ports.write(record);
       return structuredClone(record.state);
@@ -226,6 +263,9 @@ export async function startGlobalSearch(query: unknown, reference?: GlobalOffer[
 export async function getGlobalSearch(id: string): Promise<GlobalSearchState | null> { await recoverOwnedSearchTabs(); return browserSessions().get(id); }
 export const getSearchState = getGlobalSearch;
 export function replaceSearchArticle(id: string, offerId: string, offers: GlobalOffer[]): Promise<GlobalSearchState> { return browserSessions().replaceArticle(id, offerId, offers); }
+export function resolveSearchCollector(id: string, offerId: string, container: unknown, links: unknown, path: {type:string;entryUrl:string;lastUnlockedUrl:string}): Promise<GlobalSearchState> {
+  return browserSessions().resolveCollector(id, offerId, container, links, path);
+}
 export function cancelGlobalSearch(id: string): Promise<GlobalSearchState | null> { return browserSessions().cancel(id); }
 export async function handleGlobalSearch(message: Record<string, unknown>): Promise<unknown> {
   switch (message.action) {

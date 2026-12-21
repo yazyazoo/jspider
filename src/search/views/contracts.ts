@@ -17,6 +17,7 @@ export interface ResultsInput {
     onUnlock?(id: string): void;
     unlocking?: string | null;
     unlockErrors?: Readonly<Record<string, string>>;
+    renderCollectors?(container: HTMLElement, offer: GlobalOffer): void;
     onSort?(field: TableSortField): void;
 }
 export type ResultRenderer = (document: Document, target: HTMLElement, input: ResultsInput) => void;

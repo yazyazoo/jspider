@@ -123,9 +123,10 @@ export function renderTable(doc: Document, target: HTMLElement, input: ResultsIn
         }
         if (offer.host === 'locked' && !offer.canThank) {
             const note = doc.createElement('small');
-            note.textContent = 'Sblocco nella raccolta';
+            note.textContent = offer.variant.collectors?.length ? 'Sblocca il contenitore qui sotto' : 'Link da verificare';
             delivery.append(note);
         }
+        input.renderCollectors?.(delivery, offer);
         const error = input.unlockErrors?.[offer.id];
         if (error) {
             const note = doc.createElement('span');

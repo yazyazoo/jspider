@@ -1,4 +1,4 @@
-import { isSupportedOverlayUrl } from './sidepanel';
+import { isCollectorOwnerUrl } from './sidepanel';
 import config from '../collectors/filecrypt/config.json';
 import { normalizeFilecryptUrl, sameFilecryptContainer, type FilecryptAgentResult,
   type FilecryptResult } from '../collectors/filecrypt/protocol';
@@ -63,7 +63,7 @@ export class FilecryptSessions {
     };
     if (action === 'cancel') { await close(); return null; }
     const owner = await this.ports.getTab(ownerId as number);
-    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error('Apri JSpider su un articolo supportato.');
+    if (!owner.url || !isCollectorOwnerUrl(owner.url)) throw new Error('Apri JSpider su un articolo supportato.');
     if (session && session.ownerUrl !== owner.url) { await close(); session = undefined; }
     if (!session) {
       if (action !== 'prepare') throw new Error('Sessione Filecrypt terminata: premi Sblocca per ricominciare.');

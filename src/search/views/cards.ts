@@ -69,7 +69,7 @@ export function renderOffer(document: Document, offer: GlobalOffer, input: Resul
   if (!offer.metadataLocked && (reason || offer.host === 'locked' || offer.identityUncertain || offer.variant.linkError)) {
     const note = document.createElement('p'); note.className = 'offer-reason';
     note.textContent = [reason, offer.identityUncertain ? 'Titolo, anno o stagione da verificare.' : '',
-      offer.host === 'locked' ? 'Disponibilità e versioni effettive da verificare nella raccolta.' : '', offer.variant.linkError].filter(Boolean).join(' ');
+      offer.host === 'locked' ? 'Disponibilità effettiva da verificare con i controlli della versione.' : '', offer.variant.linkError].filter(Boolean).join(' ');
     body.append(note);
   }
   if (offer.metadataLocked) {
@@ -93,6 +93,7 @@ export function renderOffer(document: Document, offer: GlobalOffer, input: Resul
     const note = document.createElement('p'); note.className = 'unlock-error'; note.setAttribute('role', 'alert');
     note.textContent = unlockError; body.append(note);
   }
+  input.renderCollectors?.(body, offer);
   if (!offer.metadataLocked) row.append(checkbox);
   row.append(body);
   return row;

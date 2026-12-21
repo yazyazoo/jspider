@@ -166,8 +166,9 @@ describe('single-repository documentation', () => {
     const ignoreRules = await readFile(new URL('../../.gitignore', import.meta.url), 'utf8');
     const english = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
     const italian = await readFile(new URL('../../README.it.md', import.meta.url), 'utf8');
+    const packageDocument = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
     const distUrl = 'https://github.com/yazyazoo/jspider/tree/main/dist';
-    const zipUrl = 'https://github.com/yazyazoo/jspider/releases/download/v0.2.0/jspider-v0.2.0.zip';
+    const zipUrl = `https://github.com/yazyazoo/jspider/releases/download/v${packageDocument.version}/jspider-v${packageDocument.version}.zip`;
 
     expect(ignoreRules.split(/\r?\n/)).not.toContain('dist/');
     expect(ignoreRules.split(/\r?\n/)).toContain('config.local.json');

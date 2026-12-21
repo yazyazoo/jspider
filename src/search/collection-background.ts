@@ -28,6 +28,10 @@ export function collectionFollowSelections(
   return variants.map(variant => {
     const offer = collection.offers.find(candidate => candidate.id === variant.key);
     if (!offer) throw new Error('Provenienza della versione non disponibile: ripeti la ricerca.');
+    if (offer.manualCollector) {
+      const name = offer.manualCollector === 'keeplinks' ? 'Keeplinks' : 'Filecrypt';
+      throw new Error(`${name} non è disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+    }
     const resolution = variant.technical.resolution;
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
     const articleUrl = offer.articleUrl;
@@ -42,7 +46,7 @@ export function collectionFollowSelections(
       articleUrl,
       sourceVariantKey: offer.sourceKey,
       quality: `${resolution}p` as const,
-      deliveryPath: resolvedPath ?? (lficrypt
+      deliveryPath: resolvedPath ?? offer.deliveryPath ?? (lficrypt
         ? {type: 'lficrypt', entryUrl: lficrypt, lastUnlockedUrl: lficrypt}
         : {type: 'direct', entryUrl: articleUrl, lastUnlockedUrl: articleUrl}),
     };

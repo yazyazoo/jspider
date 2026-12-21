@@ -421,10 +421,9 @@ var config_default2 = {
     "https://keeplinks.org/p*/*"
   ],
   containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-  captchaPath: "/coolcaptcha/captcha.php",
-  timeoutMs: 12e3,
-  maxHtmlBytes: 2097152,
-  maxImageBytes: 262144,
+  pollMs: 1500,
+  sessionTimeoutMs: 3e5,
+  readyTimeoutMs: 15e3,
   linkSelectors: [
     ".livelbl a[href]",
     "textarea.link_textarea",
@@ -613,10 +612,7 @@ var CollectorUnlockController = class {
     entry.challenge.error = false;
     this.dependencies.redraw();
     try {
-      const result = await this.dependencies.request(entry.provider + "." + action, {
-        url: entry.url,
-        ...action === "submit" ? { code: entry.challenge.code } : {}
-      });
+      const result = await this.dependencies.request(entry.provider + "." + action, { url: entry.url });
       if (this.entries.get(key) !== entry) return;
       if (!this.dependencies.isActive(entry.identity, entry.variantKey)) {
         this.stopPolling(key);
@@ -637,15 +633,10 @@ var CollectorUnlockController = class {
           entryUrl: normalizeFollowSourceUrl(result.entryUrl),
           lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl)
         };
+        await this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
-        this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
-      } else if (result?.state === "captcha") {
-        entry.challenge.waiting = false;
-        entry.challenge.image = result.image;
-        entry.challenge.code = "";
-        entry.challenge.message = result.message;
-      } else if (result?.state === "waiting" && entry.provider === "filecrypt") {
+      } else if (result?.state === "waiting" && (entry.provider === "filecrypt" || entry.provider === "keeplinks")) {
         entry.challenge.waiting = true;
         entry.challenge.message = result.message;
       } else throw new Error("Risposta del contenitore non valida.");
@@ -654,9 +645,7 @@ var CollectorUnlockController = class {
         Object.assign(entry.challenge, {
           message: error instanceof Error ? error.message : "Sblocco non riuscito.",
           error: true,
-          waiting: false,
-          image: "",
-          code: ""
+          waiting: false
         });
       }
     } finally {
@@ -711,7 +700,7 @@ var CollectorUnlockController = class {
         button.className = "secondary";
         button.textContent = provider === "controlc" ? "Leggi ControlC" : "Sblocca " + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre una scheda di appoggio in secondo piano. Il CAPTCHA si compila qui; nessun invio a JD o TaskFlow." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
         button.addEventListener("click", () => {
           if (!this.dependencies.isActive(identity, variant.key)) return;
           const created = {
@@ -719,7 +708,7 @@ var CollectorUnlockController = class {
             variantKey: variant.key,
             url,
             provider,
-            challenge: { busy: false, waiting: false, image: "", code: "", message: "", error: false }
+            challenge: { busy: false, waiting: false, message: "", error: false }
           };
           this.entries.set(key, created);
           void this.run(created, "prepare");
@@ -737,47 +726,10 @@ var CollectorUnlockController = class {
           const focus = document2.createElement("button");
           focus.type = "button";
           focus.className = "secondary";
-          focus.textContent = "Apri verifica Filecrypt";
+          focus.textContent = "Apri verifica " + label;
           focus.disabled = state.busy;
           focus.addEventListener("click", () => void this.run(entry, "focus"));
           box.append(focus);
-        } else if (state.image) {
-          const image = document2.createElement("img");
-          image.className = "collector-captcha";
-          image.src = state.image;
-          image.alt = "Codice CAPTCHA Keeplinks da trascrivere";
-          const form = document2.createElement("form");
-          form.className = "collector-captcha-form";
-          const inputLabel = document2.createElement("label");
-          inputLabel.textContent = "Codice CAPTCHA";
-          const input2 = document2.createElement("input");
-          input2.type = "text";
-          input2.autocomplete = "off";
-          input2.spellcheck = false;
-          input2.maxLength = 64;
-          input2.value = state.code;
-          input2.required = true;
-          input2.disabled = state.busy;
-          input2.addEventListener("input", () => {
-            state.code = input2.value;
-          });
-          inputLabel.append(input2);
-          const submit = document2.createElement("button");
-          submit.type = "submit";
-          submit.textContent = "Conferma codice";
-          submit.disabled = state.busy;
-          const refresh = document2.createElement("button");
-          refresh.type = "button";
-          refresh.className = "secondary";
-          refresh.textContent = "Rigenera";
-          refresh.disabled = state.busy;
-          refresh.addEventListener("click", () => void this.run(entry, "refresh"));
-          form.addEventListener("submit", (event) => {
-            event.preventDefault();
-            if (state.code.trim()) void this.run(entry, "submit");
-          });
-          form.append(inputLabel, submit, refresh);
-          box.append(image, form);
         } else if (!state.busy) {
           const retry = document2.createElement("button");
           retry.type = "button";
@@ -2594,6 +2546,10 @@ async function followSourceSelections(variants) {
   const resolvedPaths = Object.fromEntries(variants.flatMap((variant) => {
     const submittedLinks = selectArchiveLinks(variant.links, selectedHosts());
     const path = collectorUnlock.resolvedDeliveryPath(snapshot.sourceUrl, variant.key, submittedLinks);
+    if (path && ["keeplinks", "filecrypt"].includes(path.type)) {
+      const name = path.type === "keeplinks" ? "Keeplinks" : "Filecrypt";
+      throw new Error(`${name} non \xE8 disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+    }
     return path ? [[variant.key, path]] : [];
   }));
   if (collectionId) return background("taskflow.follow.sources", {

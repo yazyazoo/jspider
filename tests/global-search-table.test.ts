@@ -32,6 +32,14 @@ it('renders nine table columns, audio and selected borders independent from reco
  expect(target.textContent).toContain('ITA');expect(target.textContent).toContain('640');
  target.querySelector<HTMLInputElement>('[data-offer-id="a"] input')!.click();expect(toggle).toHaveBeenCalledWith('a',true);target.remove();
 });
+it('renders the same collector controls in cards and table for the selected offer',()=>{
+ const locked=offer('collector');locked.host='locked';locked.variant.links=[];locked.variant.collectors=['https://filecrypt.cc/Container/638BC8E0AE.html'];
+ const input={identity:'search1',sites:[{siteId:'titanhd',siteName:'TitanHD',status:'complete' as const,offers:[locked]}],ranking:rankGlobalOffers([locked],query),selected:new Set(['collector']),presentation:{view:'site' as const,columns:1},importing:false,onToggle:vi.fn(),renderCollectors:vi.fn((container:HTMLElement,item:GlobalOffer)=>{container.dataset.collector=item.id;})};
+ const cards=document.createElement('div');renderSearchResults(document,cards,input);
+ expect(input.renderCollectors).toHaveBeenCalled();expect(cards.querySelector('[data-collector="collector"]')).not.toBeNull();
+ input.renderCollectors.mockClear();const table=document.createElement('div');renderSearchResults(document,table,{...input,display:normalizeDisplay({renderer:'table'})});
+ expect(input.renderCollectors).toHaveBeenCalled();expect(table.querySelector('[data-collector="collector"]')).not.toBeNull();
+});
 it('shows article dates in cards and in the sortable rightmost table column',()=>{
  const older=offer('older'),newer=offer('newer'),missing=offer('missing');
  older.snapshot.articlePublishedOn='2026-01-03';newer.snapshot.articlePublishedOn='2026-12-07';

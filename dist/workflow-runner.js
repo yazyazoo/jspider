@@ -282,126 +282,6 @@ var init_catalog2 = __esm({
   }
 });
 
-// src/sites/video-scope.config.json
-var video_scope_config_default;
-var init_video_scope_config = __esm({
-  "src/sites/video-scope.config.json"() {
-    video_scope_config_default = {
-      nonVideoPaths: [
-        "/software/",
-        "/sezione-software/",
-        "/software-",
-        "/audio-software/",
-        "/audio-software-samples/",
-        "/video-software/",
-        "/libri/",
-        "/libreria/",
-        "/ebooks/",
-        "/e-books/",
-        "/ebook/",
-        "/fumetti/",
-        "/manga/",
-        "/riviste/",
-        "/audiolibri/",
-        "/audiobook/",
-        "/giochi/",
-        "/sezione-giochi/",
-        "/giochi-",
-        "/videogiochi/",
-        "/games/",
-        "/admin/",
-        "/account/",
-        "/login/",
-        "/logout/"
-      ]
-    };
-  }
-});
-
-// src/sites/video-scope.ts
-function videoMediaKind(label, preferred, knownVideo, report) {
-  if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
-  return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
-}
-var isNonVideoPath, hasVideoReport, isEpisodicTitle, hasVideoReleaseHint;
-var init_video_scope = __esm({
-  "src/sites/video-scope.ts"() {
-    "use strict";
-    init_release_identity();
-    init_video_scope_config();
-    isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix2) => path.toLowerCase().startsWith(prefix2));
-    hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
-    isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
-    hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
-  }
-});
-
-// src/sites/dle/urls.ts
-function createUrlPolicy(definition9, profile) {
-  const canonicalOrigin = definition9.origins[0];
-  const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
-  const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix2) => path.includes(prefix2));
-  const kind = (path) => {
-    if (excluded(path)) return null;
-    if (profile.tvPaths.some((prefix2) => path.startsWith(prefix2))) return "tv";
-    if (profile.moviePaths.some((prefix2) => path.startsWith(prefix2))) return "movie";
-    return null;
-  };
-  function checked(value, legacy = false) {
-    const url = new URL(value);
-    if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
-      throw new Error("Origine " + definition9.siteName + " non autorizzata.");
-    }
-    return url;
-  }
-  function id(value) {
-    const url = new URL(value);
-    return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
-  }
-  function normalize3(value, legacy = false) {
-    const url = checked(value, legacy);
-    if (url.pathname === "/index.php") {
-      const ids = url.searchParams.getAll("newsid");
-      if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
-        throw new Error("Apri un articolo " + definition9.siteName + ".");
-      }
-      return canonicalOrigin + "/index.php?newsid=" + ids[0];
-    }
-    if (!id(value) || excluded(url.pathname)) {
-      throw new Error("Apri un articolo video di " + definition9.siteName + ".");
-    }
-    return canonicalOrigin + url.pathname;
-  }
-  function mediaKind(document2, value, label = "", report = false) {
-    const fromPath = kind(new URL(value).pathname);
-    const categories = /* @__PURE__ */ new Set();
-    const videoPath = (path) => (profile.videoPaths ?? []).some((prefix2) => path.startsWith(prefix2));
-    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
-    for (const anchor of document2.querySelectorAll(profile.categorySelector)) {
-      try {
-        const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
-        if (excluded(url.pathname)) throw new Error("category_excluded");
-        knownVideo ||= videoPath(url.pathname);
-        const match = kind(url.pathname);
-        if (match) categories.add(match);
-      } catch (reason) {
-        if (reason instanceof Error && reason.message === "category_excluded") {
-          throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
-        }
-      }
-    }
-    const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
-    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
-  }
-  return { normalize: normalize3, kind, id, checked, mediaKind, canonicalOrigin };
-}
-var init_urls = __esm({
-  "src/sites/dle/urls.ts"() {
-    "use strict";
-    init_video_scope();
-  }
-});
-
 // src/domain/archive-links.ts
 function normalizeArchiveUrl(value) {
   if (typeof value !== "string") return null;
@@ -444,10 +324,9 @@ var init_config2 = __esm({
         "https://keeplinks.org/p*/*"
       ],
       containerPath: "^/p\\d{1,3}/[a-z0-9]{4,64}/?$",
-      captchaPath: "/coolcaptcha/captcha.php",
-      timeoutMs: 12e3,
-      maxHtmlBytes: 2097152,
-      maxImageBytes: 262144,
+      pollMs: 1500,
+      sessionTimeoutMs: 3e5,
+      readyTimeoutMs: 15e3,
       linkSelectors: [
         ".livelbl a[href]",
         "textarea.link_textarea",
@@ -583,6 +462,126 @@ var init_registry = __esm({
     init_protocol();
     init_protocol2();
     init_protocol3();
+  }
+});
+
+// src/sites/video-scope.config.json
+var video_scope_config_default;
+var init_video_scope_config = __esm({
+  "src/sites/video-scope.config.json"() {
+    video_scope_config_default = {
+      nonVideoPaths: [
+        "/software/",
+        "/sezione-software/",
+        "/software-",
+        "/audio-software/",
+        "/audio-software-samples/",
+        "/video-software/",
+        "/libri/",
+        "/libreria/",
+        "/ebooks/",
+        "/e-books/",
+        "/ebook/",
+        "/fumetti/",
+        "/manga/",
+        "/riviste/",
+        "/audiolibri/",
+        "/audiobook/",
+        "/giochi/",
+        "/sezione-giochi/",
+        "/giochi-",
+        "/videogiochi/",
+        "/games/",
+        "/admin/",
+        "/account/",
+        "/login/",
+        "/logout/"
+      ]
+    };
+  }
+});
+
+// src/sites/video-scope.ts
+function videoMediaKind(label, preferred, knownVideo, report) {
+  if (!knownVideo && !report) throw new Error("Categoria o contenuto non video: libri, software e contenuti solo audio non sono supportati.");
+  return isEpisodicTitle(label) ? "tv" : preferred ?? "movie";
+}
+var isNonVideoPath, hasVideoReport, isEpisodicTitle, hasVideoReleaseHint;
+var init_video_scope = __esm({
+  "src/sites/video-scope.ts"() {
+    "use strict";
+    init_release_identity();
+    init_video_scope_config();
+    isNonVideoPath = (path) => video_scope_config_default.nonVideoPaths.some((prefix2) => path.toLowerCase().startsWith(prefix2));
+    hasVideoReport = (text) => /(?:^\s*Video(?: #\d+)?\s*$|\[\s*(?:Traccia video|Video track)\s*\])/im.test(text);
+    isEpisodicTitle = (label) => identityFromLabel(label, "tv").seasons.length > 0 || /\b(?:docuserie|miniserie|serie\s*tv|programmi?\s*tv)\b/i.test(label);
+    hasVideoReleaseHint = (label) => /\.(?:mkv|mp4|avi|m2ts|ts|vob|webm)\b|\b(?:web[ .-]?dl|web[ .-]?rip|blu[ .-]?ray|b[dr]rip|dvd(?:rip|scr|[ -]?[59])?|hdtv|pdtv|vhsrip|remux|untouched|[xh][ .-]?26[45]|hevc|xvid|divx|(?:360|480|540|576|720|1080|1440|2160)[pi]|4k|full\s*hd)\b/i.test(label);
+  }
+});
+
+// src/sites/dle/urls.ts
+function createUrlPolicy(definition9, profile) {
+  const canonicalOrigin = definition9.origins[0];
+  const hosts = definition9.origins.map((origin) => new URL(origin).hostname);
+  const excluded = (path) => isNonVideoPath(path) || profile.excludedPaths.some((prefix2) => path.includes(prefix2));
+  const kind = (path) => {
+    if (excluded(path)) return null;
+    if (profile.tvPaths.some((prefix2) => path.startsWith(prefix2))) return "tv";
+    if (profile.moviePaths.some((prefix2) => path.startsWith(prefix2))) return "movie";
+    return null;
+  };
+  function checked(value, legacy = false) {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && !(legacy && url.protocol === "http:") || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
+      throw new Error("Origine " + definition9.siteName + " non autorizzata.");
+    }
+    return url;
+  }
+  function id(value) {
+    const url = new URL(value);
+    return url.pathname.match(/\/([1-9]\d*)-[^/]+\.html$/i)?.[1] ?? (url.pathname === "/index.php" ? url.searchParams.get("newsid") : "") ?? "";
+  }
+  function normalize3(value, legacy = false) {
+    const url = checked(value, legacy);
+    if (url.pathname === "/index.php") {
+      const ids = url.searchParams.getAll("newsid");
+      if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || [...url.searchParams.keys()].some((key) => !["newsid", "utm_source", "utm_medium", "utm_campaign"].includes(key))) {
+        throw new Error("Apri un articolo " + definition9.siteName + ".");
+      }
+      return canonicalOrigin + "/index.php?newsid=" + ids[0];
+    }
+    if (!id(value) || excluded(url.pathname)) {
+      throw new Error("Apri un articolo video di " + definition9.siteName + ".");
+    }
+    return canonicalOrigin + url.pathname;
+  }
+  function mediaKind(document2, value, label = "", report = false) {
+    const fromPath = kind(new URL(value).pathname);
+    const categories = /* @__PURE__ */ new Set();
+    const videoPath = (path) => (profile.videoPaths ?? []).some((prefix2) => path.startsWith(prefix2));
+    let knownVideo = Boolean(fromPath) || videoPath(new URL(value).pathname);
+    for (const anchor of document2.querySelectorAll(profile.categorySelector)) {
+      try {
+        const url = checked(new URL(anchor.getAttribute("href") ?? "", value).href, true);
+        if (excluded(url.pathname)) throw new Error("category_excluded");
+        knownVideo ||= videoPath(url.pathname);
+        const match = kind(url.pathname);
+        if (match) categories.add(match);
+      } catch (reason) {
+        if (reason instanceof Error && reason.message === "category_excluded") {
+          throw new Error("Categoria non video: libri, software, giochi e audio non sono supportati.");
+        }
+      }
+    }
+    const preferred = fromPath ?? (categories.has("tv") ? "tv" : categories.has("movie") ? "movie" : null);
+    return videoMediaKind(label, preferred, knownVideo || categories.size > 0, report);
+  }
+  return { normalize: normalize3, kind, id, checked, mediaKind, canonicalOrigin };
+}
+var init_urls = __esm({
+  "src/sites/dle/urls.ts"() {
+    "use strict";
+    init_video_scope();
   }
 });
 
@@ -3259,6 +3258,28 @@ async function browserSearchSite(siteId, query2, signal, onProgress = () => void
 }
 
 // src/search/background.ts
+init_archive_links();
+init_registry();
+
+// src/domain/tcs-follow-sources.ts
+function normalizeFollowSourceUrl(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 8192) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("URL provenienza Follow non valido.");
+  }
+  url.hash = "";
+  return url.toString();
+}
+
+// src/search/background.ts
 var activeStatuses = /* @__PURE__ */ new Set(["queued", "searching", "analyzing"]);
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -3367,6 +3388,39 @@ var SearchSessions = class {
         delete site.message;
         if (!offers.length) site.message = "Articolo riletto: nessuna versione compatibile con la ricerca e gli host supportati.";
         else if (others.some((offer) => offer.identityUncertain)) site.message = "Metadati incompleti: alcune offerte sono provvisorie.";
+      }
+      await this.ports.write(record4);
+      return structuredClone(record4.state);
+    });
+  }
+  resolveCollector(id, offerId, container, links, path) {
+    return this.serialized(async () => {
+      const record4 = await this.ports.read(id);
+      if (!record4 || this.now() - record4.createdAt >= this.ports.sessionLifetimeMs) throw new Error("Ricerca non pi\xF9 disponibile.");
+      const offer = record4.state.sites.flatMap((site) => site.offers).find((item2) => item2.id === offerId);
+      if (!offer) throw new Error("Versione non pi\xF9 disponibile nella ricerca.");
+      const collector = resolveCollector(container);
+      const allowed = (offer.variant.collectors ?? []).map(resolveCollector).find((item2) => item2?.url === collector?.url);
+      if (!collector || !allowed) throw new Error("Contenitore non appartenente alla versione selezionata.");
+      const archives = Array.isArray(links) ? [...new Set(links.map(normalizeArchiveUrl).filter((value) => value !== null))] : [];
+      if (!archives.length) throw new Error("Il contenitore non contiene archivi supportati.");
+      if (!path || path.type !== collector.id || resolveCollector(path.entryUrl)?.url !== collector.url || resolveCollector(path.lastUnlockedUrl)?.url !== collector.url) {
+        throw new Error("Provenienza del contenitore non valida.");
+      }
+      offer.variant.links = [.../* @__PURE__ */ new Set([...(offer.variant.links ?? []).map(normalizeArchiveUrl).filter((value) => value !== null), ...archives])];
+      offer.variant.linksLoaded = true;
+      offer.variant.collectors = (offer.variant.collectors ?? []).filter((value) => resolveCollector(value)?.url !== collector.url);
+      delete offer.variant.linkError;
+      offer.host = "available";
+      if (collector.id === "controlc") {
+        offer.deliveryPath = {
+          type: "controlc",
+          entryUrl: normalizeFollowSourceUrl(path.entryUrl),
+          lastUnlockedUrl: normalizeFollowSourceUrl(path.lastUnlockedUrl)
+        };
+      } else {
+        offer.manualCollector = collector.id;
+        delete offer.deliveryPath;
       }
       await this.ports.write(record4);
       return structuredClone(record4.state);
@@ -3515,6 +3569,9 @@ async function getGlobalSearch(id) {
 }
 function replaceSearchArticle(id, offerId, offers) {
   return browserSessions().replaceArticle(id, offerId, offers);
+}
+function resolveSearchCollector(id, offerId, container, links, path) {
+  return browserSessions().resolveCollector(id, offerId, container, links, path);
 }
 function cancelGlobalSearch(id) {
   return browserSessions().cancel(id);
@@ -3755,6 +3812,10 @@ function collectionFollowSelections(collection, variants, resolvedPaths) {
   return variants.map((variant) => {
     const offer = collection.offers.find((candidate2) => candidate2.id === variant.key);
     if (!offer) throw new Error("Provenienza della versione non disponibile: ripeti la ricerca.");
+    if (offer.manualCollector) {
+      const name = offer.manualCollector === "keeplinks" ? "Keeplinks" : "Filecrypt";
+      throw new Error(`${name} non \xE8 disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+    }
     const resolution = variant.technical.resolution;
     if (resolution !== 1080 && resolution !== 2160) throw new Error("Qualit\xE0 Follow non valida.");
     const articleUrl = offer.articleUrl;
@@ -3769,7 +3830,7 @@ function collectionFollowSelections(collection, variants, resolvedPaths) {
       articleUrl,
       sourceVariantKey: offer.sourceKey,
       quality: `${resolution}p`,
-      deliveryPath: resolvedPath ?? (lficrypt ? { type: "lficrypt", entryUrl: lficrypt, lastUnlockedUrl: lficrypt } : { type: "direct", entryUrl: articleUrl, lastUnlockedUrl: articleUrl })
+      deliveryPath: resolvedPath ?? offer.deliveryPath ?? (lficrypt ? { type: "lficrypt", entryUrl: lficrypt, lastUnlockedUrl: lficrypt } : { type: "direct", entryUrl: articleUrl, lastUnlockedUrl: articleUrl })
     };
   });
 }
@@ -4718,23 +4779,40 @@ function isSupportedOverlayUrl(value) {
     return false;
   }
 }
+function isCollectorOwnerUrl(value) {
+  if (isSupportedOverlayUrl(value)) return true;
+  try {
+    const url = new URL(value);
+    const extension = new URL(chrome.runtime.getURL("/"));
+    return url.origin === extension.origin && !url.hash && (url.pathname === "/sidebar.html" || url.pathname === "/search.html");
+  } catch {
+    return false;
+  }
+}
 
 // src/background/keeplinks.ts
+init_config2();
 init_protocol();
 var storageKey = "jspider.keeplinksSessions";
 function browserKeeplinksPorts() {
   return {
-    getTab: (id) => chrome.tabs.get(id),
-    createTab: async (url) => {
-      const tab = await chrome.tabs.create({ url, active: false });
+    getTab: async (id) => {
+      const tab = await chrome.tabs.get(id);
+      return { url: tab.pendingUrl || tab.url, active: tab.active };
+    },
+    createTab: async (url, openerTabId) => {
+      const tab = await chrome.tabs.create({ url, active: true, openerTabId });
       if (tab.id === void 0) throw new Error("Scheda Keeplinks non creata.");
       return tab.id;
     },
     removeTab: (id) => chrome.tabs.remove(id),
+    focusTab: async (id) => {
+      await chrome.tabs.update(id, { active: true });
+    },
     send: (id, message) => chrome.tabs.sendMessage(id, message),
     load: async () => (await chrome.storage.session.get(storageKey))[storageKey] ?? {},
     save: (value) => chrome.storage.session.set({ [storageKey]: value }),
-    wait: () => new Promise((resolve) => setTimeout(resolve, 200))
+    now: Date.now
   };
 }
 var KeeplinksSessions = class {
@@ -4743,12 +4821,12 @@ var KeeplinksSessions = class {
   }
   ports;
   pending = Promise.resolve();
-  run(ownerId, value, action, code) {
-    const work = this.pending.catch(() => void 0).then(() => this.execute(ownerId, value, action, code));
+  run(ownerId, value, action) {
+    const work = this.pending.catch(() => void 0).then(() => this.execute(ownerId, value, action));
     this.pending = work;
     return work;
   }
-  async execute(ownerId, value, action, code) {
+  async execute(ownerId, value, action) {
     const url = normalizeKeeplinksUrl(value);
     if (!Number.isInteger(ownerId) || !url) throw new Error("Richiesta Keeplinks non valida.");
     const sessions2 = await this.ports.load();
@@ -4756,8 +4834,8 @@ var KeeplinksSessions = class {
     let session = sessions2[key];
     const close = async () => {
       if (session) {
-        const tab = await this.ports.getTab(session.tabId).catch(() => null);
-        if (tab?.url && normalizeKeeplinksUrl(tab.url) === session.url) {
+        const tab2 = await this.ports.getTab(session.tabId).catch(() => null);
+        if (tab2?.url && normalizeKeeplinksUrl(tab2.url) === session.url) {
           await this.ports.removeTab(session.tabId).catch(() => void 0);
         }
         delete sessions2[key];
@@ -4769,34 +4847,48 @@ var KeeplinksSessions = class {
       return null;
     }
     const owner = await this.ports.getTab(ownerId);
-    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
-    if (session && (session.ownerUrl !== owner.url || normalizeKeeplinksUrl((await this.ports.getTab(session.tabId).catch(() => null))?.url) !== url)) {
+    if (!owner.url || !isCollectorOwnerUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
+    if (session && session.ownerUrl !== owner.url) {
       await close();
       session = void 0;
     }
     if (!session) {
       if (action !== "prepare") throw new Error("Sessione Keeplinks scaduta: premi Sblocca per ricominciare.");
-      session = { tabId: await this.ports.createTab(url), ownerUrl: owner.url, url };
+      session = { tabId: await this.ports.createTab(url, ownerId), ownerUrl: owner.url, url, createdAt: this.ports.now() };
       sessions2[key] = session;
       await this.ports.save(sessions2);
-      let available = false;
-      for (let attempt = 0; attempt < 60; attempt++) {
-        if (await this.ports.send(session.tabId, { target: "keeplinks", action: "ping" }).then((result2) => Boolean(result2?.ok)).catch(() => false)) {
-          available = true;
-          break;
-        }
-        await this.ports.wait();
-      }
-      if (!available) {
-        await close();
-        throw new Error("Keeplinks non risponde: controlla eventuali verifiche nella scheda di appoggio.");
-      }
     }
-    const response = await this.ports.send(session.tabId, { target: "keeplinks", action, code });
-    if (!response?.ok || !response.data) throw new Error(response?.error?.message ?? "Sblocco Keeplinks non riuscito.");
-    if (response.data.state === "ready") {
-      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: url };
+    const tab = await this.ports.getTab(session.tabId).catch(() => null);
+    if (!tab || normalizeKeeplinksUrl(tab.url) !== url) {
       await close();
+      throw new Error("La scheda Keeplinks \xE8 stata chiusa o ha cambiato pagina.");
+    }
+    if (this.ports.now() - session.createdAt > config_default2.sessionTimeoutMs) {
+      await close();
+      throw new Error("Verifica Keeplinks scaduta: premi Sblocca per ricominciare.");
+    }
+    if (action === "focus" || action === "prepare") {
+      await this.ports.focusTab(session.tabId);
+      return { state: "waiting", message: "Completa la verifica nella scheda Keeplinks. I link verranno recuperati automaticamente." };
+    }
+    const response = await this.ports.send(session.tabId, { target: "keeplinks", action: "read" }).catch(() => null);
+    if (!response) {
+      session.unavailableSince ??= this.ports.now();
+      await this.ports.save(sessions2);
+      if (this.ports.now() - session.unavailableSince > config_default2.readyTimeoutMs) {
+        throw new Error("Keeplinks non risponde. Ricarica JSpider e riprova lo sblocco.");
+      }
+      return { state: "waiting", message: "Attendo il caricamento della verifica Keeplinks\u2026" };
+    }
+    if (session.unavailableSince !== void 0) {
+      delete session.unavailableSince;
+      await this.ports.save(sessions2);
+    }
+    if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Lettura Keeplinks non riuscita.");
+    if (response.data.state === "ready") {
+      const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: tab.url ?? url };
+      await close();
+      if (tab.active) await this.ports.focusTab(ownerId).catch(() => void 0);
       return ready;
     }
     return response.data;
@@ -4859,7 +4951,7 @@ var FilecryptSessions = class {
       return null;
     }
     const owner = await this.ports.getTab(ownerId);
-    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
+    if (!owner.url || !isCollectorOwnerUrl(owner.url)) throw new Error("Apri JSpider su un articolo supportato.");
     if (session && session.ownerUrl !== owner.url) {
       await close();
       session = void 0;
@@ -6405,6 +6497,15 @@ async function handle(message, sender) {
   if (message.action === "search.get") return getGlobalSearch(String(message.id ?? ""));
   if (message.action === "search.cancel") return cancelGlobalSearch(String(message.id ?? ""));
   if (message.action === "search.unlock") return unlockSearchArticle(String(message.id ?? ""), String(message.offerId ?? ""));
+  if (message.action === "search.collector.resolve") {
+    return resolveSearchCollector(
+      String(message.id ?? ""),
+      String(message.offerId ?? ""),
+      message.url,
+      message.links,
+      message.path
+    );
+  }
   if (message.action === "search.import") return importSearchSelection(String(message.id ?? ""), Array.isArray(message.offerIds) ? message.offerIds : []);
   if (message.action?.startsWith("filecrypt.")) {
     const action = message.action.slice("filecrypt.".length);
@@ -6416,16 +6517,11 @@ async function handle(message, sender) {
   }
   if (message.action?.startsWith("keeplinks.")) {
     const action = message.action.slice("keeplinks.".length);
-    if (action !== "prepare" && action !== "refresh" && action !== "submit" && action !== "cancel") {
+    if (action !== "prepare" && action !== "check" && action !== "focus" && action !== "cancel") {
       throw new Error("Azione Keeplinks non valida.");
     }
     keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
-    return keeplinks.run(
-      sender.tab?.id,
-      message.url,
-      action,
-      typeof message.code === "string" ? message.code : void 0
-    );
+    return keeplinks.run(sender.tab?.id, message.url, action);
   }
   if (message.action?.startsWith("controlc.")) {
     const action = message.action.slice("controlc.".length);
