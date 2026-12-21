@@ -20,7 +20,7 @@ function configuration(siteId: string): { module: SiteModule; config: ProviderCo
 
 export function buildSearchUrl(siteId: string, query: GlobalQuery, page = 1): string {
   const { module, config } = configuration(siteId);
-  return configuredSearchUrl(config, module.definition.origins[0]!, query.title, query.year, page);
+  return configuredSearchUrl(config, module.definition.origins[0]!, query.searchText ?? query.title, query.year, page);
 }
 
 function authorizedUrl(value: string, module: SiteModule): string {

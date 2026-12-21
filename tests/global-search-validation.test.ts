@@ -12,7 +12,7 @@ const mdbRatings=(awards:{text:string;url:string}|null={text:'Won 1 Oscar',url:'
 beforeEach(()=>{
  vi.resetModules();document.documentElement.innerHTML=html;history.replaceState(null,'','/');
  send=vi.fn(async(m:Record<string,any>)=>m.action==='tmdb.search'?{ok:true,data:{method:'title',candidates:[candidate]}}
-  :m.action==='settings.get'?{ok:true,data:settings}
+  :m.action==='settings.get'?{ok:true,data:{...settings,prowlarrBaseUrl:'https://prowlarr.example',prowlarrApiKey:'test-key'}}
   :m.action==='mdblist.lookup'?{ok:true,data:mdbRatings()}
   :m.action==='justwatch.lookup'?{ok:true,data:null}
   :m.action==='omdb.awards'?{ok:true,data:{text:'Nominated for 1 Oscar',url:'https://www.imdb.com/title/tt0078748/awards/'}}
@@ -27,8 +27,33 @@ it('separates validation and engines into two sections, with every engine initia
  await import('../src/search/page');
  expect(get('title-validation').contains(get('imdb-search'))).toBe(true);expect(get('title-validation').contains(get('tmdb-search'))).toBe(true);
  expect(get('search-phase').contains(get('start-search'))).toBe(true);
- for(const id of ['start-search','search-prowlarr','search-prowlarr-ita','search-amule','search-amule-ita'])expect(get(id).matches(':disabled')).toBe(true);
+ for(const id of ['start-search','search-prowlarr','search-prowlarr-id','search-amule'])expect(get(id).matches(':disabled')).toBe(true);
  expect(send).not.toHaveBeenCalled();
+});
+it('prefills three independent engine queries and sends the edited site query with the validated identity',async()=>{
+ await import('../src/search/page');await lookup();validate();
+ for(const id of ['sites-search-query','prowlarr-search-query','amule-search-query'])expect(get<HTMLInputElement>(id).value).toBe('Alien 1979');
+ get<HTMLInputElement>('sites-search-query').value='Alien Director Cut';
+ expect(get<HTMLInputElement>('prowlarr-search-query').value).toBe('Alien 1979');
+ expect(get<HTMLInputElement>('amule-search-query').value).toBe('Alien 1979');
+ get('start-search').click();
+ await vi.waitFor(()=>expect(send.mock.calls.some(c=>c[0].action==='search.start')).toBe(true));
+ expect(send.mock.calls.find(c=>c[0].action==='search.start')?.[0].query).toMatchObject({title:'Alien',year:'1979',searchText:'Alien Director Cut',tmdbId:348,imdbId:'tt0078748'});
+});
+it('resolves the IMDb ID from the selected TMDB candidate before enabling ID search',async()=>{
+ const unresolved={...candidate,imdbUrl:'https://www.imdb.com/find/?q=Alien'};
+ send.mockImplementation(async(m:Record<string,any>)=>m.action==='tmdb.search'
+  ?{ok:true,data:m.input.identifier?{method:'tmdb',candidates:[candidate]}:{method:'title',candidates:[unresolved]}}
+  :m.action==='settings.get'?{ok:true,data:{...settings,prowlarrBaseUrl:'https://prowlarr.example',prowlarrApiKey:'test-key'}}
+  :m.action==='mdblist.lookup'?{ok:true,data:null}
+  :m.action==='justwatch.lookup'?{ok:true,data:null}
+  :m.action==='emby.check'?{ok:true,data:{state:'absent'}}:{ok:true,data:{}});
+ const requests:Request[]=[];vi.stubGlobal('fetch',vi.fn(async(request:Request)=>{requests.push(request);return new Response('[]');}));
+ await import('../src/search/page');await lookup();validate();
+ await vi.waitFor(()=>expect(get('start-search').matches(':disabled')).toBe(false));
+ expect(send.mock.calls.filter(call=>call[0].action==='tmdb.search')).toHaveLength(2);
+ get('search-prowlarr-id').click();await vi.waitFor(()=>expect(requests).toHaveLength(1));
+ expect(new URL(requests[0]!.url).searchParams.get('query')).toBe('{ImdbId:tt0078748}');
 });
 it('Enter looks up metadata only; validation unlocks engines without starting any search',async()=>{
  await import('../src/search/page');await lookup();

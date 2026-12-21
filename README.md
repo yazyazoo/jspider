@@ -57,7 +57,7 @@ Global Search opens a dedicated tab. After **Importa nella raccolta**, JSpider d
 
 Site results offer modular **Cards / Table** formats, 4K/1080/720/SD filters and per-track audio; both views share selection. Ranking uses video bitrate with HEVC ×2/AVC ×1, total bitrate only as a ceiling and no quality categories.
 
-Global Search also has an independent **Prowlarr** section. Configure its base URL and API key from the included example. Search by title/year or resolved IMDb/TMDB ID, use **Cerca su Prowlarr ITA** to append ita, and optionally enter S01 or 1 for a season; season starts empty. Results support temporary text filtering and ascending/descending sorting on every column. Collapsing either section preserves its state. Each Prowlarr result offers **Invia al client** for its configured server-side client and **Scarica .torrent** for the PC when available. Both actions run only on a click. [Prowlarr search guide](docs/global-search.md#sites-and-prowlarr).
+Global Search has independent, editable query fields for **Sites**, **Prowlarr** and **aMule**, prefilled after TMDB validation. Prowlarr can search the edited text or the validated IMDb/TMDB ID; its ITA toggle adds `ita` to text searches and filters ID-search results. Season starts empty and can be entered as S01 or 1. Results support temporary filtering and sorting. Each Prowlarr result offers **Invia al client** and **Scarica .torrent** when available. [Prowlarr search guide](docs/global-search.md#sites-and-prowlarr).
 
 ## Development
 
@@ -127,7 +127,7 @@ episode-1 filenames for the selected season.
 JSpider is GPL-3.0-or-later. See `NOTICE` for provenance. The bundled TaskFlow
 WebUI retains its MIT license under `vendor/taskflow-ui`.
 
-Global Search also embeds the **original aMule WebUI**. **Cerca su aMule** and **Cerca su aMule ITA** start All networks searches from the shared fields. Configure URL/password in settings; results and downloads remain in the original interface. [aMule guide](docs/global-search.md#amule-original-interface).
+Global Search also embeds the **original aMule WebUI**. Its editable query field and ITA toggle start an All networks search without changing the Sites or Prowlarr text. Configure URL/password in settings; results and downloads remain in the original interface. [aMule guide](docs/global-search.md#amule-original-interface).
 
 Sidebar phase 2 and Global Search site results support **S01, S02…** season filters. All start enabled; excluded seasons do not compete or enter workflow/import payloads. [Manual](docs/operator-manual.md#filtering-seasons).
 

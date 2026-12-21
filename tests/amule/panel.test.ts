@@ -21,15 +21,18 @@ it('does nothing on startup and lazily opens the original WebUI without requirin
  await vi.waitFor(()=>expect(frame.src).toBe(client.webUiUrl));
  expect(ports.readQuery).not.toHaveBeenCalled();expect(ports.showWebUi.mock.calls[0]?.[2]).toBeNull();
 });
-it('runs separate normal/ITA queries and shows the original iframe without rebuilding results',async()=>{
+it('runs the editable query with the ITA toggle and shows the original iframe without rebuilding results',async()=>{
  const {ports,client,click,frame,details}=setup();
- click('search-amule-ita');await vi.waitFor(()=>expect(ports.showWebUi).toHaveBeenCalledOnce());
- expect(ports.showWebUi.mock.calls[0]?.[2]).toBe('Alien 1979 ita');
- expect(document.getElementById('amule-query')?.textContent).toBe('Alien 1979 ita');
+ const input=document.getElementById('amule-search-query') as HTMLInputElement;input.value='Alien Director Cut';
+ (document.getElementById('amule-ita') as HTMLInputElement).checked=true;
+ click('search-amule');await vi.waitFor(()=>expect(ports.showWebUi).toHaveBeenCalledOnce());
+ expect(ports.showWebUi.mock.calls[0]?.[2]).toBe('Alien Director Cut ita');
+ expect(document.getElementById('amule-query')?.textContent).toBe('Alien Director Cut ita');
  expect(details.open).toBe(true);expect(frame.src).toBe(client.webUiUrl);expect(frame.src).not.toContain('secret');
  await vi.waitFor(()=>expect((document.getElementById('search-amule') as HTMLButtonElement).disabled).toBe(false));
+ (document.getElementById('amule-ita') as HTMLInputElement).checked=false;
  click('search-amule');await vi.waitFor(()=>expect(ports.showWebUi).toHaveBeenCalledTimes(2));
- expect(ports.showWebUi.mock.calls[1]?.[2]).toBe('Alien 1979');
+ expect(ports.showWebUi.mock.calls[1]?.[2]).toBe('Alien Director Cut');
  expect(ports.createClient).toHaveBeenCalledOnce();
  details.open=false;expect(frame.src).toBe(client.webUiUrl);
 });

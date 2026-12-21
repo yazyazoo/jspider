@@ -3362,6 +3362,7 @@ function validateGlobalQuery(value) {
   if (!value || typeof value !== "object") throw new Error("Ricerca non valida.");
   const query2 = value;
   if (typeof query2.title !== "string" || !query2.title.trim() || query2.title.trim().length > 200) throw new Error("Inserisci un titolo valido (massimo 200 caratteri).");
+  if (query2.searchText !== void 0 && (typeof query2.searchText !== "string" || !query2.searchText.trim() || query2.searchText.trim().length > 200)) throw new Error("Inserisci una ricerca siti valida (massimo 200 caratteri).");
   if (typeof query2.year !== "string" || query2.year !== "" && !/^\d{4}$/.test(query2.year)) throw new Error("Anno non valido.");
   if (query2.mediaKind !== "movie" && query2.mediaKind !== "tv") throw new Error("Tipo di contenuto non valido.");
   if (typeof query2.profile !== "string" || !["4k1080", "manual"].includes(query2.profile)) throw new Error("Profilo non valido.");
@@ -3371,6 +3372,7 @@ function validateGlobalQuery(value) {
   return {
     title: query2.title.trim(),
     year: query2.year,
+    ...query2.searchText ? { searchText: query2.searchText.trim() } : {},
     mediaKind: query2.mediaKind,
     profile: query2.profile,
     limitMbps: query2.limitMbps,

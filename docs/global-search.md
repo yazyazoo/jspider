@@ -4,7 +4,7 @@
 
 **1 · Find and validate the title.** Enter title, year and type, or a full IMDb/TMDB ID or link. **Cerca su IMDb** uses the available IMDb ID; **Cerca su TMDB** looks up title or ID metadata. Enter runs metadata lookup only. Candidates show poster, plot, ratings and awards: MDBList supplies ratings and awards when configured, JustWatch fills its own rating, and OMDb supplies awards only when MDBList does not. These enrichments are asynchronous and optional. Choose **Valida questo titolo**, or explicitly confirm title and year without a TMDB ID; the following Emby check is informational and never blocks search.
 
-**2 · Search Sites, Prowlarr and aMule.** Controls unlock only after validation. Profile, bitrate limit and season belong to this phase; each engine runs only from its own button, including ITA variants. Engines share the confirmed identity without repeating metadata lookup. Editing title, year, type or ID invalidates confirmation; phase-two options do not. Invalid season/bitrate options preserve previous search results and selections.
+**2 · Search Sites, Prowlarr and aMule.** Controls unlock only after validation. The confirmed title and year prefill three independent editable query fields. Profile, bitrate limit, season and the ITA toggles belong to this phase; each engine runs only from its own button. Engines retain the confirmed identity for matching without repeating metadata lookup. Editing phase-one title, year, type or ID invalidates confirmation; editing an engine query does not.
 
 An ordinary empty or prefilled page never auto-starts engines. **Confronta con altri siti** is an explicit sidebar command: it requires a confirmed title and hands its reference to the comparison page.
 
@@ -19,11 +19,11 @@ The handle stays in the upper corner: while closed it sits on the page’s right
 
 ## Sites and Prowlarr
 
-Title, year, type, season and ID fields are shared. **Cerca nei siti** updates only the **Siti** collapsible section; **Cerca su Prowlarr** starts and updates only **Prowlarr**. Starting a search opens its own section. Both may stay open. Collapsing preserves results and selections without cancelling the search. Headers retain the searched title/year, progress and errors. Collection-import controls belong only to Sites.
+After validation, Sites, Prowlarr and aMule receive separate editable text fields. Changing one does not change the others or the validated identity. **Cerca nei siti** uses only the Sites field and updates the **Siti** section; **Cerca testo** uses only the Prowlarr field. Starting a search opens its own section. Sections may stay open, and collapsing preserves their state. Collection-import controls belong only to Sites.
 
 Configure the Prowlarr URL and API key in settings. On first use, choose **Autorizza e cerca** to grant Chromium access to the configured server. HTTPS servers and HTTP on localhost/127.0.0.1 are supported; use HTTPS for remote servers. The extension page calls Prowlarr APIs directly, without an iframe or the optional Local Bridge. Opening the page or searching the sites does not query Prowlarr.
 
-IMDb/TMDB IDs and full links are resolved using TMDB first. Prowlarr receives plain **title year**, without parentheses, for movies and series. **Stagione** starts empty even when opening from an article: leave it empty for all seasons, or enter **S01** or **1** to append S01. **Cerca su Prowlarr ITA**, beside the normal Prowlarr button, appends **ita** for that search only: title year ita, or title year S01 ita. Shared title fields are unchanged and the next normal search does not retain ITA. The section header displays the exact query sent. Requests use the Movies or TV video category.
+IMDb/TMDB IDs and full links are resolved using TMDB first. **Cerca testo** sends the editable Prowlarr field. **Cerca per ID** sends either `{ImdbId:…}` or `{TmdbId:…}` from the validated identity, using Prowlarr’s `movie` or `tvsearch` mode. There is no automatic fallback from an ID search to text. **Stagione** starts empty; when set, it is added to text and ID TV searches. The **ITA** toggle appends `ita` to text searches; for ID searches it filters the returned release names instead of altering the ID token. The section header displays the exact query sent.
 
 The Prowlarr table shows complete names, indexers, sizes, seeders and publication dates when available. Linked titles open tracker pages in new tabs. **Filtra risultati…** filters already received titles instantly and case-insensitively, e.g. S01 or HEVC. The counter shows visible/total results. **Svuota filtro** restores all rows. Filtering makes no API requests, is not saved and resets on the next search. The table scrolls internally with a sticky header. Network/authentication failures are distinct from empty results. **Interrompi ricerca Prowlarr** cancels only that branch.
 
@@ -126,7 +126,7 @@ Search never submits to JD or TaskFlow. No production dependency on the Local Br
 
 ## aMule: original interface
 
-Global Search opens prefilled from the sidebar or empty from the JSpider icon’s context menu. **Cerca su aMule** and **Cerca su aMule ITA** use the shared title, year and optional explicit season. IMDb/TMDB IDs resolve to a title first; ITA appends ita for that request only. Both launch **All networks**. The sites’ bitrate ceiling does not apply to aMule.
+Global Search opens prefilled from the sidebar or empty from the JSpider icon’s context menu. After validation, aMule gets its own editable query field. **Cerca su aMule** uses that text plus the optional explicit season; the **ITA** toggle appends `ita`. It launches **All networks** without changing the Sites or Prowlarr queries. The sites’ bitrate ceiling does not apply to aMule.
 
 The **aMule** collapsible embeds the original live WebUI at the configured server. Open it or use **Apri / ricarica WebUI aMule** to browse without entering a title. Previous searches remain in aMule’s native tabs; results, filters, sorting and downloads stay in that interface. Collapsing the section preserves the iframe.
 

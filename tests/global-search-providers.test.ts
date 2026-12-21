@@ -47,6 +47,13 @@ function reader(search: string, documents: Record<string, string>, requested: st
 
 describe('global internal title providers', () => {
 
+  it('uses the editable site query without replacing the validated identity', () => {
+    const manual = { ...query, searchText: 'Film versione restaurata 2026' };
+    const url = new URL(buildSearchUrl('hditaliabits', manual));
+    expect(url.searchParams.get('story')).toBe('Film versione restaurata 2026');
+    expect(manual.title).toBe('A Film');
+  });
+
   it.each(['ctrlhits', 'mondowarezz', 'lostplanet'])('finds composite titles using term search on %s and filters unrelated results', async site => {
     const composite = { ...query, title: 'Tony - Diario di un giovane cuoco' };
     const entry = sites.find(item => item[0] === site)!;

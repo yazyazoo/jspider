@@ -13,11 +13,11 @@ interface PanelPorts {
 interface Operation {generation:number;client:AmuleSession;base:string;query:AmuleQuery|null;signal:AbortSignal}
 export function initializeAmulePanel(root:Document,ports:PanelPorts):{dispose():void}{
   const el=<T extends HTMLElement>(id:string)=>root.getElementById(id) as T;
-  const normal=el<HTMLButtonElement>('search-amule'),italian=el<HTMLButtonElement>('search-amule-ita'),open=el<HTMLButtonElement>('amule-open'),grant=el<HTMLButtonElement>('amule-authorize');
+  const normal=el<HTMLButtonElement>('search-amule'),queryInput=el<HTMLInputElement>('amule-search-query'),italian=el<HTMLInputElement>('amule-ita'),open=el<HTMLButtonElement>('amule-open'),grant=el<HTMLButtonElement>('amule-authorize');
   const details=el<HTMLDetailsElement>('amule-results'),frame=el<HTMLIFrameElement>('amule-frame'),caption=el('amule-query'),status=el('amule-status'),error=el('amule-error');
   let busy=false,generation=0,attemptedOpen=false,controller:AbortController|undefined,pending:Operation|undefined;
   let current:{base:string;password:string;client:AmuleSession}|undefined;
-  function render():void{normal.disabled=busy;italian.disabled=busy;open.disabled=busy;grant.hidden=!pending;}
+  function render():void{normal.disabled=busy;queryInput.disabled=busy;italian.disabled=busy;open.disabled=busy;grant.hidden=!pending;}
   function fail(reason:unknown,token:number):void{if(token!==generation)return;error.textContent=reason instanceof Error?reason.message:'Accesso aMule non riuscito.';error.hidden=false;status.textContent='Operazione non riuscita';}
   function finish(token:number):void{if(token===generation&&!pending){busy=false;render();}}
   async function execute(operation:Operation):Promise<void>{
@@ -35,7 +35,8 @@ export function initializeAmulePanel(root:Document,ports:PanelPorts):{dispose():
     try {
       const [metadata,connection]=await Promise.all([italianOnly===undefined?Promise.resolve(null):ports.readQuery(),ports.loadConnection()]);
       if(token!==generation)return;
-      const query=metadata?{...metadata,italianOnly:italianOnly===true}:null;
+      const manual=queryInput.value.trim();
+      const query=metadata?{...metadata,...(manual?{queryText:manual}:{}),italianOnly:italianOnly===true}:null;
       if(query)caption.textContent=buildAmuleQuery(query).query;
       if(!current||current.base!==connection.amuleBaseUrl||current.password!==connection.amulePassword){
         current={base:connection.amuleBaseUrl,password:connection.amulePassword,client:ports.createClient?ports.createClient(connection):new AmuleClient(connection.amuleBaseUrl,connection.amulePassword)};
@@ -53,8 +54,8 @@ export function initializeAmulePanel(root:Document,ports:PanelPorts):{dispose():
     pending=undefined;render();
     void(async()=>{try{if(!await permission)throw new Error('Permesso di collegamento ad aMule non concesso.');await execute(operation);}catch(reason){fail(reason,operation.generation);}finally{finish(operation.generation);}})();
   };
-  const search=()=>{void run(false);},searchItalian=()=>{void run(true);},openUi=()=>{void run();};
+  const search=()=>{void run(italian.checked);},openUi=()=>{void run();};
   const toggle=()=>{if(details.open&&!attemptedOpen&&!busy)openUi();};
-  normal.addEventListener('click',search);italian.addEventListener('click',searchItalian);open.addEventListener('click',openUi);grant.addEventListener('click',authorize);details.addEventListener('toggle',toggle);render();
-  return {dispose(){generation++;controller?.abort();pending=undefined;current=undefined;normal.removeEventListener('click',search);italian.removeEventListener('click',searchItalian);open.removeEventListener('click',openUi);grant.removeEventListener('click',authorize);details.removeEventListener('toggle',toggle);}};
+  normal.addEventListener('click',search);open.addEventListener('click',openUi);grant.addEventListener('click',authorize);details.addEventListener('toggle',toggle);render();
+  return {dispose(){generation++;controller?.abort();pending=undefined;current=undefined;normal.removeEventListener('click',search);open.removeEventListener('click',openUi);grant.removeEventListener('click',authorize);details.removeEventListener('toggle',toggle);}};
 }

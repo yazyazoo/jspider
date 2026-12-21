@@ -22,6 +22,7 @@ export function validateGlobalQuery(value: unknown): GlobalQuery {
   if (!value || typeof value !== 'object') throw new Error('Ricerca non valida.');
   const query = value as Record<string, unknown>;
   if (typeof query.title !== 'string' || !query.title.trim() || query.title.trim().length > 200) throw new Error('Inserisci un titolo valido (massimo 200 caratteri).');
+  if (query.searchText !== undefined && (typeof query.searchText !== 'string' || !query.searchText.trim() || query.searchText.trim().length > 200)) throw new Error('Inserisci una ricerca siti valida (massimo 200 caratteri).');
   if (typeof query.year !== 'string' || (query.year !== '' && !/^\d{4}$/.test(query.year))) throw new Error('Anno non valido.');
   if (query.mediaKind !== 'movie' && query.mediaKind !== 'tv') throw new Error('Tipo di contenuto non valido.');
   if (typeof query.profile !== 'string' || !['4k1080', 'manual'].includes(query.profile)) throw new Error('Profilo non valido.');
@@ -29,7 +30,7 @@ export function validateGlobalQuery(value: unknown): GlobalQuery {
   if (query.season !== undefined && (typeof query.season !== 'number' || !Number.isInteger(query.season) || query.season < 1)) throw new Error('Stagione non valida.');
   if (query.imdbId !== undefined && (typeof query.imdbId !== 'string' || (query.imdbId !== '' && !/^tt\d{5,12}$/.test(query.imdbId)))) throw new Error('Identificativo IMDb non valido.');
   return {
-    title: query.title.trim(), year: query.year, mediaKind: query.mediaKind,
+    title: query.title.trim(), year: query.year, ...(query.searchText ? { searchText: query.searchText.trim() } : {}), mediaKind: query.mediaKind,
     profile: query.profile as GlobalQuery['profile'], limitMbps: query.limitMbps,
     ...(query.season !== undefined ? { season: query.season as number } : {}),
     ...(query.imdbId ? { imdbId: query.imdbId as string } : {}),

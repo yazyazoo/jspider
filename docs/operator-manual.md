@@ -56,7 +56,7 @@ at the bottom reports operation progress and errors.
 
 ## From Global Search to a workflow in the web page
 
-The page separates **1 · Content validation** from **2 · Search**. Confirming a title unlocks the three independent engines **Siti**, **Prowlarr** and **aMule**. Prowlarr starts only from its own button and has a temporary title filter (e.g. S01). Collapsing retains results. Collection import applies only to Sites. Each Prowlarr result has two inline icons with tooltips: **Invia al client** (configured in Prowlarr) and **Scarica .torrent** for the PC when available, with row-local status and errors. [Prowlarr search details](global-search.md#sites-and-prowlarr).
+The page separates **1 · Content validation** from **2 · Search**. Confirming a title prefills three independent editable queries for **Siti**, **Prowlarr** and **aMule**. Prowlarr can search its text or the validated IMDb/TMDB ID; ITA is a toggle. Collapsing retains results. Collection import applies only to Sites. Each Prowlarr result has **Invia al client** and **Scarica .torrent** actions when available. [Prowlarr search details](global-search.md#sites-and-prowlarr).
 
 1. Open **Ricerca globale** from JSpider’s toolbar to use the current title, or **right-click the extension icon → Ricerca globale** for a blank search.
    Alternatively open the **Seer** handle. Its initial filter is **Stato richiesta: Da approvare**. You can change status, open the Jellyseerr item, manually approve a request, or choose **Carica nella ricerca**. That action inserts and resolves the TMDB ID, validates the single result and replaces any previous search, but starts no engine.
@@ -330,7 +330,7 @@ the appropriate TaskFlow administrative controls.
 
 ## aMule in Global Search
 
-Open Global Search from the sidebar with prefilled metadata or from the icon’s context menu with empty fields; enter a title/year or IMDb/TMDB ID. **Cerca su aMule** and **Cerca su aMule ITA** both use All networks; ITA adds ita for that click only. On first use, authorize server access and the connection to the original form. The collapsible shows the live authenticated WebUI with the new search selected. Use its own filters, tabs and download controls. **Apri / ricarica WebUI aMule** opens the interface without starting another search. On an uncertain result, inspect existing native search tabs before retrying.
+Open Global Search from the sidebar with prefilled metadata or from the icon’s context menu with empty fields; validate a title/year or IMDb/TMDB ID. Edit the independent aMule query if needed, enable **ITA** if desired, then choose **Cerca su aMule**. The search uses All networks. On first use, authorize server access and the connection to the original form. The collapsible shows the live authenticated WebUI with the new search selected. **Apri / ricarica WebUI aMule** opens it without starting another search.
 
 ## Filtering seasons
 

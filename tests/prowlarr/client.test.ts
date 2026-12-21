@@ -3,14 +3,20 @@ import {ProwlarrClient} from '../../src/prowlarr/client';
 import {buildProwlarrQuery} from '../../src/prowlarr/query';
 const query={title:'Alien',year:'1979',mediaKind:'movie' as const};
 afterEach(()=>vi.useRealTimers());
-it('builds plain title/year searches from resolved metadata',()=>{
+it('builds editable text searches independently from the validated title',()=>{
  expect(buildProwlarrQuery(query)).toEqual({query:'Alien 1979',type:'search',category:2000});
- expect(buildProwlarrQuery({...query,imdbId:'tt0078748'}).query).toBe('Alien 1979');
+ expect(buildProwlarrQuery({...query,queryText:"Ministro dell'Amore 2026"})).toEqual({query:"Ministro dell'Amore 2026",type:'search',category:2000});
  expect(buildProwlarrQuery({title:'Silo',year:'2023',mediaKind:'tv'}).query).toBe('Silo 2023');
  const shared={title:'Silo',year:'2023',mediaKind:'tv' as const,tmdbId:125988,season:1};
  expect(buildProwlarrQuery(shared)).toEqual({query:'Silo 2023 S01',type:'search',category:5000});
  expect(()=>buildProwlarrQuery({...query,title:'',year:''})).toThrow('titolo');
  expect(()=>buildProwlarrQuery({...query,year:'bad'})).toThrow('Anno');
+});
+it('builds explicit IMDb and TMDB searches with the correct Prowlarr search type',()=>{
+ expect(buildProwlarrQuery({...query,mode:'imdb',imdbId:'tt0078748'})).toEqual({query:'{ImdbId:tt0078748}',type:'movie',category:2000});
+ expect(buildProwlarrQuery({title:'Silo',year:'2023',mediaKind:'tv',season:2,mode:'tmdb',tmdbId:125988})).toEqual({query:'{TmdbId:125988}{Season:2}',type:'tvsearch',category:5000});
+ expect(()=>buildProwlarrQuery({...query,mode:'imdb'})).toThrow('IMDb');
+ expect(()=>buildProwlarrQuery({...query,mode:'tmdb'})).toThrow('TMDB');
 });
 it('uses GET and header authentication, preserves base paths and only returns display fields',async()=>{
  const fetcher=vi.fn(async(_request:Request)=>new Response(JSON.stringify([{title:'Alien 1080p',indexer:'One',size:123,seeders:3,publishDate:'2026-01-01T12:00:00Z',infoUrl:'https://tracker.example/item/1',downloadUrl:'https://private/download',fields:{secret:'hidden'}}])));
@@ -49,4 +55,14 @@ it('adds ita only for the explicit Italian search and adds season only when expl
  expect(buildProwlarrQuery(shared).query).toBe('Silo 2023 S03');
  expect(buildProwlarrQuery({...query,italianOnly:true}).query).toBe('Alien 1979 ita');
  expect(buildProwlarrQuery({title:'Silo',year:'',mediaKind:'tv',italianOnly:true}).query).toBe('Silo ita');
+ expect(buildProwlarrQuery({...query,mode:'imdb',imdbId:'tt0078748',italianOnly:true}).query).toBe('{ImdbId:tt0078748}');
+});
+
+it('filters an ID search to Italian release titles when requested',async()=>{
+ const fetcher=vi.fn(async()=>new Response(JSON.stringify([
+  {title:'Alien.1979.ITA.1080p',indexer:'One'},
+  {title:'Alien.1979.ENG.1080p',indexer:'One'},
+ ])));
+ const result=await new ProwlarrClient('https://prowlarr.example','key',fetcher).search({...query,mode:'imdb',imdbId:'tt0078748',italianOnly:true});
+ expect(result.map(item=>item.title)).toEqual(['Alien.1979.ITA.1080p']);
 });

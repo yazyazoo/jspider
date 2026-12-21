@@ -6,6 +6,8 @@ export interface ProwlarrConnection {
 export interface ProwlarrQuery {
     title: string;
     year: string;
+    queryText?: string;
+    mode?: 'text' | 'imdb' | 'tmdb';
     mediaKind: MediaKind;
     season?: number;
     italianOnly?: boolean;

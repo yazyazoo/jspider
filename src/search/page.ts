@@ -55,6 +55,9 @@ const season = element<HTMLInputElement>('season');
 const profile = element<HTMLSelectElement>('profile');
 const limit = element<HTMLInputElement>('limit');
 const identifier = element<HTMLInputElement>('media-id');
+const sitesSearchQuery = element<HTMLInputElement>('sites-search-query');
+const prowlarrSearchQuery = element<HTMLInputElement>('prowlarr-search-query');
+const amuleSearchQuery = element<HTMLInputElement>('amule-search-query');
 let sourceImdbId = '';
 const start = element<HTMLButtonElement>('start-search');
 const cancel = element<HTMLButtonElement>('cancel-search');
@@ -195,6 +198,19 @@ const seerrDrawer = initializeSeerrDrawer(document, {
   openSearch: (item: SeerrRequestItem) => { location.href = buildSeerrSearchUrl(location.href, item); },
 });
 
+let engineIdentityKey = '';
+function prefillEngineQueries(): void {
+  const identity = titleValidation.identity();
+  if (!identity) { engineIdentityKey = ''; return; }
+  const key = JSON.stringify([identity.title, identity.year, identity.mediaKind, identity.tmdbId, identity.imdbId]);
+  if (key === engineIdentityKey) return;
+  const value = [identity.title, identity.year].filter(Boolean).join(' ');
+  sitesSearchQuery.value = value;
+  prowlarrSearchQuery.value = value;
+  amuleSearchQuery.value = value;
+  engineIdentityKey = key;
+}
+
 function allOffers(): GlobalOffer[] { return state?.sites.flatMap(site => site.offers) ?? []; }
 function scopedOffers():GlobalOffer[]{
   const offers=allOffers();seasonFilter.update(state?.id??'',offers.map(offer=>offer.variant),importing||Boolean(unlocking));
@@ -202,6 +218,7 @@ function scopedOffers():GlobalOffer[]{
 }
 
 function render(): void {
+  prefillEngineQueries();
   rendererControl.value=display.renderer;const renderer=resultRenderers[display.renderer]!;viewControl.disabled=!renderer.grouping;
   for(const control of resolutionControls)control.checked=display.resolutions.includes(control.dataset.resolution as ResolutionFilter);
   element('table-sorting').hidden=!renderer.sorting;tableSort.value=display.sort.field;element('table-sort-direction').textContent=display.sort.direction==='ascending'?'↑':'↓';
@@ -242,8 +259,8 @@ function render(): void {
     const waiting = offers.filter(offer => offer.metadataLocked).length;
     const progress = `${finished}/${state.sites.length} siti · ${offers.length - waiting} versioni${waiting ? ` · ${waiting} ${waiting === 1 ? 'articolo da leggere' : 'articoli da leggere'}` : ''}${failures ? ` · ${failures} siti da verificare` : ''}`;
     status.textContent = `${interrupted ? 'Ricerca interrotta' : state.done ? 'Ricerca terminata' : 'Ricerca in corso'} · ${progress}`;
-    element('results-title').textContent = `Risultati per ${state.query.title}`;
-    sitesCaption.textContent = state.query.title + (state.query.year ? ` (${state.query.year})` : '') + (state.query.season !== undefined ? ` · S${String(state.query.season).padStart(2, '0')}` : '');
+    element('results-title').textContent = `Risultati per ${state.query.searchText ?? state.query.title}`;
+    sitesCaption.textContent = (state.query.searchText ?? state.query.title) + (state.query.season !== undefined ? ` · S${String(state.query.season).padStart(2, '0')}` : '');
   }
   const persistedErrors=Object.fromEntries(offers.flatMap(offer=>{
     const attempt=state?.comparison?.attempts[unlockKey(offer)];
@@ -328,13 +345,13 @@ start.addEventListener('click', async () => {
   clearTimeout(timer);
   state = null; selection = null; unlockErrors = {}; interrupted = false; starting = true;
   sitesSpoiler.open = true;
-  sitesCaption.textContent = identifier.value.trim() || title.value.trim() + (year.value.trim() ? ' (' + year.value.trim() + ')' : '');
+  sitesCaption.textContent = query.searchText ?? query.title;
   showError(''); render();
   status.textContent = identifier.value.trim() ? 'Risoluzione ID IMDb / TMDB…' : 'Avvio ricerca…';
   if (oldId) void background('search.cancel', { id: oldId }).catch(() => undefined);
   try {
     if (token !== generation) return;
-    sitesCaption.textContent = query.title + (query.year ? ' (' + query.year + ')' : '');
+    sitesCaption.textContent = query.searchText ?? query.title;
     const result = await background<GlobalSearchState>('search.start', { query });
     if (token !== generation) {
       void background('search.cancel', { id: result.id }).catch(() => undefined);

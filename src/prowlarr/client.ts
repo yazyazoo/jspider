@@ -74,7 +74,10 @@ export class ProwlarrClient {
             catch {
                 throw new Error('Prowlarr: risposta JSON non valida.');
             }
-            return releases(value, this.key.trim(), this.base);
+            const found = releases(value, this.key.trim(), this.base);
+            return input.italianOnly && input.mode && input.mode !== 'text'
+                ? found.filter(item => /(?:^|[\s._-])ITA(?:$|[\s._-])/i.test(item.title))
+                : found;
         }
         catch (reason) {
             if (signal?.aborted)

@@ -2,7 +2,7 @@
 import {beforeEach,expect,it,vi} from 'vitest';
 import html from '../../src/search/search.html?raw';
 import {initializeProwlarrPanel} from '../../src/prowlarr/panel';
-const query={title:'Silo',year:'2023',mediaKind:'tv' as const};
+const query={title:'Silo',year:'2023',mediaKind:'tv' as const,imdbId:'tt14688458',tmdbId:125988};
 const rows=[{title:'Silo S01 1080p',indexer:'One',size:1024,seeders:4,publishDate:'',infoUrl:'https://tracker.example/1'},{title:'Silo S02 2160p',indexer:'Two',size:2048,seeders:2,publishDate:'',infoUrl:''}];
 beforeEach(()=>{document.documentElement.innerHTML=html;(document.getElementById('search-controls') as HTMLFieldSetElement).disabled=false;});
 function setup(search=vi.fn(async()=>rows)) {
@@ -73,15 +73,20 @@ it('toggles every sortable header and keeps sorting with filtering without new r
  expect(header('title').closest('th')?.getAttribute('aria-sort')).toBe('none');
 });
 
-it('searches title year ita from the extra button without changing the next normal search',async()=>{
- const {ports,button}=setup();const ita=document.getElementById('search-prowlarr-ita') as HTMLButtonElement;
- ita.click();await vi.waitFor(()=>expect(ports.search).toHaveBeenCalledOnce());
- expect((ports.search.mock.calls[0] as unknown as [unknown,{italianOnly?:boolean}])[1].italianOnly).toBe(true);
- expect(document.getElementById('prowlarr-query')?.textContent).toBe('Silo 2023 ita');
- await vi.waitFor(()=>expect(button.disabled).toBe(false));expect(ita.disabled).toBe(false);
- button.click();await vi.waitFor(()=>expect(ports.search).toHaveBeenCalledTimes(2));
- expect((ports.search.mock.calls[1] as unknown as [unknown,{italianOnly?:boolean}])[1].italianOnly).not.toBe(true);
- expect(document.getElementById('prowlarr-query')?.textContent).toBe('Silo 2023');
+it('searches the editable text or the selected metadata ID and applies the ITA toggle',async()=>{
+ const {ports,button}=setup();
+ const input=document.getElementById('prowlarr-search-query') as HTMLInputElement;
+ const ita=document.getElementById('prowlarr-ita') as HTMLInputElement;
+ const idType=document.getElementById('prowlarr-id-type') as HTMLSelectElement;
+ input.value='Silo versione estesa';ita.checked=true;button.click();
+ await vi.waitFor(()=>expect(ports.search).toHaveBeenCalledOnce());
+ expect((ports.search.mock.calls[0] as unknown as [unknown,{queryText?:string;italianOnly?:boolean;mode?:string}])[1]).toMatchObject({queryText:'Silo versione estesa',italianOnly:true,mode:'text'});
+ expect(document.getElementById('prowlarr-query')?.textContent).toBe('Silo versione estesa ita');
+ await vi.waitFor(()=>expect(button.disabled).toBe(false));
+ idType.value='tmdb';(document.getElementById('search-prowlarr-id') as HTMLButtonElement).click();
+ await vi.waitFor(()=>expect(ports.search).toHaveBeenCalledTimes(2));
+ expect((ports.search.mock.calls[1] as unknown as [unknown,{mode?:string;tmdbId?:number;italianOnly?:boolean}])[1]).toMatchObject({mode:'tmdb',tmdbId:125988,italianOnly:true});
+ expect(document.getElementById('prowlarr-query')?.textContent).toBe('{TmdbId:125988}');
 });
 
 

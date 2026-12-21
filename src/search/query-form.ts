@@ -9,5 +9,7 @@ export function readSearchQuery(root:Document,confirmed:ConfirmedSearchTitle|nul
  const limit=Number(field('limit').value)||0;
  if(!Number.isFinite(limit)||limit<0||!field('limit').reportValidity())throw new Error('Verifica il limite bitrate.');
  const {title,year,mediaKind,tmdbId,imdbId}=confirmed;
- return {title,year,mediaKind,...(tmdbId!==undefined?{tmdbId}:{}),...(imdbId?{imdbId}:{}),profile:field('profile').value as GlobalQuery['profile'],limitMbps:limit,...(season!==undefined?{season}:{})};
+ const siteField=root.getElementById('sites-search-query') as HTMLInputElement|null;
+ const searchText=siteField?(siteField.value.trim()||[title,year].filter(Boolean).join(' ')):undefined;
+ return {title,year,...(searchText?{searchText}:{}),mediaKind,...(tmdbId!==undefined?{tmdbId}:{}),...(imdbId?{imdbId}:{}),profile:field('profile').value as GlobalQuery['profile'],limitMbps:limit,...(season!==undefined?{season}:{})};
 }

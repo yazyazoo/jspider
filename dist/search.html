@@ -40,7 +40,27 @@
             <label>Limite totale (Mb/s)<input id="limit" name="limitMbps" type="number" min="0" step="0.1" value="0" aria-describedby="limit-hint"><span id="limit-hint" class="field-hint">0 = nessun limite</span></label>
             <label>Stagione<input id="season" name="season" type="text" pattern="(?:[sS])?0*[1-9][0-9]*" maxlength="8" autocomplete="off" placeholder="Tutte (es. S01)"></label>
           </div>
-          <div class="actions engine-buttons"><button type="button" id="start-search">Cerca nei siti</button><button type="button" id="search-prowlarr">Cerca su Prowlarr</button><button type="button" id="search-prowlarr-ita" class="secondary">Cerca su Prowlarr ITA</button><button type="button" id="search-amule">Cerca su aMule</button><button type="button" id="search-amule-ita" class="secondary">Cerca su aMule ITA</button></div>
+          <div class="engine-searches">
+            <div class="engine-search-row">
+              <label for="sites-search-query">Siti DDL</label>
+              <input id="sites-search-query" type="search" maxlength="200" autocomplete="off" placeholder="Titolo e anno da cercare sui siti">
+              <button type="button" id="start-search">Cerca nei siti</button>
+            </div>
+            <div class="engine-search-row">
+              <label for="prowlarr-search-query">Prowlarr</label>
+              <input id="prowlarr-search-query" type="search" maxlength="200" autocomplete="off" placeholder="Ricerca testuale Prowlarr">
+              <button type="button" id="search-prowlarr">Cerca testo</button>
+              <select id="prowlarr-id-type" aria-label="Identificativo Prowlarr"><option value="imdb">IMDb</option><option value="tmdb">TMDB</option></select>
+              <button type="button" id="search-prowlarr-id" class="secondary">Cerca per ID</button>
+              <label class="engine-ita"><input id="prowlarr-ita" type="checkbox">ITA</label>
+            </div>
+            <div class="engine-search-row">
+              <label for="amule-search-query">aMule</label>
+              <input id="amule-search-query" type="search" maxlength="200" autocomplete="off" placeholder="Ricerca testuale aMule">
+              <button type="button" id="search-amule">Cerca su aMule</button>
+              <label class="engine-ita"><input id="amule-ita" type="checkbox">ITA</label>
+            </div>
+          </div>
         </fieldset>
       </div>
       <div id="engine-results" inert>

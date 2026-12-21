@@ -6,6 +6,7 @@ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status
 afterEach(()=>vi.useRealTimers());
 it('builds title/year/season and one-shot ITA queries on all networks',()=>{
  expect(buildAmuleQuery(input)).toEqual({query:'Alien 1979',type:'all'});
+ expect(buildAmuleQuery({...input,queryText:'Alien Director Cut'}).query).toBe('Alien Director Cut');
  expect(buildAmuleQuery({...input,italianOnly:true}).query).toBe('Alien 1979 ita');
  expect(buildAmuleQuery({title:'Silo',year:'',mediaKind:'tv',season:2}).query).toBe('Silo S02');
  expect(buildAmuleQuery(input).query).toBe('Alien 1979');

@@ -25,14 +25,25 @@ export function initializeTitleValidation(root:Document,ports:Ports){
  function render(){
   phase.classList.toggle('validated-phase',valid());
   imdb.disabled=busy;tmdb.disabled=busy;
-  renderCandidateCards(results,candidates,valid()?selected?.id??null:null,{validate:c=>accept(c,false),fallback:c=>accept(c,true)},ratings);
+  renderCandidateCards(results,candidates,valid()?selected?.id??null:null,{validate:c=>{void accept(c,false);},fallback:c=>{void accept(c,true);}},ratings);
  }
  function invalidate(){generation++;busy=false;confirmed=null;selected=null;candidates=[];ratings=new Map();lookupImdb='';mediaId.sync();status.textContent='Convalida il titolo per abilitare la fase 2.';render();ports.invalidated?.();ports.changed();}
- function accept(candidate:TmdbCandidate,fallback:boolean,automatic=false){
+ async function accept(candidate:TmdbCandidate,fallback:boolean,automatic=false){
   if((busy&&!automatic)||resultsSignature!==signature()||!candidates.includes(candidate))return;
   if(fallback&&!/^\d{4}$/.test(candidate.year))return;
+  let imdbId=candidateImdbId(candidate)||ratings.get(candidate.id)?.imdbId||lookupImdb;
+  if(!fallback&&!imdbId){
+   const before=signature(),token=++generation;busy=true;status.textContent='Risoluzione degli ID IMDb/TMDB…';render();ports.changed();
+   try{
+    const result=await ports.lookup({title:'',year:'',mediaKind:candidate.mediaKind,imdbId:'',mode:'auto',identifier:String(candidate.id)});
+    if(token!==generation||before!==signature())return;
+    const exact=result.candidates.find(item=>item.id===candidate.id&&item.mediaKind===candidate.mediaKind);
+    if(exact)imdbId=candidateImdbId(exact);
+   }catch{/* TMDB identity remains valid even when no IMDb mapping exists. */}
+   finally{if(token===generation)busy=false;}
+   if(token!==generation||before!==signature())return;
+  }
   mediaId.apply(candidate);selected=candidate;
-  const imdbId=candidateImdbId(candidate)||lookupImdb;
   confirmed={title:candidate.title,year:candidate.year,mediaKind:candidate.mediaKind,...(!fallback?{tmdbId:candidate.id,...(imdbId?{imdbId}:{})}:{})};
   confirmedSignature=signature();resultsSignature=confirmedSignature;
   status.textContent='Convalidato: '+candidate.title+(candidate.year?' ('+candidate.year+')':'')+(fallback?' · titolo e anno':' · TMDB '+candidate.id);
@@ -63,7 +74,7 @@ export function initializeTitleValidation(root:Document,ports:Ports){
    if(autoAcceptTmdbId!==undefined){
     const exact=candidates.length===1&&candidates[0]!.id===autoAcceptTmdbId&&candidates[0]!.mediaKind===input.mediaKind?candidates[0]:null;
     if(!exact)throw new Error('TMDB non ha confermato l’identificativo Seer.');
-    accept(exact,false,true);
+    void accept(exact,false,true);
    }
   }catch(reason){if(token===generation)status.textContent=reason instanceof Error?reason.message:String(reason);}
   finally{if(token===generation){busy=false;render();ports.changed();}}

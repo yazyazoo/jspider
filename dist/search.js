@@ -1256,7 +1256,9 @@ function readSearchQuery(root, confirmed) {
   const limit2 = Number(field("limit").value) || 0;
   if (!Number.isFinite(limit2) || limit2 < 0 || !field("limit").reportValidity()) throw new Error("Verifica il limite bitrate.");
   const { title: title2, year: year2, mediaKind: mediaKind2, tmdbId, imdbId } = confirmed;
-  return { title: title2, year: year2, mediaKind: mediaKind2, ...tmdbId !== void 0 ? { tmdbId } : {}, ...imdbId ? { imdbId } : {}, profile: field("profile").value, limitMbps: limit2, ...season2 !== void 0 ? { season: season2 } : {} };
+  const siteField = root.getElementById("sites-search-query");
+  const searchText = siteField ? siteField.value.trim() || [title2, year2].filter(Boolean).join(" ") : void 0;
+  return { title: title2, year: year2, ...searchText ? { searchText } : {}, mediaKind: mediaKind2, ...tmdbId !== void 0 ? { tmdbId } : {}, ...imdbId ? { imdbId } : {}, profile: field("profile").value, limitMbps: limit2, ...season2 !== void 0 ? { season: season2 } : {} };
 }
 
 // src/amule/config.json
@@ -1447,8 +1449,10 @@ function buildAmuleQuery(input) {
   if (input.year && !/^\d{4}$/.test(input.year)) throw new Error("Anno non valido.");
   if (input.mediaKind !== "movie" && input.mediaKind !== "tv") throw new Error("Tipo di contenuto aMule non valido.");
   if (input.season !== void 0 && (!Number.isSafeInteger(input.season) || input.season < 1)) throw new Error("Stagione non valida.");
-  const parts = [title2];
-  if (input.year) parts.push(input.year);
+  const manual = input.queryText?.trim();
+  if (manual !== void 0 && (!manual || manual.length > 200)) throw new Error("Inserisci una ricerca aMule valida.");
+  const parts = manual ? [manual] : [title2];
+  if (!manual && input.year) parts.push(input.year);
   if (input.mediaKind === "tv" && input.season !== void 0) parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
   return { query: parts.join(" "), type: config_default4.searchType };
@@ -1457,12 +1461,13 @@ function buildAmuleQuery(input) {
 // src/amule/panel.ts
 function initializeAmulePanel(root, ports) {
   const el = (id) => root.getElementById(id);
-  const normal = el("search-amule"), italian = el("search-amule-ita"), open = el("amule-open"), grant = el("amule-authorize");
+  const normal = el("search-amule"), queryInput = el("amule-search-query"), italian = el("amule-ita"), open = el("amule-open"), grant = el("amule-authorize");
   const details = el("amule-results"), frame = el("amule-frame"), caption = el("amule-query"), status2 = el("amule-status"), error2 = el("amule-error");
   let busy = false, generation2 = 0, attemptedOpen = false, controller, pending;
   let current;
   function render2() {
     normal.disabled = busy;
+    queryInput.disabled = busy;
     italian.disabled = busy;
     open.disabled = busy;
     grant.hidden = !pending;
@@ -1504,7 +1509,8 @@ function initializeAmulePanel(root, ports) {
     try {
       const [metadata, connection] = await Promise.all([italianOnly === void 0 ? Promise.resolve(null) : ports.readQuery(), ports.loadConnection()]);
       if (token !== generation2) return;
-      const query = metadata ? { ...metadata, italianOnly: italianOnly === true } : null;
+      const manual = queryInput.value.trim();
+      const query = metadata ? { ...metadata, ...manual ? { queryText: manual } : {}, italianOnly: italianOnly === true } : null;
       if (query) caption.textContent = buildAmuleQuery(query).query;
       if (!current || current.base !== connection.amuleBaseUrl || current.password !== connection.amulePassword) {
         current = { base: connection.amuleBaseUrl, password: connection.amulePassword, client: ports.createClient ? ports.createClient(connection) : new AmuleClient(connection.amuleBaseUrl, connection.amulePassword) };
@@ -1551,9 +1557,7 @@ function initializeAmulePanel(root, ports) {
     })();
   };
   const search = () => {
-    void run(false);
-  }, searchItalian = () => {
-    void run(true);
+    void run(italian.checked);
   }, openUi = () => {
     void run();
   };
@@ -1561,7 +1565,6 @@ function initializeAmulePanel(root, ports) {
     if (details.open && !attemptedOpen && !busy) openUi();
   };
   normal.addEventListener("click", search);
-  italian.addEventListener("click", searchItalian);
   open.addEventListener("click", openUi);
   grant.addEventListener("click", authorize);
   details.addEventListener("toggle", toggle);
@@ -1572,7 +1575,6 @@ function initializeAmulePanel(root, ports) {
     pending = void 0;
     current = void 0;
     normal.removeEventListener("click", search);
-    italian.removeEventListener("click", searchItalian);
     open.removeEventListener("click", openUi);
     grant.removeEventListener("click", authorize);
     details.removeEventListener("toggle", toggle);
@@ -1727,9 +1729,10 @@ function createProwlarrDownloads(changed) {
 // src/prowlarr/query.ts
 function buildProwlarrQuery(input) {
   const title2 = input.title.trim();
+  const mode = input.mode ?? "text";
   if (input.mediaKind !== "movie" && input.mediaKind !== "tv")
     throw new Error("Tipo di contenuto Prowlarr non valido.");
-  if (title2.length > 200 || /[{}]/.test(title2))
+  if (title2.length > 200)
     throw new Error("Inserisci un titolo valido.");
   if (input.year && !/^\d{4}$/.test(input.year))
     throw new Error("Anno non valido.");
@@ -1739,11 +1742,20 @@ function buildProwlarrQuery(input) {
     throw new Error("ID TMDB non valido.");
   if (input.season !== void 0 && (!Number.isSafeInteger(input.season) || input.season < 1))
     throw new Error("Stagione non valida.");
-  if (!title2)
-    throw new Error("Risolvi l\u2019ID in un titolo prima di cercare su Prowlarr.");
-  const parts = [title2];
-  if (input.year)
-    parts.push(input.year);
+  if (mode === "imdb") {
+    if (!input.imdbId) throw new Error("ID IMDb non disponibile per questo contenuto.");
+    const season2 = input.mediaKind === "tv" && input.season !== void 0 ? `{Season:${input.season}}` : "";
+    return { query: `{ImdbId:${input.imdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default5.categories[input.mediaKind] };
+  }
+  if (mode === "tmdb") {
+    if (input.tmdbId === void 0) throw new Error("ID TMDB non disponibile per questo contenuto.");
+    const season2 = input.mediaKind === "tv" && input.season !== void 0 ? `{Season:${input.season}}` : "";
+    return { query: `{TmdbId:${input.tmdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default5.categories[input.mediaKind] };
+  }
+  const manual = input.queryText?.trim();
+  if (manual !== void 0 && (!manual || manual.length > 200 || /[{}]/.test(manual))) throw new Error("Inserisci una ricerca Prowlarr valida.");
+  if (!manual && !title2) throw new Error("Risolvi l\u2019ID in un titolo prima di cercare su Prowlarr.");
+  const parts = manual ? [manual] : [title2, ...input.year ? [input.year] : []];
   if (input.mediaKind === "tv" && input.season !== void 0)
     parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
@@ -1915,7 +1927,8 @@ var ProwlarrClient = class {
       } catch {
         throw new Error("Prowlarr: risposta JSON non valida.");
       }
-      return releases(value2, this.key.trim(), this.base);
+      const found = releases(value2, this.key.trim(), this.base);
+      return input.italianOnly && input.mode && input.mode !== "text" ? found.filter((item) => /(?:^|[\s._-])ITA(?:$|[\s._-])/i.test(item.title)) : found;
     } catch (reason) {
       if (signal?.aborted)
         throw new DOMException("Ricerca Prowlarr interrotta.", "AbortError");
@@ -1977,7 +1990,8 @@ function renderProwlarrResults(body, rows, action) {
 function initializeProwlarrPanel(root, ports) {
   const element2 = (id) => root.getElementById(id);
   const button = element2("search-prowlarr"), cancel2 = element2("cancel-prowlarr");
-  const italianButton = element2("search-prowlarr-ita");
+  const idButton = element2("search-prowlarr-id");
+  const queryInput = element2("prowlarr-search-query"), idType = element2("prowlarr-id-type"), italian = element2("prowlarr-ita");
   const grant = element2("prowlarr-authorize");
   const details = element2("prowlarr-results"), filter = element2("prowlarr-filter"), clear = element2("prowlarr-clear-filter");
   const status2 = element2("prowlarr-status"), caption = element2("prowlarr-query"), error2 = element2("prowlarr-error"), empty2 = element2("prowlarr-empty");
@@ -1993,7 +2007,10 @@ function initializeProwlarrPanel(root, ports) {
     filter.disabled = !completed;
     clear.disabled = !filter.value;
     button.disabled = loading;
-    italianButton.disabled = loading;
+    idButton.disabled = loading;
+    queryInput.disabled = loading;
+    idType.disabled = loading;
+    italian.disabled = loading;
     cancel2.disabled = !loading;
     grant.hidden = !pendingAccess;
     table.hidden = !rows.length;
@@ -2023,7 +2040,7 @@ function initializeProwlarrPanel(root, ports) {
     rows = found;
     completed = true;
   }
-  async function run(italianOnly = false) {
+  async function run(mode) {
     if (loading) return;
     const token = ++generation2;
     controller = new AbortController();
@@ -2043,7 +2060,8 @@ function initializeProwlarrPanel(root, ports) {
     try {
       const [metadata, connection] = await Promise.all([ports.readQuery(), ports.loadConnection()]);
       if (token !== generation2) return;
-      const query = { ...metadata, ...italianOnly ? { italianOnly: true } : {} };
+      const manual = queryInput.value.trim();
+      const query = { ...metadata, mode, ...mode === "text" && manual ? { queryText: manual } : {}, ...italian.checked ? { italianOnly: true } : {} };
       caption.textContent = buildProwlarrQuery(query).query;
       const context = { token, signal, query, connection, client: new ProwlarrClient(connection.prowlarrBaseUrl, connection.prowlarrApiKey) };
       const allowed = await ports.hasAccess(connection.prowlarrBaseUrl);
@@ -2087,10 +2105,10 @@ function initializeProwlarrPanel(root, ports) {
     })();
   };
   const start2 = () => {
-    void run();
+    void run("text");
   };
-  const startItalian = () => {
-    void run(true);
+  const startId = () => {
+    void run(idType.value === "tmdb" ? "tmdb" : "imdb");
   };
   const cancelSearch = () => {
     generation2++;
@@ -2106,7 +2124,7 @@ function initializeProwlarrPanel(root, ports) {
     render2();
     filter.focus();
   };
-  italianButton.addEventListener("click", startItalian);
+  idButton.addEventListener("click", startId);
   button.addEventListener("click", start2);
   cancel2.addEventListener("click", cancelSearch);
   grant.addEventListener("click", authorize);
@@ -2118,7 +2136,7 @@ function initializeProwlarrPanel(root, ports) {
     controller?.abort();
     pendingAccess = void 0;
     sorting.dispose();
-    italianButton.removeEventListener("click", startItalian);
+    idButton.removeEventListener("click", startId);
     button.removeEventListener("click", start2);
     cancel2.removeEventListener("click", cancelSearch);
     grant.removeEventListener("click", authorize);
@@ -2407,7 +2425,11 @@ function initializeTitleValidation(root, ports) {
     phase.classList.toggle("validated-phase", valid());
     imdb.disabled = busy;
     tmdb.disabled = busy;
-    renderCandidateCards(results, candidates, valid() ? selected?.id ?? null : null, { validate: (c) => accept(c, false), fallback: (c) => accept(c, true) }, ratings);
+    renderCandidateCards(results, candidates, valid() ? selected?.id ?? null : null, { validate: (c) => {
+      void accept(c, false);
+    }, fallback: (c) => {
+      void accept(c, true);
+    } }, ratings);
   }
   function invalidate() {
     generation2++;
@@ -2423,12 +2445,29 @@ function initializeTitleValidation(root, ports) {
     ports.invalidated?.();
     ports.changed();
   }
-  function accept(candidate, fallback, automatic = false) {
+  async function accept(candidate, fallback, automatic = false) {
     if (busy && !automatic || resultsSignature !== signature() || !candidates.includes(candidate)) return;
     if (fallback && !/^\d{4}$/.test(candidate.year)) return;
+    let imdbId = candidateImdbId(candidate) || ratings.get(candidate.id)?.imdbId || lookupImdb;
+    if (!fallback && !imdbId) {
+      const before = signature(), token = ++generation2;
+      busy = true;
+      status2.textContent = "Risoluzione degli ID IMDb/TMDB\u2026";
+      render2();
+      ports.changed();
+      try {
+        const result = await ports.lookup({ title: "", year: "", mediaKind: candidate.mediaKind, imdbId: "", mode: "auto", identifier: String(candidate.id) });
+        if (token !== generation2 || before !== signature()) return;
+        const exact = result.candidates.find((item) => item.id === candidate.id && item.mediaKind === candidate.mediaKind);
+        if (exact) imdbId = candidateImdbId(exact);
+      } catch {
+      } finally {
+        if (token === generation2) busy = false;
+      }
+      if (token !== generation2 || before !== signature()) return;
+    }
     mediaId.apply(candidate);
     selected = candidate;
-    const imdbId = candidateImdbId(candidate) || lookupImdb;
     confirmed = { title: candidate.title, year: candidate.year, mediaKind: candidate.mediaKind, ...!fallback ? { tmdbId: candidate.id, ...imdbId ? { imdbId } : {} } : {} };
     confirmedSignature = signature();
     resultsSignature = confirmedSignature;
@@ -2482,7 +2521,7 @@ function initializeTitleValidation(root, ports) {
       if (autoAcceptTmdbId !== void 0) {
         const exact = candidates.length === 1 && candidates[0].id === autoAcceptTmdbId && candidates[0].mediaKind === input.mediaKind ? candidates[0] : null;
         if (!exact) throw new Error("TMDB non ha confermato l\u2019identificativo Seer.");
-        accept(exact, false, true);
+        void accept(exact, false, true);
       }
     } catch (reason) {
       if (token === generation2) status2.textContent = reason instanceof Error ? reason.message : String(reason);
@@ -3458,6 +3497,9 @@ var season = element("season");
 var profile = element("profile");
 var limit = element("limit");
 var identifier = element("media-id");
+var sitesSearchQuery = element("sites-search-query");
+var prowlarrSearchQuery = element("prowlarr-search-query");
+var amuleSearchQuery = element("amule-search-query");
 var sourceImdbId = "";
 var start = element("start-search");
 var cancel = element("cancel-search");
@@ -3662,6 +3704,21 @@ var seerrDrawer = initializeSeerrDrawer(document, {
     location.href = buildSeerrSearchUrl(location.href, item);
   }
 });
+var engineIdentityKey = "";
+function prefillEngineQueries() {
+  const identity = titleValidation.identity();
+  if (!identity) {
+    engineIdentityKey = "";
+    return;
+  }
+  const key = JSON.stringify([identity.title, identity.year, identity.mediaKind, identity.tmdbId, identity.imdbId]);
+  if (key === engineIdentityKey) return;
+  const value2 = [identity.title, identity.year].filter(Boolean).join(" ");
+  sitesSearchQuery.value = value2;
+  prowlarrSearchQuery.value = value2;
+  amuleSearchQuery.value = value2;
+  engineIdentityKey = key;
+}
 function allOffers() {
   return state?.sites.flatMap((site) => site.offers) ?? [];
 }
@@ -3671,6 +3728,7 @@ function scopedOffers() {
   return offers.filter((offer) => seasonFilter.allows(offer.variant));
 }
 function render() {
+  prefillEngineQueries();
   rendererControl.value = display.renderer;
   const renderer = resultRenderers[display.renderer];
   viewControl.disabled = !renderer.grouping;
@@ -3711,8 +3769,8 @@ function render() {
     const waiting = offers.filter((offer) => offer.metadataLocked).length;
     const progress = `${finished}/${state.sites.length} siti \xB7 ${offers.length - waiting} versioni${waiting ? ` \xB7 ${waiting} ${waiting === 1 ? "articolo da leggere" : "articoli da leggere"}` : ""}${failures ? ` \xB7 ${failures} siti da verificare` : ""}`;
     status.textContent = `${interrupted ? "Ricerca interrotta" : state.done ? "Ricerca terminata" : "Ricerca in corso"} \xB7 ${progress}`;
-    element("results-title").textContent = `Risultati per ${state.query.title}`;
-    sitesCaption.textContent = state.query.title + (state.query.year ? ` (${state.query.year})` : "") + (state.query.season !== void 0 ? ` \xB7 S${String(state.query.season).padStart(2, "0")}` : "");
+    element("results-title").textContent = `Risultati per ${state.query.searchText ?? state.query.title}`;
+    sitesCaption.textContent = (state.query.searchText ?? state.query.title) + (state.query.season !== void 0 ? ` \xB7 S${String(state.query.season).padStart(2, "0")}` : "");
   }
   const persistedErrors = Object.fromEntries(offers.flatMap((offer) => {
     const attempt = state?.comparison?.attempts[unlockKey(offer)];
@@ -3822,14 +3880,14 @@ start.addEventListener("click", async () => {
   interrupted = false;
   starting = true;
   sitesSpoiler.open = true;
-  sitesCaption.textContent = identifier.value.trim() || title.value.trim() + (year.value.trim() ? " (" + year.value.trim() + ")" : "");
+  sitesCaption.textContent = query.searchText ?? query.title;
   showError("");
   render();
   status.textContent = identifier.value.trim() ? "Risoluzione ID IMDb / TMDB\u2026" : "Avvio ricerca\u2026";
   if (oldId) void background("search.cancel", { id: oldId }).catch(() => void 0);
   try {
     if (token !== generation) return;
-    sitesCaption.textContent = query.title + (query.year ? " (" + query.year + ")" : "");
+    sitesCaption.textContent = query.searchText ?? query.title;
     const result = await background("search.start", { query });
     if (token !== generation) {
       void background("search.cancel", { id: result.id }).catch(() => void 0);

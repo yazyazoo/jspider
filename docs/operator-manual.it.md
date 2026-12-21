@@ -57,7 +57,7 @@ fisso in basso mostra avanzamento ed errori delle operazioni.
 
 ## Dalla Ricerca globale al workflow nella pagina web
 
-La pagina separa **1 · Convalida del contenuto** da **2 · Ricerca**. Dopo la convalida si abilitano i tre motori indipendenti **Siti**, **Prowlarr** e **aMule**; Prowlarr si avvia solo col suo pulsante e dispone di filtro temporaneo sui nomi (es. S01). Chiudere uno spoiler conserva i risultati. La raccolta si importa dai soli Siti. Ogni risultato Prowlarr ha due icone inline con tooltip: **Invia al client** (configurato in Prowlarr) e **Scarica .torrent** sul PC quando disponibile, con stati ed errori nella riga. [Dettagli della ricerca Prowlarr](global-search.it.md#siti-e-prowlarr).
+La pagina separa **1 · Convalida del contenuto** da **2 · Ricerca**. Dopo la convalida vengono precompilate tre query modificabili e indipendenti per **Siti**, **Prowlarr** e **aMule**. Prowlarr può cercare il proprio testo oppure l’ID IMDb/TMDB convalidato; ITA è un toggle. Chiudere uno spoiler conserva i risultati. La raccolta si importa dai soli Siti. Ogni risultato Prowlarr offre **Invia al client** e **Scarica .torrent** quando disponibili. [Dettagli della ricerca Prowlarr](global-search.it.md#siti-e-prowlarr).
 
 1. Apri **Ricerca globale** dalla barra JSpider per usare il titolo corrente, oppure usa **clic destro sull’icona → Ricerca globale** per partire da una ricerca vuota.
    In alternativa apri la maniglia **Seer**: il filtro iniziale è **Stato richiesta: Da approvare**. Puoi cambiare stato, aprire la scheda Jellyseerr, approvare manualmente una richiesta oppure usare **Carica nella ricerca**. Quest’ultimo comando inserisce e risolve automaticamente l’ID TMDB, convalida l’unico risultato e sostituisce l’eventuale ricerca precedente, ma non avvia i motori.
@@ -339,7 +339,7 @@ tramite gli strumenti amministrativi TaskFlow appropriati.
 
 ## Ricerca aMule nella pagina globale
 
-Puoi entrare dalla sidebar con il titolo precompilato oppure dal clic destro sull’icona JSpider e compilare titolo/anno o ID IMDb/TMDB. Premi **Cerca su aMule** o **Cerca su aMule ITA**: entrambi usano Tutte le reti; ITA aggiunge ita solo per quel clic. Al primo uso autorizza il server e il collegamento al modulo originale. Lo spoiler mostra la WebUI live già autenticata con la nuova ricerca selezionata. Usa i suoi filtri, le schede e i pulsanti di download. **Apri / ricarica WebUI aMule** riapre l’interfaccia senza avviare altre ricerche. In caso di esito incerto controlla le schede già presenti prima di ripetere l’avvio.
+Puoi entrare dalla sidebar con il titolo precompilato oppure dal clic destro sull’icona JSpider e convalidare titolo/anno o ID IMDb/TMDB. Modifica se necessario la query aMule indipendente, abilita **ITA** se serve e premi **Cerca su aMule**. La ricerca usa Tutte le reti. Al primo uso autorizza il server e il collegamento al modulo originale. Lo spoiler mostra la WebUI live con la nuova ricerca selezionata. **Apri / ricarica WebUI aMule** riapre l’interfaccia senza avviare altre ricerche.
 
 ## Filtrare le stagioni
 

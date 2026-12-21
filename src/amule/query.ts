@@ -6,7 +6,9 @@ export function buildAmuleQuery(input:AmuleQuery):{query:string;type:string} {
   if(input.year && !/^\d{4}$/.test(input.year)) throw new Error('Anno non valido.');
   if(input.mediaKind!=='movie' && input.mediaKind!=='tv') throw new Error('Tipo di contenuto aMule non valido.');
   if(input.season!==undefined && (!Number.isSafeInteger(input.season)||input.season<1)) throw new Error('Stagione non valida.');
-  const parts=[title];if(input.year)parts.push(input.year);
+  const manual=input.queryText?.trim();
+  if(manual!==undefined&&(!manual||manual.length>200))throw new Error('Inserisci una ricerca aMule valida.');
+  const parts=manual?[manual]:[title];if(!manual&&input.year)parts.push(input.year);
   if(input.mediaKind==='tv'&&input.season!==undefined)parts.push('S'+String(input.season).padStart(2,'0'));
   if(input.italianOnly)parts.push('ita');
   return {query:parts.join(' '),type:config.searchType};

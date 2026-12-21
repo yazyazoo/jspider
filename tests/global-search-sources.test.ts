@@ -31,7 +31,7 @@ it('keeps both searches independent and scopes collection controls inside Sites'
  await vi.waitFor(()=>expect(document.querySelectorAll('#prowlarr-rows tr')).toHaveLength(1));
  expect(sites.open).toBe(false);expect((document.getElementById('preserved') as HTMLInputElement).checked).toBe(true);
  expect(send.mock.calls.filter(([m])=>m.action==='search.start')).toHaveLength(1);
- expect(prowlarr.open).toBe(true);expect(document.getElementById('sites-query')!.textContent).toContain('Silo (2023)');
+ expect(prowlarr.open).toBe(true);expect(document.getElementById('sites-query')!.textContent).toContain('Silo 2023');
 });
 it('prefills a normal page without starting any motor',async()=>{
  history.replaceState(null,'','/?title=Silo&year=2023&mediaKind=tv');await import('../src/search/page');

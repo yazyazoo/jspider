@@ -3289,7 +3289,7 @@ ${value}
   }
   function buildSearchUrl(siteId, query, page = 1) {
     const { module, config } = configuration(siteId);
-    return configuredSearchUrl(config, module.definition.origins[0], query.title, query.year, page);
+    return configuredSearchUrl(config, module.definition.origins[0], query.searchText ?? query.title, query.year, page);
   }
   function authorizedUrl(value, module) {
     const url = new URL(value);
