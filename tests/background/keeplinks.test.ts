@@ -51,6 +51,18 @@ describe('Keeplinks session ownership', () => {
     expect(ports.focusTab).toHaveBeenLastCalledWith(1);
   });
 
+  it('returns to the launcher after capture even when an ad is active, leaving the ad open', async () => {
+    const { sessions, ports, tabs, unlock } = fixture();
+    await sessions.run(1, url, 'prepare');
+    tabs.set(10, { url, active: false });
+    tabs.set(11, { url: 'https://ad.example/', active: true });
+    unlock();
+    expect(await sessions.run(1, url, 'check')).toMatchObject({ state: 'ready' });
+    expect(ports.removeTab).toHaveBeenCalledExactlyOnceWith(10);
+    expect(tabs.has(11)).toBe(true);
+    expect(ports.focusTab).toHaveBeenLastCalledWith(1);
+  });
+
   it('survives a background worker restart via session storage and closes on deselection', async () => {
     const {sessions, ports} = fixture();
     await sessions.run(1,url,'prepare');

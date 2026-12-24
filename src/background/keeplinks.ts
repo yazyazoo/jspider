@@ -5,7 +5,7 @@ import { normalizeKeeplinksUrl, type KeeplinksAgentResult,
 
 interface Session { tabId: number; ownerUrl: string; url: string; createdAt: number; unavailableSince?: number }
 interface Ports {
-  getTab(id: number): Promise<{ url?: string | undefined; active?: boolean | undefined }>;
+  getTab(id: number): Promise<{ url?: string | undefined }>;
   createTab(url: string, ownerId: number): Promise<number>;
   removeTab(id: number): Promise<void>;
   focusTab(id: number): Promise<void>;
@@ -18,14 +18,17 @@ interface Ports {
 const storageKey = 'jspider.keeplinksSessions';
 export function browserKeeplinksPorts(): Ports {
   return {
-    getTab: async id => { const tab = await chrome.tabs.get(id); return { url: tab.pendingUrl || tab.url, active: tab.active }; },
+    getTab: async id => { const tab = await chrome.tabs.get(id); return { url: tab.pendingUrl || tab.url }; },
     createTab: async (url, openerTabId) => {
       const tab = await chrome.tabs.create({ url, active: true, openerTabId });
       if (tab.id === undefined) throw new Error('Scheda Keeplinks non creata.');
       return tab.id;
     },
     removeTab: id => chrome.tabs.remove(id),
-    focusTab: async id => { await chrome.tabs.update(id, { active: true }); },
+    focusTab: async id => {
+      const tab = await chrome.tabs.update(id, { active: true });
+      if (tab) await chrome.windows.update(tab.windowId, { focused: true });
+    },
     send: (id, message) => chrome.tabs.sendMessage(id, message),
     load: async () => ((await chrome.storage.session.get(storageKey))[storageKey] ?? {}) as Record<string, Session>,
     save: value => chrome.storage.session.set({ [storageKey]: value }),
@@ -101,7 +104,7 @@ export class KeeplinksSessions {
     if (response.data.state === 'ready') {
       const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: tab.url ?? url };
       await close();
-      if (tab.active) await this.ports.focusTab(ownerId as number).catch(() => undefined);
+      await this.ports.focusTab(ownerId as number).catch(() => undefined);
       return ready;
     }
     return response.data;

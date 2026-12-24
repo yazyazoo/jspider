@@ -4798,7 +4798,7 @@ function browserKeeplinksPorts() {
   return {
     getTab: async (id) => {
       const tab = await chrome.tabs.get(id);
-      return { url: tab.pendingUrl || tab.url, active: tab.active };
+      return { url: tab.pendingUrl || tab.url };
     },
     createTab: async (url, openerTabId) => {
       const tab = await chrome.tabs.create({ url, active: true, openerTabId });
@@ -4807,7 +4807,8 @@ function browserKeeplinksPorts() {
     },
     removeTab: (id) => chrome.tabs.remove(id),
     focusTab: async (id) => {
-      await chrome.tabs.update(id, { active: true });
+      const tab = await chrome.tabs.update(id, { active: true });
+      if (tab) await chrome.windows.update(tab.windowId, { focused: true });
     },
     send: (id, message) => chrome.tabs.sendMessage(id, message),
     load: async () => (await chrome.storage.session.get(storageKey))[storageKey] ?? {},
@@ -4888,7 +4889,7 @@ var KeeplinksSessions = class {
     if (response.data.state === "ready") {
       const ready = { ...response.data, entryUrl: url, lastUnlockedUrl: tab.url ?? url };
       await close();
-      if (tab.active) await this.ports.focusTab(ownerId).catch(() => void 0);
+      await this.ports.focusTab(ownerId).catch(() => void 0);
       return ready;
     }
     return response.data;

@@ -7,7 +7,7 @@ contains `config.local.json` or private credentials.
 
 ## Release ZIP
 
-Download [jspider-v0.4.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.4.0/jspider-v0.4.0.zip)
+Download [jspider-v0.4.1.zip](https://github.com/yazyazoo/jspider/releases/download/v0.4.1/jspider-v0.4.1.zip)
 from the [JSpider Releases page](https://github.com/yazyazoo/jspider/releases),
 then:
 
