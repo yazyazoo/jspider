@@ -12,12 +12,13 @@ const extensionManifest = createExtensionManifest(baseManifest, siteCatalog);
 const keeplinksConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/keeplinks/config.json'), 'utf8'));
 const filecryptConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/filecrypt/config.json'), 'utf8'));
 const controlcConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/controlc/config.json'), 'utf8'));
+const keepshieldConfig = JSON.parse(await readFile(resolve(root, 'src/collectors/keepshield/config.json'), 'utf8'));
 extensionManifest.host_permissions = [...new Set([
   ...extensionManifest.host_permissions,
-  ...[keeplinksConfig, filecryptConfig].flatMap(config => config.origins.map(origin => origin + '/*')),
+  ...[keeplinksConfig, filecryptConfig, keepshieldConfig].flatMap(config => config.origins.map(origin => origin + '/*')),
   controlcConfig.origin + '/*',
 ])];
-for (const [name, config] of [['keeplinks', keeplinksConfig], ['filecrypt', filecryptConfig], ['controlc', controlcConfig]]) {
+for (const [name, config] of [['keeplinks', keeplinksConfig], ['filecrypt', filecryptConfig], ['controlc', controlcConfig], ['keepshield', keepshieldConfig]]) {
   extensionManifest.content_scripts.push({ matches: config.matches, js: [name + '.js'], run_at: 'document_idle' });
 }
 
@@ -41,6 +42,11 @@ await Promise.all([
   build({
     entryPoints: [resolve(root, 'src/collectors/controlc/index.ts')],
     outfile: resolve(output, 'controlc.js'), bundle: true, format: 'iife',
+    platform: 'browser', target: 'chrome120', sourcemap: false,
+  }),
+  build({
+    entryPoints: [resolve(root, 'src/collectors/keepshield/index.ts')],
+    outfile: resolve(output, 'keepshield.js'), bundle: true, format: 'iife',
     platform: 'browser', target: 'chrome120', sourcemap: false,
   }),
   build({

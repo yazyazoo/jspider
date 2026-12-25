@@ -9,6 +9,7 @@ import { cancelGlobalSearch, getGlobalSearch } from './background';
 import { withSiteTab } from './browser-transport';
 import { ARCHIVE_HOSTS, selectArchiveLinks, type ArchiveHost } from '../domain/archive-links';
 import { normalizeLfiCryptUrl } from '../sites/laforestaincantata/lficrypt';
+import { collectorLabels } from '../collectors/registry';
 
 const prefix = 'jspider.collection.';
 const pending = new Map<string, Promise<unknown>>();
@@ -28,9 +29,9 @@ export function collectionFollowSelections(
   return variants.map(variant => {
     const offer = collection.offers.find(candidate => candidate.id === variant.key);
     if (!offer) throw new Error('Provenienza della versione non disponibile: ripeti la ricerca.');
+    if (offer.manualCollector === 'keepshield') throw new Error('KeepShield non è disponibile per Follow.');
     if (offer.manualCollector) {
-      const name = offer.manualCollector === 'keeplinks' ? 'Keeplinks' : 'Filecrypt';
-      throw new Error(`${name} non è disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+      throw new Error(`${collectorLabels[offer.manualCollector]} non è disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
     }
     const resolution = variant.technical.resolution;
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');

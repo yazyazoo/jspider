@@ -1,5 +1,20 @@
 "use strict";
 (() => {
+  // src/collectors/public-reader.ts
+  function registerPublicReader(target, label, normalizeUrl, readLinks) {
+    const original = normalizeUrl(location.href);
+    if (!original) return;
+    chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+      if (message.target !== target || message.action !== "read") return;
+      try {
+        if (normalizeUrl(location.href) !== original) throw new Error(`La pagina ${label} \xE8 cambiata.`);
+        respond({ ok: true, data: { state: "ready", links: readLinks(document) } });
+      } catch (reason) {
+        respond({ ok: false, error: { message: reason instanceof Error ? reason.message : `Lettura ${label} non riuscita.` } });
+      }
+    });
+  }
+
   // src/collectors/controlc/config.json
   var config_default = {
     origin: "https://controlc.com",
@@ -53,18 +68,5 @@
   }
 
   // src/collectors/controlc/index.ts
-  var original = normalizeControlcUrl(location.href);
-  if (original) {
-    chrome.runtime.onMessage.addListener((message, _sender, respond) => {
-      if (message.target !== "controlc" || message.action !== "read") return void 0;
-      void Promise.resolve().then(() => {
-        if (normalizeControlcUrl(location.href) !== original) throw new Error("La pagina ControlC \xE8 cambiata.");
-        return { state: "ready", links: readControlcLinks(document) };
-      }).then(
-        (data) => respond({ ok: true, data }),
-        (reason) => respond({ ok: false, error: { message: reason instanceof Error ? reason.message : "Lettura ControlC non riuscita." } })
-      );
-      return true;
-    });
-  }
+  registerPublicReader("controlc", "ControlC", normalizeControlcUrl, readControlcLinks);
 })();

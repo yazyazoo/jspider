@@ -10,10 +10,12 @@ const ready = (container: string, links = ['https://filestore.me/abcdefghijkl'])
   state:'ready' as const,links,entryUrl:container,lastUnlockedUrl:container,
 });
 describe('manual collector controls', () => {
-  it('offers ControlC as a direct read and applies its links without a challenge', async () => {
+  it.each([
+    ['ControlC', 'controlc', 'https://controlc.com/ipv9jl71'],
+    ['KeepShield', 'keepshield', 'https://www.keepshield.org/safe/1da28516'],
+  ] as const)('offers %s as a direct read and applies its links without a challenge', async (label, provider, container) => {
     const article = 'https://hditaliabits.online/595750-i-due-volti-di-gennaio.html';
-    const container = 'https://controlc.com/ipv9jl71';
-    const current = {key:'controlc',collectors:[container],links:[]} as unknown as ReleaseVariant;
+    const current = {key:provider,collectors:[container],links:[]} as unknown as ReleaseVariant;
     const card = document.createElement('article');
     const request = vi.fn().mockResolvedValue(ready(container));
     const resolved = vi.fn();
@@ -22,22 +24,22 @@ describe('manual collector controls', () => {
     controller = new CollectorUnlockController({request,redraw,isActive:()=>true,resolved});
 
     redraw();
-    expect(card.querySelector('button')?.textContent).toBe('Leggi ControlC');
+    expect(card.querySelector('button')?.textContent).toBe('Leggi ' + label);
     card.querySelector('button')!.click();
 
     await vi.waitFor(() => expect(resolved).toHaveBeenCalledWith(
       article,
-      'controlc',
+      provider,
       container,
       ['https://filestore.me/abcdefghijkl'],
-      {type:'controlc',entryUrl:container,lastUnlockedUrl:container},
+      {type:provider,entryUrl:container,lastUnlockedUrl:container},
     ));
-    expect(request).toHaveBeenCalledWith('controlc.prepare',{url:container});
+    expect(request).toHaveBeenCalledExactlyOnceWith(provider + '.prepare',{url:container});
     expect(controller.resolvedDeliveryPath(
       article,
-      'controlc',
+      provider,
       ['https://filestore.me/abcdefghijkl'],
-    )).toEqual({type:'controlc',entryUrl:container,lastUnlockedUrl:container});
+    )).toEqual({type:provider,entryUrl:container,lastUnlockedUrl:container});
   });
 
   it('rendering candidates never starts requests and an unselected version cannot unlock', () => {

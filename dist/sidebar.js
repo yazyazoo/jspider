@@ -478,14 +478,42 @@ function normalizeControlcUrl(value) {
   }
 }
 
+// src/collectors/keepshield/config.json
+var config_default4 = {
+  origins: ["https://www.keepshield.org", "https://keepshield.org"],
+  matches: ["https://www.keepshield.org/safe/*", "https://keepshield.org/safe/*"],
+  containerPath: "^/safe/[a-z0-9]{8}$",
+  maxLinks: 500
+};
+
+// src/collectors/keepshield/protocol.ts
+function normalizeKeepshieldUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!config_default4.origins.includes(url.origin) || url.username || url.password || url.search || url.hash || !new RegExp(config_default4.containerPath, "i").test(url.pathname) || url.href !== value) return null;
+    return config_default4.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
 // src/collectors/registry.ts
+var collectorLabels = {
+  keeplinks: "Keeplinks",
+  filecrypt: "Filecrypt",
+  controlc: "ControlC",
+  keepshield: "KeepShield"
+};
 function resolveCollector(value) {
   const keeplinks = normalizeKeeplinksUrl(value);
   if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
   const filecrypt = normalizeFilecryptUrl(value);
   if (filecrypt) return { id: "filecrypt", label: "Filecrypt", url: filecrypt };
   const controlc = normalizeControlcUrl(value);
-  return controlc ? { id: "controlc", label: "ControlC", url: controlc } : null;
+  if (controlc) return { id: "controlc", label: "ControlC", url: controlc };
+  const keepshield = normalizeKeepshieldUrl(value);
+  return keepshield ? { id: "keepshield", label: "KeepShield", url: keepshield } : null;
 }
 function normalizeInteractiveCollectorUrl(value) {
   return resolveCollector(value)?.url ?? null;
@@ -570,7 +598,6 @@ async function createFollowSources(selections) {
 }
 
 // src/sidebar/collector-unlock.ts
-var labels = { keeplinks: "Keeplinks", filecrypt: "Filecrypt", controlc: "ControlC" };
 var CollectorUnlockController = class {
   constructor(dependencies) {
     this.dependencies = dependencies;
@@ -662,13 +689,13 @@ var CollectorUnlockController = class {
   render(card, identity, variant, selected) {
     const document2 = card.ownerDocument;
     const available = new Set(variant.links ?? []);
-    for (const provider of ["keeplinks", "filecrypt", "controlc"]) {
+    for (const provider of Object.keys(collectorLabels)) {
       const recovered = [...new Set([...this.completed.values()].filter((result) => result.identity === identity && result.variantKey === variant.key && result.provider === provider && result.links.every((link) => available.has(link))).flatMap((result) => result.links))];
       if (!recovered.length) continue;
       const notice = document2.createElement("p");
       notice.className = "collector-unlock-result small";
       notice.setAttribute("role", "status");
-      notice.textContent = labels[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
+      notice.textContent = collectorLabels[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
       card.append(notice);
     }
     const recoveredAny = [...this.completed.values()].some((result) => result.identity === identity && result.variantKey === variant.key);
@@ -698,9 +725,10 @@ var CollectorUnlockController = class {
         const button = document2.createElement("button");
         button.type = "button";
         button.className = "secondary";
-        button.textContent = provider === "controlc" ? "Leggi ControlC" : "Sblocca " + label;
+        const publicRead = provider === "controlc" || provider === "keepshield";
+        button.textContent = (publicRead ? "Leggi " : "Sblocca ") + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.title = publicRead ? `Legge i link pubblici dalla pagina ${label}. Nessun invio a JD o TaskFlow.` : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
         button.addEventListener("click", () => {
           if (!this.dependencies.isActive(identity, variant.key)) return;
           const created = {
@@ -913,7 +941,7 @@ var sourceOrder = [
   "myanimelist",
   "justwatch"
 ];
-var labels2 = {
+var labels = {
   imdb: "IMDb",
   tomatoes: "Rotten Tomatoes critica",
   popcorn: "Rotten Tomatoes pubblico",
@@ -1015,7 +1043,7 @@ function normalizeMdbListMedia(value, input2) {
     const votes = Number.isSafeInteger(item.votes) && Number(item.votes) >= 0 ? Number(item.votes) : null;
     ratings.push({
       source,
-      label: labels2[source],
+      label: labels[source],
       value: valueNumber === null ? null : ratingValue(source, valueNumber),
       votes,
       url
@@ -2546,11 +2574,12 @@ async function followSourceSelections(variants) {
   const resolvedPaths = Object.fromEntries(variants.flatMap((variant) => {
     const submittedLinks = selectArchiveLinks(variant.links, selectedHosts());
     const path = collectorUnlock.resolvedDeliveryPath(snapshot.sourceUrl, variant.key, submittedLinks);
-    if (path && ["keeplinks", "filecrypt"].includes(path.type)) {
-      const name = path.type === "keeplinks" ? "Keeplinks" : "Filecrypt";
-      throw new Error(`${name} non \xE8 disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+    if (!path) return [];
+    if (path.type === "keepshield") throw new Error("KeepShield non \xE8 disponibile per Follow.");
+    if (path.type !== "controlc") {
+      throw new Error(`${collectorLabels[path.type]} non \xE8 disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
     }
-    return path ? [[variant.key, path]] : [];
+    return [[variant.key, { ...path, type: path.type }]];
   }));
   if (collectionId) return background("taskflow.follow.sources", {
     collectionId,

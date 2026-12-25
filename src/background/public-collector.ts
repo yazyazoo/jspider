@@ -1,5 +1,6 @@
-import { isSupportedOverlayUrl } from './sidepanel';
-import { normalizeControlcUrl, type ControlcResult } from '../collectors/controlc/protocol';
+import { isCollectorOwnerUrl } from './sidepanel';
+import type { PublicCollectorResult } from '../collectors/public-reader';
+import { collectorLabels, resolveCollector, type PublicCollectorId } from '../collectors/registry';
 
 interface Ports {
   getTab(id: number): Promise<{url?: string | undefined}>;
@@ -9,12 +10,12 @@ interface Ports {
   wait(): Promise<void>;
 }
 
-export function browserControlcPorts(): Ports {
+export function browserPublicCollectorPorts(): Ports {
   return {
     getTab: id => chrome.tabs.get(id),
     createTab: async url => {
       const tab = await chrome.tabs.create({url, active: false});
-      if (tab.id === undefined) throw new Error('Scheda ControlC non creata.');
+      if (tab.id === undefined) throw new Error('Scheda del contenitore non creata.');
       return tab.id;
     },
     removeTab: id => chrome.tabs.remove(id),
@@ -23,13 +24,15 @@ export function browserControlcPorts(): Ports {
   };
 }
 
-export class ControlcSessions {
+export class PublicCollectorSessions {
   private readonly tabs = new Map<string, number>();
   constructor(private readonly ports: Ports) {}
 
-  async run(ownerId: number | undefined, value: unknown, action: 'prepare' | 'cancel'): Promise<ControlcResult | null> {
-    const url = normalizeControlcUrl(value);
-    if (!Number.isInteger(ownerId) || !url) throw new Error('Richiesta ControlC non valida.');
+  async run(ownerId: number | undefined, value: unknown, action: 'prepare' | 'cancel', provider: PublicCollectorId): Promise<PublicCollectorResult | null> {
+    const collector = resolveCollector(value);
+    const label = collectorLabels[provider];
+    if (!Number.isInteger(ownerId) || collector?.id !== provider) throw new Error(`Richiesta ${label} non valida.`);
+    const { url } = collector;
     const key = ownerId + ':' + url;
     if (action === 'cancel') {
       const tabId = this.tabs.get(key);
@@ -38,22 +41,22 @@ export class ControlcSessions {
       return null;
     }
     const owner = await this.ports.getTab(ownerId as number);
-    if (!owner.url || !isSupportedOverlayUrl(owner.url)) throw new Error('Apri JSpider su un articolo supportato.');
+    if (!owner.url || !isCollectorOwnerUrl(owner.url)) throw new Error('Apri JSpider su un articolo supportato o nella Ricerca globale.');
     const tabId = await this.ports.createTab(url);
     this.tabs.set(key, tabId);
     try {
       for (let attempt = 0; attempt < 60; attempt++) {
         if (this.tabs.get(key) !== tabId) return null;
-        const response = await this.ports.send(tabId, {target: 'controlc', action: 'read'}).catch(() => null) as {
+        const response = await this.ports.send(tabId, {target: provider, action: 'read'}).catch(() => null) as {
           ok?: boolean;
           data?: {state: 'ready'; links: string[]};
           error?: {message?: string};
         } | null;
         if (!response) { await this.ports.wait(); continue; }
-        if (!response.ok || !response.data) throw new Error(response.error?.message ?? 'Lettura ControlC non riuscita.');
+        if (!response.ok || !response.data) throw new Error(response.error?.message ?? `Lettura ${label} non riuscita.`);
         return {...response.data, entryUrl: url, lastUnlockedUrl: url};
       }
-      throw new Error('ControlC non risponde. Riprova la lettura.');
+      throw new Error(`${label} non risponde. Riprova la lettura.`);
     } finally {
       if (this.tabs.get(key) === tabId) {
         this.tabs.delete(key);

@@ -1,13 +1,6 @@
 import config from './config.json';
 import { normalizeArchiveUrl } from '../../domain/archive-links';
 
-export type ControlcResult = {
-  state: 'ready';
-  links: string[];
-  entryUrl: string;
-  lastUnlockedUrl: string;
-};
-
 export function normalizeControlcUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {

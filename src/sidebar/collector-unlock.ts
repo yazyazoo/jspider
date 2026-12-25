@@ -2,12 +2,13 @@ import type { ReleaseVariant } from '../domain/models';
 import { normalizeArchiveUrl } from '../domain/archive-links';
 import type { KeeplinksResult } from '../collectors/keeplinks/protocol';
 import type { FilecryptResult } from '../collectors/filecrypt/protocol';
-import type { ControlcResult } from '../collectors/controlc/protocol';
+import type { PublicCollectorResult } from '../collectors/public-reader';
 import filecryptConfig from '../collectors/filecrypt/config.json';
-import { resolveCollector, type CollectorId } from '../collectors/registry';
-import { normalizeFollowSourceUrl, type FollowDeliveryPath } from '../domain/tcs-follow-sources';
+import { collectorLabels, resolveCollector, type CollectorId } from '../collectors/registry';
+import { normalizeFollowSourceUrl } from '../domain/tcs-follow-sources';
 
-type CollectorResult = KeeplinksResult | FilecryptResult | ControlcResult;
+type CollectorResult = KeeplinksResult | FilecryptResult | PublicCollectorResult;
+type CollectorDeliveryPath = { type: CollectorId; entryUrl: string; lastUnlockedUrl: string };
 interface Challenge { busy: boolean; waiting: boolean; message: string; error: boolean }
 interface Entry { identity: string; variantKey: string; url: string; provider: CollectorId; challenge: Challenge }
 interface Dependencies {
@@ -15,13 +16,12 @@ interface Dependencies {
   redraw(): void;
   isActive(identity: string, variantKey: string): boolean;
   hasUsableDirectLinks?(variant:ReleaseVariant):boolean;
-  resolved(identity: string, variantKey: string, url: string, links: string[], path: FollowDeliveryPath): void | Promise<void>;
+  resolved(identity: string, variantKey: string, url: string, links: string[], path: CollectorDeliveryPath): void | Promise<void>;
 }
-const labels: Record<CollectorId, string> = { keeplinks: 'Keeplinks', filecrypt: 'Filecrypt', controlc: 'ControlC' };
 
 export class CollectorUnlockController {
   private entries = new Map<string, Entry>();
-  private completed = new Map<string, { identity: string; variantKey: string; provider: CollectorId; links: string[]; path: FollowDeliveryPath }>();
+  private completed = new Map<string, { identity: string; variantKey: string; provider: CollectorId; links: string[]; path: CollectorDeliveryPath }>();
   private polling = new Map<string, ReturnType<typeof setTimeout>>();
   constructor(private readonly dependencies: Dependencies) {}
   private key(identity: string, variantKey: string, url: string): string { return JSON.stringify([identity, variantKey, url]); }
@@ -42,7 +42,7 @@ export class CollectorUnlockController {
   }
   busy(): boolean { return [...this.entries.values()].some(entry => entry.challenge.busy || entry.challenge.waiting); }
 
-  resolvedDeliveryPath(identity: string, variantKey: string, submittedLinks: readonly string[]): FollowDeliveryPath | null {
+  resolvedDeliveryPath(identity: string, variantKey: string, submittedLinks: readonly string[]): CollectorDeliveryPath | null {
     const submitted = new Set(submittedLinks.map(normalizeArchiveUrl).filter((url): url is string => url !== null));
     const result = [...this.completed.values()].find(candidate => candidate.identity === identity
       && candidate.variantKey === variantKey && candidate.links.some(link => submitted.has(link)));
@@ -73,11 +73,11 @@ export class CollectorUnlockController {
         if (typeof result.entryUrl !== 'string' || typeof result.lastUnlockedUrl !== 'string') {
           throw new Error('Risposta del contenitore senza provenienza riutilizzabile.');
         }
-        const path: FollowDeliveryPath = {
-            type: entry.provider,
-            entryUrl: normalizeFollowSourceUrl(result.entryUrl),
-            lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
-          } as FollowDeliveryPath;
+        const path: CollectorDeliveryPath = {
+          type: entry.provider,
+          entryUrl: normalizeFollowSourceUrl(result.entryUrl),
+          lastUnlockedUrl: normalizeFollowSourceUrl(result.lastUnlockedUrl),
+        };
         await this.dependencies.resolved(entry.identity, entry.variantKey, entry.url, links, path);
         this.entries.delete(key);
         this.completed.set(key, { identity: entry.identity, variantKey: entry.variantKey, provider: entry.provider, links, path });
@@ -108,7 +108,7 @@ export class CollectorUnlockController {
   render(card: HTMLElement, identity: string, variant: ReleaseVariant, selected: boolean): void {
     const document = card.ownerDocument;
     const available = new Set(variant.links ?? []);
-    for (const provider of ['keeplinks', 'filecrypt', 'controlc'] as const) {
+    for (const provider of Object.keys(collectorLabels) as CollectorId[]) {
       const recovered = [...new Set([...this.completed.values()]
         .filter(result => result.identity === identity && result.variantKey === variant.key
           && result.provider === provider && result.links.every(link => available.has(link)))
@@ -117,7 +117,7 @@ export class CollectorUnlockController {
       const notice = document.createElement('p');
       notice.className = 'collector-unlock-result small';
       notice.setAttribute('role', 'status');
-      notice.textContent = labels[provider] + ' sbloccato: ' + recovered.length + ' link recuperat'
+      notice.textContent = collectorLabels[provider] + ' sbloccato: ' + recovered.length + ' link recuperat'
         + (recovered.length === 1 ? 'o' : 'i') + '. Nessun invio a JD o TaskFlow.';
       card.append(notice);
     }
@@ -146,10 +146,11 @@ export class CollectorUnlockController {
       if (!entry) {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'secondary';
-        button.textContent = provider === 'controlc' ? 'Leggi ControlC' : 'Sblocca ' + label;
+        const publicRead = provider === 'controlc' || provider === 'keepshield';
+        button.textContent = (publicRead ? 'Leggi ' : 'Sblocca ') + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === 'controlc'
-          ? 'Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow.'
+        button.title = publicRead
+          ? `Legge i link pubblici dalla pagina ${label}. Nessun invio a JD o TaskFlow.`
           : provider === 'keeplinks'
           ? 'Apre la pagina Keeplinks originale. Completa lì la verifica: i link torneranno automaticamente a questa versione.'
           : 'Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.';

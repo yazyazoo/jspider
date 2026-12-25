@@ -95,6 +95,7 @@ import {
   type RemoteFollowPreparation,
 } from './follow-season';
 import type { FollowDeliveryPath, FollowSourceSelection } from '../domain/tcs-follow-sources';
+import { collectorLabels } from '../collectors/registry';
 
 installSidebarDiagnostics();
 
@@ -407,11 +408,12 @@ async function followSourceSelections(variants: ReleaseVariant[]): Promise<Follo
   const resolvedPaths = Object.fromEntries(variants.flatMap(variant => {
     const submittedLinks = selectArchiveLinks(variant.links, selectedHosts());
     const path = collectorUnlock.resolvedDeliveryPath(snapshot!.sourceUrl, variant.key, submittedLinks);
-    if (path && ['keeplinks','filecrypt'].includes((path as {type:string}).type)) {
-      const name = (path as {type:string}).type === 'keeplinks' ? 'Keeplinks' : 'Filecrypt';
-      throw new Error(`${name} non è disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
+    if (!path) return [];
+    if (path.type === 'keepshield') throw new Error('KeepShield non è disponibile per Follow.');
+    if (path.type !== 'controlc') {
+      throw new Error(`${collectorLabels[path.type]} non è disponibile per Follow: i cookie dello sblocco manuale possono scadere.`);
     }
-    return path ? [[variant.key,path] as const] : [];
+    return [[variant.key, { ...path, type: path.type } satisfies FollowDeliveryPath] as const];
   }));
   if (collectionId) return background<FollowSourceSelection[]>('taskflow.follow.sources', {
     collectionId, variants, resolvedPaths,

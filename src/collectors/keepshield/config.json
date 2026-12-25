@@ -1,0 +1,6 @@
+{
+  "origins": ["https://www.keepshield.org", "https://keepshield.org"],
+  "matches": ["https://www.keepshield.org/safe/*", "https://keepshield.org/safe/*"],
+  "containerPath": "^/safe/[a-z0-9]{8}$",
+  "maxLinks": 500
+}

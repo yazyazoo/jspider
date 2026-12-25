@@ -34,6 +34,15 @@ describe('CtrlHits article adapter', () => {
     expect(snapshot.variants[0]!.technical.videoBitrate).toBeCloseTo(1549012.309);
   });
 
+  it('recognizes a plain KeepShield landing URL in the article as a container', () => {
+    const landing = 'https://www.keepshield.org/safe/1da28516';
+    document.body.innerHTML = movieFixture;
+    document.querySelector('#thx')!.append(document.createTextNode(landing));
+    const [version] = adapter.readPage(document, movieUrl).variants;
+    expect(version?.collectors).toContain(landing);
+    expect(version?.links).not.toContain(landing);
+  });
+
   it('takes the updated TV package title from the DOM rather than the stale slug', () => {
     document.body.innerHTML = tvFixture;
     const snapshot = adapter.readPage(document, tvUrl);

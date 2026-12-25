@@ -892,6 +892,38 @@ ${value}
     }
   });
 
+  // src/collectors/keepshield/config.json
+  var config_default4;
+  var init_config4 = __esm({
+    "src/collectors/keepshield/config.json"() {
+      config_default4 = {
+        origins: ["https://www.keepshield.org", "https://keepshield.org"],
+        matches: ["https://www.keepshield.org/safe/*", "https://keepshield.org/safe/*"],
+        containerPath: "^/safe/[a-z0-9]{8}$",
+        maxLinks: 500
+      };
+    }
+  });
+
+  // src/collectors/keepshield/protocol.ts
+  function normalizeKeepshieldUrl(value) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (!config_default4.origins.includes(url.origin) || url.username || url.password || url.search || url.hash || !new RegExp(config_default4.containerPath, "i").test(url.pathname) || url.href !== value) return null;
+      return config_default4.origins[0] + url.pathname;
+    } catch {
+      return null;
+    }
+  }
+  var init_protocol4 = __esm({
+    "src/collectors/keepshield/protocol.ts"() {
+      "use strict";
+      init_archive_links();
+      init_config4();
+    }
+  });
+
   // src/collectors/registry.ts
   function resolveCollector(value) {
     const keeplinks = normalizeKeeplinksUrl(value);
@@ -899,7 +931,9 @@ ${value}
     const filecrypt = normalizeFilecryptUrl(value);
     if (filecrypt) return { id: "filecrypt", label: "Filecrypt", url: filecrypt };
     const controlc = normalizeControlcUrl(value);
-    return controlc ? { id: "controlc", label: "ControlC", url: controlc } : null;
+    if (controlc) return { id: "controlc", label: "ControlC", url: controlc };
+    const keepshield = normalizeKeepshieldUrl(value);
+    return keepshield ? { id: "keepshield", label: "KeepShield", url: keepshield } : null;
   }
   function normalizeInteractiveCollectorUrl(value) {
     return resolveCollector(value)?.url ?? null;
@@ -910,6 +944,7 @@ ${value}
       init_protocol();
       init_protocol2();
       init_protocol3();
+      init_protocol4();
     }
   });
 
@@ -1009,10 +1044,10 @@ ${value}
   });
 
   // src/sites/dle/config.json
-  var config_default4;
-  var init_config4 = __esm({
+  var config_default5;
+  var init_config5 = __esm({
     "src/sites/dle/config.json"() {
-      config_default4 = {
+      config_default5 = {
         maxRelated: 20,
         concurrency: 3,
         timeoutMs: 3e4,
@@ -1039,7 +1074,7 @@ ${value}
         credentials: "same-origin",
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(config_default4.timeoutMs)
+        signal: AbortSignal.timeout(config_default5.timeoutMs)
       });
       if (!response.ok) throw new Error(definition9.siteName + " non disponibile (HTTP " + response.status + ").");
       if (response.redirected || response.url && new URL(response.url).origin !== origin) throw new Error("Redirect del sito non autorizzato.");
@@ -1057,7 +1092,7 @@ ${value}
       "use strict";
       init_urls();
       init_read();
-      init_config4();
+      init_config5();
     }
   });
 
@@ -1108,7 +1143,7 @@ ${value}
       const client3 = createDleClient(document2, value, definition9, profile, reader);
       if (canDiscover && !targets.size && profile.searchResultSelector) {
         let pages2 = 1;
-        for (let page = 1; page <= Math.min(pages2, config_default4.maxSearchPages); page++) {
+        for (let page = 1; page <= Math.min(pages2, config_default5.maxSearchPages); page++) {
           const url = new URL("/index.php", policy.canonicalOrigin);
           url.search = new URLSearchParams({
             do: "search",
@@ -1118,7 +1153,7 @@ ${value}
             full_search: "1",
             all_word_seach: "1",
             search_start: String(page),
-            result_from: String((page - 1) * config_default4.searchPageSize + 1)
+            result_from: String((page - 1) * config_default5.searchPageSize + 1)
           }).toString();
           try {
             const results2 = await client3.readDocument(url.href);
@@ -1127,16 +1162,16 @@ ${value}
               const number = Number(control.getAttribute("onclick")?.match(/\blist_submit\(\s*(\d+)\s*\)/)?.[1]);
               if (Number.isInteger(number) && number > pages2) pages2 = number;
             }
-            if (targets.size >= config_default4.maxRelated) break;
+            if (targets.size >= config_default5.maxRelated) break;
           } catch (reason) {
             state.warnings.push("Ricerca codifiche del titolo non disponibile: " + (reason instanceof Error ? reason.message : "errore"));
             break;
           }
         }
-        if (pages2 > config_default4.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default4.maxSearchPages + " pagine.");
+        if (pages2 > config_default5.maxSearchPages) state.warnings.push("Ricerca codifiche limitata a " + config_default5.maxSearchPages + " pagine.");
       }
-      if (targets.size > config_default4.maxRelated) state.warnings.push("Lettura limitata a " + config_default4.maxRelated + " codifiche dello stesso titolo.");
-      const selected = [...targets.values()].slice(0, config_default4.maxRelated);
+      if (targets.size > config_default5.maxRelated) state.warnings.push("Lettura limitata a " + config_default5.maxRelated + " codifiche dello stesso titolo.");
+      const selected = [...targets.values()].slice(0, config_default5.maxRelated);
       const results = new Array(selected.length);
       let next = 0;
       async function worker() {
@@ -1150,7 +1185,7 @@ ${value}
           }
         }
       }
-      await Promise.all(Array.from({ length: Math.min(config_default4.concurrency, selected.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(config_default5.concurrency, selected.length) }, worker));
       if (revisions2.get(document2) !== revision || fingerprint(document2) !== state.fingerprint) return readPage5(document2, value);
       const pages = /* @__PURE__ */ new Map([[primary.snapshot.sourceUrl, primary]]);
       for (const page of results) if (page) pages.set(page.snapshot.sourceUrl, page);
@@ -1194,7 +1229,7 @@ ${value}
           if (locked) {
             let postError;
             try {
-              await client3.request(policy.canonicalOrigin + config_default4.thanksEndpoint, {
+              await client3.request(policy.canonicalOrigin + config_default5.thanksEndpoint, {
                 method: "POST",
                 headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
                 body: new URLSearchParams({ thanks: "tanksForNews", news_id: variant.articleId }).toString()
@@ -1242,7 +1277,7 @@ ${value}
       init_read();
       init_network();
       init_video_scope();
-      init_config4();
+      init_config5();
     }
   });
 
@@ -3146,10 +3181,10 @@ ${value}
   });
 
   // src/search/config.json
-  var config_default5;
-  var init_config5 = __esm({
+  var config_default6;
+  var init_config6 = __esm({
     "src/search/config.json"() {
-      config_default5 = {
+      config_default6 = {
         parallelSites: 3,
         requestTimeoutMs: 3e4,
         siteTimeoutMs: 12e4,
@@ -3339,7 +3374,7 @@ ${value}
       const adapter = module2.article;
       const candidates = /* @__PURE__ */ new Set();
       let pages = 1;
-      for (let page = 1; page <= Math.min(pages, config_default5.maxSearchPages); page++) {
+      for (let page = 1; page <= Math.min(pages, config_default6.maxSearchPages); page++) {
         const searchUrl2 = buildSearchUrl(siteId, query, page);
         const response = await read(searchUrl2);
         authorizedUrl(response.url, module2);
@@ -3363,14 +3398,14 @@ ${value}
           }
         }
         pages = Math.max(pages, lastPage(response.document, page, searchUrl2, config));
-        if (pages > config_default5.maxSearchPages || candidates.size > config_default5.maxArticlesPerSite) result.truncated = true;
-        if (candidates.size >= config_default5.maxArticlesPerSite) {
+        if (pages > config_default6.maxSearchPages || candidates.size > config_default6.maxArticlesPerSite) result.truncated = true;
+        if (candidates.size >= config_default6.maxArticlesPerSite) {
           if (page < pages) result.truncated = true;
           break;
         }
       }
       onProgress?.();
-      for (const articleUrl of [...candidates].slice(0, config_default5.maxArticlesPerSite)) {
+      for (const articleUrl of [...candidates].slice(0, config_default6.maxArticlesPerSite)) {
         try {
           const response = await read(articleUrl);
           const finalUrl = authorizedUrl(response.url, module2);
@@ -3404,7 +3439,7 @@ ${value}
       result.status = "error";
       messages.push(reason instanceof Error ? reason.message : "Ricerca non disponibile.");
     }
-    if (result.truncated) messages.push("Ricerca limitata a " + config_default5.maxSearchPages + " pagine e " + config_default5.maxArticlesPerSite + " articoli per sito.");
+    if (result.truncated) messages.push("Ricerca limitata a " + config_default6.maxSearchPages + " pagine e " + config_default6.maxArticlesPerSite + " articoli per sito.");
     if (messages.length) result.message = [...new Set(messages)].join(" ");
     return result;
   }
@@ -3418,7 +3453,7 @@ ${value}
       init_offers();
       init_article_publication();
       init_offers();
-      init_config5();
+      init_config6();
       init_providers_config();
     }
   });
@@ -3435,7 +3470,7 @@ ${value}
   init_registry2();
   init_identity();
   init_providers();
-  init_config5();
+  init_config6();
   init_article_publication();
   var active = /* @__PURE__ */ new Map();
   function withTitleAliases(snapshot, document2) {
@@ -3445,7 +3480,7 @@ ${value}
     return async (value) => {
       const url = new URL(value);
       if (!allowedOrigins.includes(url.origin) || url.username || url.password) throw new Error("Destinazione del sito non autorizzata.");
-      const signals = [AbortSignal.timeout(config_default5.requestTimeoutMs), ...signal ? [signal] : []];
+      const signals = [AbortSignal.timeout(config_default6.requestTimeoutMs), ...signal ? [signal] : []];
       const target = new URL(url.pathname + url.search, origin);
       const response = await fetcher(target.href, { credentials: "same-origin", redirect: "error", cache: "no-store", signal: AbortSignal.any(signals) });
       if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Accesso richiesto o verifica del sito (HTTP " + response.status + ")." : "Sito non disponibile (HTTP " + response.status + ").");

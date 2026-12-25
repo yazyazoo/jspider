@@ -638,14 +638,42 @@ function normalizeControlcUrl(value2) {
   }
 }
 
+// src/collectors/keepshield/config.json
+var config_default4 = {
+  origins: ["https://www.keepshield.org", "https://keepshield.org"],
+  matches: ["https://www.keepshield.org/safe/*", "https://keepshield.org/safe/*"],
+  containerPath: "^/safe/[a-z0-9]{8}$",
+  maxLinks: 500
+};
+
+// src/collectors/keepshield/protocol.ts
+function normalizeKeepshieldUrl(value2) {
+  if (typeof value2 !== "string") return null;
+  try {
+    const url = new URL(value2);
+    if (!config_default4.origins.includes(url.origin) || url.username || url.password || url.search || url.hash || !new RegExp(config_default4.containerPath, "i").test(url.pathname) || url.href !== value2) return null;
+    return config_default4.origins[0] + url.pathname;
+  } catch {
+    return null;
+  }
+}
+
 // src/collectors/registry.ts
+var collectorLabels = {
+  keeplinks: "Keeplinks",
+  filecrypt: "Filecrypt",
+  controlc: "ControlC",
+  keepshield: "KeepShield"
+};
 function resolveCollector(value2) {
   const keeplinks = normalizeKeeplinksUrl(value2);
   if (keeplinks) return { id: "keeplinks", label: "Keeplinks", url: keeplinks };
   const filecrypt = normalizeFilecryptUrl(value2);
   if (filecrypt) return { id: "filecrypt", label: "Filecrypt", url: filecrypt };
   const controlc = normalizeControlcUrl(value2);
-  return controlc ? { id: "controlc", label: "ControlC", url: controlc } : null;
+  if (controlc) return { id: "controlc", label: "ControlC", url: controlc };
+  const keepshield = normalizeKeepshieldUrl(value2);
+  return keepshield ? { id: "keepshield", label: "KeepShield", url: keepshield } : null;
 }
 
 // src/sites/laforestaincantata/lficrypt.ts
@@ -730,13 +758,13 @@ function resolutionGroups(offers, ranking) {
   ];
 }
 function linkDeliveryLabels(variant) {
-  const labels4 = /* @__PURE__ */ new Set();
-  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels4.add("Link diretti");
-  if (variant.links.some((link) => normalizeArchiveUrl(link) !== null)) return [...labels4];
+  const labels3 = /* @__PURE__ */ new Set();
+  if (variant.links.some((link) => normalizeArchiveUrl(link))) labels3.add("Link diretti");
+  if (variant.links.some((link) => normalizeArchiveUrl(link) !== null)) return [...labels3];
   for (const url of [...variant.collectors ?? [], ...variant.unsupportedCollectors ?? []]) {
     const interactive = resolveCollector(url);
-    if (interactive) labels4.add(interactive.label);
-    else if (normalizeLfiCryptUrl(url)) labels4.add("LFiCrypt");
+    if (interactive) labels3.add(interactive.label);
+    else if (normalizeLfiCryptUrl(url)) labels3.add("LFiCrypt");
     else {
       let service = "";
       try {
@@ -744,11 +772,11 @@ function linkDeliveryLabels(variant) {
         service = config_default.origins.includes(origin4) ? "Filecrypt" : config_default2.origins.includes(origin4) ? "Keeplinks" : "";
       } catch {
       }
-      labels4.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
+      labels3.add(service ? service + " \xB7 formato non supportato" : "Altro contenitore");
     }
   }
-  if (!labels4.size) labels4.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
-  return [...labels4];
+  if (!labels3.size) labels3.add(variant.locked || !variant.linksLoaded ? "Tipo link da verificare \xB7 nascosti" : "Link non disponibili");
+  return [...labels3];
 }
 
 // src/search/article-publication.ts
@@ -1263,7 +1291,7 @@ function readSearchQuery(root, confirmed) {
 }
 
 // src/amule/config.json
-var config_default4 = {
+var config_default5 = {
   timeoutMs: 2e4,
   searchType: "all",
   loginPath: "/api/v1/auth/login",
@@ -1299,14 +1327,14 @@ function normalizeAmuleBaseUrl(value2) {
   return url.href.replace(/\/+$/, "");
 }
 var AmuleClient = class {
-  constructor(base, password, fetcher = (request) => fetch(request), timeoutMs = config_default4.timeoutMs) {
+  constructor(base, password, fetcher = (request) => fetch(request), timeoutMs = config_default5.timeoutMs) {
     this.password = password;
     this.fetcher = fetcher;
     this.timeoutMs = timeoutMs;
     this.base = normalizeAmuleBaseUrl(base);
     if (!password || /^(?:INSERISCI_|YOUR_|REPLACE_)/i.test(password)) throw new Error("Password aMule non configurata nelle impostazioni.");
     const ui = new URL(this.base + "/");
-    ui.hash = config_default4.webUiHash;
+    ui.hash = config_default5.webUiHash;
     this.webUiUrl = ui.href;
   }
   password;
@@ -1317,7 +1345,7 @@ var AmuleClient = class {
   login;
   async connect(signal) {
     if (!this.login) this.login = (async () => {
-      const data = await this.request(config_default4.loginPath, { password: this.password }, signal);
+      const data = await this.request(config_default5.loginPath, { password: this.password }, signal);
       if (data.role === "guest") throw new AmuleError("La password aMule consente sola lettura: per cercare serve l\u2019accesso admin.");
       if (data.role !== "admin") throw new AmuleError("aMule: risposta di accesso non valida.");
     })().finally(() => {
@@ -1368,7 +1396,7 @@ function createAmuleFrameBridge(frame, base, nonce) {
   const waiting = /* @__PURE__ */ new Set();
   const requests = /* @__PURE__ */ new Map();
   const message2 = (event) => {
-    if (event.origin !== origin4 || event.source !== frame.contentWindow || event.data?.channel !== config_default4.channel || event.data.nonce !== nonce) return;
+    if (event.origin !== origin4 || event.source !== frame.contentWindow || event.data?.channel !== config_default5.channel || event.data.nonce !== nonce) return;
     if (event.data.type === "ready") {
       isReady = true;
       for (const waiter of waiting) waiter.resolve();
@@ -1393,7 +1421,7 @@ function createAmuleFrameBridge(frame, base, nonce) {
     const id = crypto.randomUUID();
     await new Promise((resolve, reject) => {
       requests.set(id, { resolve, reject });
-      frame.contentWindow.postMessage({ channel: config_default4.channel, nonce, type: "search", id, query }, origin4);
+      frame.contentWindow.postMessage({ channel: config_default5.channel, nonce, type: "search", id, query }, origin4);
     });
   };
   return { ready, search, dispose() {
@@ -1409,10 +1437,10 @@ function createAmuleFrameBridge(frame, base, nonce) {
 // src/amule/embed.ts
 async function prepareAmuleWebUi(base, scripting = chrome.scripting) {
   const url = new URL(normalizeAmuleBaseUrl(base)), match = url.protocol + "//" + url.hostname + "/*";
-  const [existing] = await scripting.getRegisteredContentScripts({ ids: [config_default4.scriptId] });
-  if (existing?.matches?.length === 1 && existing.matches[0] === match && existing.js?.[0] === config_default4.scriptFile) return;
-  if (existing) await scripting.unregisterContentScripts({ ids: [config_default4.scriptId] });
-  await scripting.registerContentScripts([{ id: config_default4.scriptId, matches: [match], js: [config_default4.scriptFile], allFrames: true, runAt: "document_idle", persistAcrossSessions: false }]);
+  const [existing] = await scripting.getRegisteredContentScripts({ ids: [config_default5.scriptId] });
+  if (existing?.matches?.length === 1 && existing.matches[0] === match && existing.js?.[0] === config_default5.scriptFile) return;
+  if (existing) await scripting.unregisterContentScripts({ ids: [config_default5.scriptId] });
+  await scripting.registerContentScripts([{ id: config_default5.scriptId, matches: [match], js: [config_default5.scriptFile], allFrames: true, runAt: "document_idle", persistAcrossSessions: false }]);
 }
 async function openAmuleFrame(frame, base, query, signal) {
   const initial = new URL(base);
@@ -1424,13 +1452,13 @@ async function openAmuleFrame(frame, base, query, signal) {
   let abort;
   try {
     const url = new URL(base);
-    url.searchParams.set(config_default4.refreshParameter, nonce);
+    url.searchParams.set(config_default5.refreshParameter, nonce);
     frame.hidden = false;
     frame.src = url.href;
     await Promise.race([
       query === null ? bridge.ready() : bridge.search(query),
       new Promise((_, reject) => {
-        timer2 = setTimeout(() => reject(new Error("WebUI aMule non pronta o ricerca non verificata. Controlla il riquadro prima di ripetere la ricerca.")), config_default4.bridgeTimeoutMs);
+        timer2 = setTimeout(() => reject(new Error("WebUI aMule non pronta o ricerca non verificata. Controlla il riquadro prima di ripetere la ricerca.")), config_default5.bridgeTimeoutMs);
         abort = () => reject(new DOMException("Interrotto", "AbortError"));
         signal.addEventListener("abort", abort, { once: true });
         if (signal.aborted) abort();
@@ -1456,7 +1484,7 @@ function buildAmuleQuery(input) {
   if (!manual && input.year) parts.push(input.year);
   if (input.mediaKind === "tv" && input.season !== void 0) parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
-  return { query: parts.join(" "), type: config_default4.searchType };
+  return { query: parts.join(" "), type: config_default5.searchType };
 }
 
 // src/amule/panel.ts
@@ -1605,7 +1633,7 @@ function prowlarrActionIcon(doc, kind, phase) {
 }
 
 // src/prowlarr/config.json
-var config_default5 = {
+var config_default6 = {
   searchPath: "/api/v1/search",
   timeoutMs: 18e4,
   categories: {
@@ -1662,7 +1690,7 @@ function saveProwlarrFile(blob, title2, doc) {
     anchor.click();
   } finally {
     anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), config_default5.objectUrlLifetimeMs);
+    setTimeout(() => URL.revokeObjectURL(url), config_default6.objectUrlLifetimeMs);
   }
 }
 
@@ -1746,12 +1774,12 @@ function buildProwlarrQuery(input) {
   if (mode === "imdb") {
     if (!input.imdbId) throw new Error("ID IMDb non disponibile per questo contenuto.");
     const season2 = input.mediaKind === "tv" && input.season !== void 0 ? `{Season:${input.season}}` : "";
-    return { query: `{ImdbId:${input.imdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default5.categories[input.mediaKind] };
+    return { query: `{ImdbId:${input.imdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default6.categories[input.mediaKind] };
   }
   if (mode === "tmdb") {
     if (input.tmdbId === void 0) throw new Error("ID TMDB non disponibile per questo contenuto.");
     const season2 = input.mediaKind === "tv" && input.season !== void 0 ? `{Season:${input.season}}` : "";
-    return { query: `{TmdbId:${input.tmdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default5.categories[input.mediaKind] };
+    return { query: `{TmdbId:${input.tmdbId}}${season2}`, type: input.mediaKind === "movie" ? "movie" : "tvsearch", category: config_default6.categories[input.mediaKind] };
   }
   const manual = input.queryText?.trim();
   if (manual !== void 0 && (!manual || manual.length > 200 || /[{}]/.test(manual))) throw new Error("Inserisci una ricerca Prowlarr valida.");
@@ -1760,7 +1788,7 @@ function buildProwlarrQuery(input) {
   if (input.mediaKind === "tv" && input.season !== void 0)
     parts.push("S" + String(input.season).padStart(2, "0"));
   if (input.italianOnly) parts.push("ita");
-  return { query: parts.join(" "), type: config_default5.searchType, category: config_default5.categories[input.mediaKind] };
+  return { query: parts.join(" "), type: config_default6.searchType, category: config_default6.categories[input.mediaKind] };
 }
 
 // src/prowlarr/sorting.ts
@@ -1828,7 +1856,7 @@ async function grabProwlarrRelease(base, key, reference, fetcher, timeoutMs) {
   try {
     let response;
     try {
-      response = await fetcher(new Request(base + config_default5.searchPath, {
+      response = await fetcher(new Request(base + config_default6.searchPath, {
         method: "POST",
         headers: { "X-Api-Key": key.trim(), "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ guid: reference.guid, indexerId: reference.indexerId }),
@@ -1891,7 +1919,7 @@ function releases(value2, key, base) {
   });
 }
 var ProwlarrClient = class {
-  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default5.timeoutMs) {
+  constructor(base, key, fetcher = (request) => fetch(request), timeoutMs = config_default6.timeoutMs) {
     this.key = key;
     this.fetcher = fetcher;
     this.timeoutMs = timeoutMs;
@@ -1910,7 +1938,7 @@ var ProwlarrClient = class {
     return grabProwlarrRelease(this.base, this.key, reference, this.fetcher, this.timeoutMs);
   }
   async search(input, signal) {
-    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default5.searchPath);
+    const query = buildProwlarrQuery(input), url = new URL(this.base + config_default6.searchPath);
     url.searchParams.set("query", query.query);
     url.searchParams.set("type", query.type);
     url.searchParams.set("categories", String(query.category));
@@ -3028,7 +3056,7 @@ function renderSearchResults(document2, target, input) {
 }
 
 // src/search/config.json
-var config_default6 = {
+var config_default7 = {
   parallelSites: 3,
   requestTimeoutMs: 3e4,
   siteTimeoutMs: 12e4,
@@ -3499,7 +3527,6 @@ function normalizeFollowSourceUrl(value2) {
 }
 
 // src/sidebar/collector-unlock.ts
-var labels3 = { keeplinks: "Keeplinks", filecrypt: "Filecrypt", controlc: "ControlC" };
 var CollectorUnlockController = class {
   constructor(dependencies) {
     this.dependencies = dependencies;
@@ -3591,13 +3618,13 @@ var CollectorUnlockController = class {
   render(card, identity, variant, selected) {
     const document2 = card.ownerDocument;
     const available = new Set(variant.links ?? []);
-    for (const provider of ["keeplinks", "filecrypt", "controlc"]) {
+    for (const provider of Object.keys(collectorLabels)) {
       const recovered = [...new Set([...this.completed.values()].filter((result) => result.identity === identity && result.variantKey === variant.key && result.provider === provider && result.links.every((link) => available.has(link))).flatMap((result) => result.links))];
       if (!recovered.length) continue;
       const notice = document2.createElement("p");
       notice.className = "collector-unlock-result small";
       notice.setAttribute("role", "status");
-      notice.textContent = labels3[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
+      notice.textContent = collectorLabels[provider] + " sbloccato: " + recovered.length + " link recuperat" + (recovered.length === 1 ? "o" : "i") + ". Nessun invio a JD o TaskFlow.";
       card.append(notice);
     }
     const recoveredAny = [...this.completed.values()].some((result) => result.identity === identity && result.variantKey === variant.key);
@@ -3627,9 +3654,10 @@ var CollectorUnlockController = class {
         const button = document2.createElement("button");
         button.type = "button";
         button.className = "secondary";
-        button.textContent = provider === "controlc" ? "Leggi ControlC" : "Sblocca " + label;
+        const publicRead = provider === "controlc" || provider === "keepshield";
+        button.textContent = (publicRead ? "Leggi " : "Sblocca ") + label;
         button.disabled = !selected || !this.dependencies.isActive(identity, variant.key);
-        button.title = provider === "controlc" ? "Legge i link pubblici dalla pagina ControlC; nessun invio a JD o TaskFlow." : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
+        button.title = publicRead ? `Legge i link pubblici dalla pagina ${label}. Nessun invio a JD o TaskFlow.` : provider === "keeplinks" ? "Apre la pagina Keeplinks originale. Completa l\xEC la verifica: i link torneranno automaticamente a questa versione." : "Apre la verifica nella pagina Filecrypt. Completa il checkbox: i link torneranno automaticamente a questa versione.";
         button.addEventListener("click", () => {
           if (!this.dependencies.isActive(identity, variant.key)) return;
           const created = {
@@ -4064,7 +4092,7 @@ function schedulePoll(token) {
       showError(`${cause instanceof Error ? cause.message : String(cause)} Nuovo tentativo automatico in corso.`);
     }
     schedulePoll(token);
-  }, config_default6.pollIntervalMs);
+  }, config_default7.pollIntervalMs);
 }
 start.addEventListener("click", async () => {
   if (!titleValidation.valid || importing || unlocking || starting) return;

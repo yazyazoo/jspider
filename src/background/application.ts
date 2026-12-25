@@ -22,7 +22,8 @@ import { loadEmbySettings, loadSettings, settingsSummary, updateSettings } from 
 import { forwardPageMessage } from './page-bridge';
 import { KeeplinksSessions, browserKeeplinksPorts } from './keeplinks';
 import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
-import { ControlcSessions, browserControlcPorts } from './controlc';
+import { PublicCollectorSessions, browserPublicCollectorPorts } from './public-collector';
+import { collectorLabels } from '../collectors/registry';
 import { TaskFlowClient, taskFlowWorkflowStarted } from './taskflow-client';
 import { TcsFollowClient } from './tcs-follow-client';
 import { registerFollow } from './tcs-follow-orchestrator';
@@ -62,7 +63,7 @@ const tmdbGenres = new TmdbGenreCatalog();
 
 let keeplinks: KeeplinksSessions | undefined;
 let filecrypt: FilecryptSessions | undefined;
-let controlc: ControlcSessions | undefined;
+let publicCollectors: PublicCollectorSessions | undefined;
 const logDirectory = new LogDirectoryRepository();
 const quickWorkflowLog = new QuickWorkflowLogStore({
   get: (key) => chrome.storage.local.get(key),
@@ -180,11 +181,13 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     keeplinks ??= new KeeplinksSessions(browserKeeplinksPorts());
     return keeplinks.run(sender.tab?.id, message.url, action);
   }
-  if (message.action?.startsWith('controlc.')) {
-    const action = message.action.slice('controlc.'.length);
-    if (action !== 'prepare' && action !== 'cancel') throw new Error('Azione ControlC non valida.');
-    controlc ??= new ControlcSessions(browserControlcPorts());
-    return controlc.run(sender.tab?.id, message.url, action);
+  const publicCollector = message.action?.startsWith('controlc.') ? 'controlc'
+    : message.action?.startsWith('keepshield.') ? 'keepshield' : null;
+  if (publicCollector) {
+    const action = message.action?.slice(publicCollector.length + 1);
+    if (action !== 'prepare' && action !== 'cancel') throw new Error(`Azione ${collectorLabels[publicCollector]} non valida.`);
+    publicCollectors ??= new PublicCollectorSessions(browserPublicCollectorPorts());
+    return publicCollectors.run(sender.tab?.id, message.url, action, publicCollector);
   }
   if (message.action === 'page.forward') {
     const request = message.request && typeof message.request === 'object'

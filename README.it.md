@@ -20,7 +20,7 @@ Click'n'Load rimane responsabilità dell’estensione ufficiale MyJDownloader.
 
 ## Installare una release
 
-1. Scarica [jspider-v0.4.1.zip](https://github.com/yazyazoo/jspider/releases/download/v0.4.1/jspider-v0.4.1.zip)
+1. Scarica [jspider-v0.5.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.5.0/jspider-v0.5.0.zip)
    dalle [GitHub Releases](https://github.com/yazyazoo/jspider/releases).
 2. Estrai l’archivio in una cartella permanente.
 3. Copia `config.example.json` come `config.local.json` e inserisci endpoint e

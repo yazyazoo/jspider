@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JSpider",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "minimum_chrome_version": "120",
   "description": "Seleziona versioni, valida TMDB e crea workflow TaskFlow.",
   "permissions": [
@@ -36,6 +36,8 @@
     "https://www.filecrypt.co/*",
     "https://filecrypt.to/*",
     "https://www.filecrypt.to/*",
+    "https://www.keepshield.org/*",
+    "https://keepshield.org/*",
     "https://controlc.com/*"
   ],
   "optional_host_permissions": [
@@ -134,6 +136,16 @@
       ],
       "js": [
         "controlc.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.keepshield.org/safe/*",
+        "https://keepshield.org/safe/*"
+      ],
+      "js": [
+        "keepshield.js"
       ],
       "run_at": "document_idle"
     }
