@@ -38,6 +38,38 @@ it('prefills a normal page without starting any motor',async()=>{
  expect(send).not.toHaveBeenCalled();expect(fetch).not.toHaveBeenCalled();
 });
 
+it('hides MD across the site and Prowlarr results until the one global flag is disabled', async () => {
+ const titles = ['Silo 2023 1080p ITA MD AC3', 'Silo 2023 1080p ITA AC3'];
+ const offers = titles.map((packageName, index) => ({
+  id: String(index), siteId: 'titanhd', siteName: 'TitanHD', articleUrl: 'https://titanhd.space/catalogo/'+index,
+  sourceKey: String(index), snapshot: {title:'Silo',year:'2023',mediaKind:'tv',imdbId:''}, host:'available',
+  variant:{key:String(index),packageName,password:'',links:['https://terabytez.org/'+index+'/Silo.rar'],linksLoaded:true,
+   technical:{...parseTechnicalReport('','1080p H264'),videoBitrate: 4e6 + (1-index)*1e6, overallBitrate: 5e6 + (1-index)*1e6}, season:1},
+ }));
+ const baseSend = send.getMockImplementation() as (message: Record<string, unknown>) => Promise<unknown>;
+ send.mockImplementation(async message => message.action === 'search.start'
+  ? {ok:true,data:{id:'s',query:message.query,done:true,sites:[{siteId:'titanhd',siteName:'TitanHD',status:'complete',offers}]}}
+  : baseSend(message));
+ vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(titles.map(title => ({title,indexer:'One'}))))));
+ await import('../src/search/page');
+ (document.getElementById('title') as HTMLInputElement).value = 'Silo';
+ await confirmGlobalTitle();
+ const flag = document.querySelector<HTMLInputElement>('#hide-md-audio')!;
+ expect(flag.checked).toBe(true);
+ document.querySelector<HTMLButtonElement>('#start-search')!.click();
+ document.querySelector<HTMLButtonElement>('#search-prowlarr')!.click();
+ await vi.waitFor(() => {
+  expect(document.querySelector('[data-offer-id="1"] .offer-checkbox:checked')).not.toBeNull();
+  expect(document.querySelector('[data-offer-id="0"]')).toBeNull();
+  expect(document.getElementById('prowlarr-rows')!.textContent).toContain(titles[1]);
+  expect(document.getElementById('prowlarr-rows')!.textContent).not.toContain(titles[0]);
+ });
+ flag.click();
+ expect(document.querySelector('[data-offer-id="0"]')).not.toBeNull();
+ expect(document.getElementById('prowlarr-rows')!.textContent).toContain(titles[0]);
+ expect(fetch).toHaveBeenCalledOnce();
+});
+
 it('preserves previous site results when a new manual query is invalid',async()=>{
  await import('../src/search/page');(document.getElementById('title') as HTMLInputElement).value='Silo';
  await confirmGlobalTitle();(document.getElementById('start-search') as HTMLButtonElement).click();

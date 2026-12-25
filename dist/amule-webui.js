@@ -70,9 +70,65 @@
     await waitFor(doc, () => [...doc.querySelectorAll(config_default.selectors.selectedTab)].find((tab) => !previous.has(tab) && tab.title.startsWith(query + " \xB7 ")) ?? null, deadline);
   }
 
+  // src/search/audio-md.ts
+  var releaseMarker = /^(?:19\d{2}|20\d{2}|s\d{1,2}(?:e\d{1,3})*|\d{1,2}x\d{1,3}|(?:2160|1080|720|576|480)[pi]|[48]k|uhd|webdl|webrip|bluray|bdrip|brrip|hdtv|dvdrip|hdrip|ac3|eac3|aac|dts(?:hd)?|hevc|[xh]26[45]|av1)$/;
+  var languageTag = /^(?:ita|italian|eng|multi|dual)$/;
+  function tokens(label) {
+    return label.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/\bm\.\s*d\b/g, "md").replace(/\bweb[.\s_-]+(dl|rip)\b/g, "web$1").replace(/\be[.\s_-]+ac[.\s_-]*3\b/g, "eac3").replace(/\bac[.\s_-]+3\b/g, "ac3").match(/[\p{L}\p{N}]+/gu) ?? [];
+  }
+  function hasMdAudioTag(releaseName, title) {
+    const words = tokens(releaseName);
+    if (!words.includes("md")) return false;
+    const titleWords = tokens(title);
+    const hasTitle = titleWords.length > 0 && titleWords.every((word, index) => words[index] === word);
+    const titleEnd = hasTitle ? titleWords.length : 0;
+    const suffix = words.slice(titleEnd);
+    const marker = suffix.findIndex((word, index) => (hasTitle || index > 0) && releaseMarker.test(word));
+    return suffix.some((word, index) => {
+      if (word !== "md") return false;
+      if (marker !== -1 && index > marker) return true;
+      const previous = suffix[index - 1] ?? "";
+      const next = suffix[index + 1] ?? "";
+      return (hasTitle || marker > index) && languageTag.test(previous) || hasTitle && (languageTag.test(next) || releaseMarker.test(next));
+    });
+  }
+
+  // src/amule/audio-md.ts
+  var nameCells = "section.net-pane table.data.virtual tbody td.name";
+  var hiddenAttribute = "data-jspider-md-audio";
+  function hideAmuleMdAudio(doc, title) {
+    const reveal = (row) => {
+      row.style.removeProperty("visibility");
+      row.removeAttribute(hiddenAttribute);
+    };
+    const update = () => {
+      const inSearch = Boolean(doc.querySelector("form.search-form"));
+      for (const cell of doc.querySelectorAll(nameCells)) {
+        const row = cell.closest("tr");
+        if (!row) continue;
+        const names = cell.querySelector('select[name="alt_name"]');
+        const selectedName = names?.options[names.selectedIndex]?.text;
+        if (inSearch && hasMdAudioTag(selectedName ?? cell.textContent ?? "", title)) {
+          row.style.visibility = "hidden";
+          row.setAttribute(hiddenAttribute, "");
+        } else if (row.hasAttribute(hiddenAttribute)) reveal(row);
+      }
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    doc.addEventListener("change", update);
+    update();
+    return () => {
+      observer.disconnect();
+      doc.removeEventListener("change", update);
+      doc.querySelectorAll(`[${hiddenAttribute}]`).forEach(reveal);
+    };
+  }
+
   // src/amule/webui-entry.ts
   function installAmuleWebUiBridge(owner, parentOrigin, nonce, ports = { ready: () => waitForAmuleInterface(owner.document), search: (query) => launchNativeAmuleSearch(owner.document, query) }) {
     const runs = /* @__PURE__ */ new Map();
+    let clearAudioFilter;
     const reply = (value) => owner.parent.postMessage({ channel: config_default.channel, nonce, ...value }, parentOrigin);
     const ready = ports.ready();
     const announce = () => {
@@ -82,6 +138,13 @@
       if (event.source !== owner.parent || event.origin !== parentOrigin || event.data?.channel !== config_default.channel || event.data.nonce !== nonce) return;
       if (event.data.type === "ping") {
         announce();
+        return;
+      }
+      if (event.data.type === "audio-md-filter") {
+        const { enabled, title } = event.data;
+        if (typeof enabled !== "boolean" || typeof title !== "string" || title.length > config_default.maxQueryLength) return;
+        clearAudioFilter?.();
+        clearAudioFilter = enabled ? hideAmuleMdAudio(owner.document, title) : void 0;
         return;
       }
       const { id, query } = event.data;
@@ -99,7 +162,10 @@
     };
     owner.addEventListener("message", listener);
     announce();
-    return () => owner.removeEventListener("message", listener);
+    return () => {
+      owner.removeEventListener("message", listener);
+      clearAudioFilter?.();
+    };
   }
   if (window.parent !== window) {
     const nonce = new URL(location.href).searchParams.get(config_default.refreshParameter);

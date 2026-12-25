@@ -1494,6 +1494,20 @@ function initializeAmulePanel(root, ports) {
   const details = el("amule-results"), frame = el("amule-frame"), caption = el("amule-query"), status2 = el("amule-status"), error2 = el("amule-error");
   let busy = false, generation2 = 0, attemptedOpen = false, controller, pending;
   let current;
+  let audioTitle = "";
+  function refreshAudioFilter() {
+    if (!current || !frame.hasAttribute("src")) return;
+    const url = new URL(frame.src);
+    const nonce = url.searchParams.get(config_default5.refreshParameter);
+    if (!nonce || url.origin !== new URL(current.client.webUiUrl).origin) return;
+    frame.contentWindow?.postMessage({
+      channel: config_default5.channel,
+      nonce,
+      type: "audio-md-filter",
+      enabled: ports.hideMdAudio?.() ?? false,
+      title: audioTitle
+    }, url.origin);
+  }
   function render2() {
     normal.disabled = busy;
     queryInput.disabled = busy;
@@ -1520,8 +1534,10 @@ function initializeAmulePanel(root, ports) {
     await client.connect(signal);
     if (operation.generation !== generation2) return;
     status2.textContent = query ? "Avvio su Tutte le reti\u2026" : "Caricamento WebUI originale\u2026";
+    audioTitle = query?.title ?? "";
     await (ports.showWebUi ?? openAmuleFrame)(frame, client.webUiUrl, query ? buildAmuleQuery(query).query : null, signal);
     if (operation.generation !== generation2) return;
+    refreshAudioFilter();
     status2.textContent = query ? "Avviata \xB7 Tutte le reti" : "WebUI originale";
   }
   async function run(italianOnly) {
@@ -1598,7 +1614,7 @@ function initializeAmulePanel(root, ports) {
   grant.addEventListener("click", authorize);
   details.addEventListener("toggle", toggle);
   render2();
-  return { dispose() {
+  return { refreshAudioFilter, dispose() {
     generation2++;
     controller?.abort();
     pending = void 0;
@@ -2015,6 +2031,29 @@ function renderProwlarrResults(body, rows, action) {
   body.replaceChildren(fragment);
 }
 
+// src/search/audio-md.ts
+var releaseMarker = /^(?:19\d{2}|20\d{2}|s\d{1,2}(?:e\d{1,3})*|\d{1,2}x\d{1,3}|(?:2160|1080|720|576|480)[pi]|[48]k|uhd|webdl|webrip|bluray|bdrip|brrip|hdtv|dvdrip|hdrip|ac3|eac3|aac|dts(?:hd)?|hevc|[xh]26[45]|av1)$/;
+var languageTag = /^(?:ita|italian|eng|multi|dual)$/;
+function tokens(label) {
+  return label.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/\bm\.\s*d\b/g, "md").replace(/\bweb[.\s_-]+(dl|rip)\b/g, "web$1").replace(/\be[.\s_-]+ac[.\s_-]*3\b/g, "eac3").replace(/\bac[.\s_-]+3\b/g, "ac3").match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+function hasMdAudioTag(releaseName, title2) {
+  const words = tokens(releaseName);
+  if (!words.includes("md")) return false;
+  const titleWords = tokens(title2);
+  const hasTitle = titleWords.length > 0 && titleWords.every((word, index) => words[index] === word);
+  const titleEnd = hasTitle ? titleWords.length : 0;
+  const suffix = words.slice(titleEnd);
+  const marker = suffix.findIndex((word, index) => (hasTitle || index > 0) && releaseMarker.test(word));
+  return suffix.some((word, index) => {
+    if (word !== "md") return false;
+    if (marker !== -1 && index > marker) return true;
+    const previous = suffix[index - 1] ?? "";
+    const next = suffix[index + 1] ?? "";
+    return (hasTitle || marker > index) && languageTag.test(previous) || hasTitle && (languageTag.test(next) || releaseMarker.test(next));
+  });
+}
+
 // src/prowlarr/panel.ts
 function initializeProwlarrPanel(root, ports) {
   const element2 = (id) => root.getElementById(id);
@@ -2026,11 +2065,13 @@ function initializeProwlarrPanel(root, ports) {
   const status2 = element2("prowlarr-status"), caption = element2("prowlarr-query"), error2 = element2("prowlarr-error"), empty2 = element2("prowlarr-empty");
   const body = element2("prowlarr-rows"), table = element2("prowlarr-table"), count = element2("prowlarr-count");
   let rows = [], loading = false, completed = false, generation2 = 0, controller;
+  let searchTitle = "";
   let pendingAccess;
   const downloads = createProwlarrDownloads(() => render2());
   const sorting = initializeProwlarrSorting(root, () => render2());
   function render2() {
-    const visible = sortProwlarrResults(filterProwlarrResults(rows, filter.value), sorting.order);
+    const releases2 = ports.hideMdAudio?.() ? rows.filter((row) => !hasMdAudioTag(row.title, searchTitle)) : rows;
+    const visible = sortProwlarrResults(filterProwlarrResults(releases2, filter.value), sorting.order);
     renderProwlarrResults(body, visible, downloads.render);
     count.textContent = visible.length + " / " + rows.length;
     filter.disabled = !completed;
@@ -2045,7 +2086,7 @@ function initializeProwlarrPanel(root, ports) {
     table.hidden = !rows.length;
     empty2.hidden = !completed || Boolean(visible.length);
     empty2.textContent = rows.length ? "Nessun risultato corrisponde al filtro." : "Nessun risultato Prowlarr.";
-    if (completed) status2.textContent = "Completata \xB7 " + rows.length + " risultati" + (filter.value ? " \xB7 " + visible.length + " visibili" : "");
+    if (completed) status2.textContent = "Completata \xB7 " + rows.length + " risultati" + (visible.length !== rows.length ? " \xB7 " + visible.length + " visibili" : "");
   }
   function fail(cause, token) {
     if (token !== generation2) return;
@@ -2066,6 +2107,7 @@ function initializeProwlarrPanel(root, ports) {
     const found = await (ports.search ? ports.search(connection, query, signal) : client.search(query, signal));
     if (context.token !== generation2) return;
     downloads.configure(connection.prowlarrBaseUrl, { send: (reference) => client.grab(reference), file: (path) => client.downloadFile(path) });
+    searchTitle = query.title;
     rows = found;
     completed = true;
   }
@@ -2160,7 +2202,7 @@ function initializeProwlarrPanel(root, ports) {
   filter.addEventListener("input", filterResults);
   clear.addEventListener("click", clearFilter);
   render2();
-  return { dispose() {
+  return { refresh: render2, dispose() {
     generation2++;
     controller?.abort();
     pendingAccess = void 0;
@@ -3722,6 +3764,7 @@ var identifier = element("media-id");
 var sitesSearchQuery = element("sites-search-query");
 var prowlarrSearchQuery = element("prowlarr-search-query");
 var amuleSearchQuery = element("amule-search-query");
+var hideMdAudio = element("hide-md-audio");
 var sourceImdbId = "";
 var start = element("start-search");
 var cancel = element("cancel-search");
@@ -3832,7 +3875,7 @@ var comparisonQueue = new ComparisonQueue({
 });
 function comparisonState() {
   if (!state?.comparison) return null;
-  return { ...state, comparison: { ...state.comparison, reference: state.comparison.reference.filter((ref) => seasonFilter.allows(ref.variant)) }, sites: state.sites.map((site) => ({ ...site, offers: site.offers.filter((offer) => seasonFilter.allows(offer.variant)) })) };
+  return { ...state, comparison: { ...state.comparison, reference: state.comparison.reference.filter(offerInScope) }, sites: scopedSites() };
 }
 comparisonRoot.querySelector("[data-comparison-use]").addEventListener("click", () => {
   const scoped = comparisonState();
@@ -3916,15 +3959,22 @@ var titleValidation = initializeTitleValidation(document, {
 var readQuery = async () => readSearchQuery(document, titleValidation.identity());
 var prowlarrPanel = initializeProwlarrPanel(document, {
   readQuery,
+  hideMdAudio: () => hideMdAudio.checked,
   loadConnection: () => background("settings.get", {}),
   hasAccess: hasProwlarrAccess,
   requestAccess: requestProwlarrAccess
 });
 var amulePanel = initializeAmulePanel(document, {
   readQuery,
+  hideMdAudio: () => hideMdAudio.checked,
   loadConnection: () => background("settings.get", {}),
   hasAccess: hasAmuleAccess,
   requestAccess: requestAmuleAccess
+});
+hideMdAudio.addEventListener("change", () => {
+  render();
+  prowlarrPanel.refresh();
+  amulePanel.refreshAudioFilter();
 });
 var seerrDrawer = initializeSeerrDrawer(document, {
   connection: () => background("seerr.connection", {}),
@@ -3959,10 +4009,17 @@ function prefillEngineQueries() {
 function allOffers() {
   return state?.sites.flatMap((site) => site.offers) ?? [];
 }
+function offerInScope(offer) {
+  if (!seasonFilter.allows(offer.variant)) return false;
+  const query = state?.query;
+  if (!hideMdAudio.checked || !query) return true;
+  return ![offer.variant.packageName, offer.snapshot.title].some((label) => hasMdAudioTag(label, query.title));
+}
 function scopedOffers() {
-  const offers = allOffers();
-  seasonFilter.update(state?.id ?? "", offers.map((offer) => offer.variant), importing || Boolean(unlocking));
-  return offers.filter((offer) => seasonFilter.allows(offer.variant));
+  return allOffers().filter(offerInScope);
+}
+function scopedSites() {
+  return state?.sites.map((site) => ({ ...site, offers: site.offers.filter(offerInScope) })) ?? [];
 }
 function render() {
   prefillEngineQueries();
@@ -3975,7 +4032,10 @@ function render() {
   element("table-sort-direction").textContent = display.sort.direction === "ascending" ? "\u2191" : "\u2193";
   columnControl.disabled = !renderer.grouping || presentation.view === "resolution";
   columnControl.value = String(presentation.view === "resolution" ? 2 : presentation.columns);
-  const offers = scopedOffers();
+  const all = allOffers();
+  seasonFilter.update(state?.id ?? "", all.map((offer) => offer.variant), importing || Boolean(unlocking));
+  const filteredSites = scopedSites();
+  const offers = filteredSites.flatMap((site) => site.offers);
   const scopedComparison = comparisonState();
   const comparison = scopedComparison ? analyzeComparison(scopedComparison) : null;
   const ranking = state ? rankGlobalOffers(offers, state.query) : null;
@@ -4016,13 +4076,13 @@ function render() {
     return attempt?.status === "failed" && state && needsComparisonRead(state, offer) ? [[offer.id, attempt.error ?? "Lettura non riuscita."]] : [];
   }));
   const displayedErrors = { ...persistedErrors, ...unlockErrors };
-  const scopedSites = state?.sites.map((site) => ({ ...site, offers: site.offers.filter((offer) => seasonFilter.allows(offer.variant)) })) ?? [];
-  const visibleSites = state?.sites.filter((site) => !(site.offers.length === 0 && ["empty", "complete"].includes(site.status) && !site.truncated && !site.message)) ?? [];
+  const visibleSites = filteredSites.filter((site) => !(site.offers.length === 0 && ["empty", "complete"].includes(site.status) && !site.truncated && !site.message));
   element("empty-results").hidden = !state?.done || interrupted || visibleSites.length > 0;
-  const noSeasons = Boolean(state?.done && allOffers().length && !offers.length);
-  element("empty-results").textContent = noSeasons ? "Nessuna versione nelle stagioni selezionate." : "Nessuna versione trovata per questa ricerca.";
-  if (noSeasons) element("empty-results").hidden = false;
-  const signature = JSON.stringify([comparison, scopedSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
+  const allFiltered = Boolean(state?.done && all.length && !offers.length);
+  const noSeasons = allFiltered && !all.some((offer) => seasonFilter.allows(offer.variant));
+  element("empty-results").textContent = noSeasons ? "Nessuna versione nelle stagioni selezionate." : allFiltered ? "Nessuna versione con i filtri attivi." : "Nessuna versione trovata per questa ricerca.";
+  if (allFiltered) element("empty-results").hidden = false;
+  const signature = JSON.stringify([comparison, filteredSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
   if (signature === renderedSites) {
     if (!unlocking && !starting && !importing) comparisonQueue.update(titleValidation.valid ? scopedComparison : null);
     return;
@@ -4031,7 +4091,7 @@ function render() {
   if (ranking) renderSearchResults(document, sites, {
     ...comparison ? { comparisonMarks: comparison.marks } : {},
     identity: state?.id,
-    sites: scopedSites,
+    sites: filteredSites,
     statusSites: state?.sites ?? [],
     ranking,
     selected,

@@ -36,6 +36,7 @@ import { buildSeerrSearchUrl } from '../seerr/search-link';
 import type { SeerrConnection, SeerrRequestFilter, SeerrRequestItem, SeerrRequestPage } from '../seerr/contracts';
 import { CollectorUnlockController } from '../sidebar/collector-unlock';
 import { normalizeArchiveUrl } from '../domain/archive-links';
+import { hasMdAudioTag } from './audio-md';
 
 interface RuntimeResponse<T> { ok: boolean; data?: T; error?: { message?: string } }
 
@@ -60,6 +61,7 @@ const identifier = element<HTMLInputElement>('media-id');
 const sitesSearchQuery = element<HTMLInputElement>('sites-search-query');
 const prowlarrSearchQuery = element<HTMLInputElement>('prowlarr-search-query');
 const amuleSearchQuery = element<HTMLInputElement>('amule-search-query');
+const hideMdAudio = element<HTMLInputElement>('hide-md-audio');
 let sourceImdbId = '';
 const start = element<HTMLButtonElement>('start-search');
 const cancel = element<HTMLButtonElement>('cancel-search');
@@ -127,7 +129,7 @@ const comparisonQueue=new ComparisonQueue({
 });
 function comparisonState():GlobalSearchState|null{
   if(!state?.comparison)return null;
-  return {...state,comparison:{...state.comparison,reference:state.comparison.reference.filter(ref=>seasonFilter.allows(ref.variant))},sites:state.sites.map(site=>({...site,offers:site.offers.filter(offer=>seasonFilter.allows(offer.variant))}))};
+  return {...state,comparison:{...state.comparison,reference:state.comparison.reference.filter(offerInScope)},sites:scopedSites()};
 }
 comparisonRoot.querySelector('[data-comparison-use]')!.addEventListener('click',()=>{
   const scoped=comparisonState();if(!scoped||unlocking||importing)return;
@@ -191,6 +193,7 @@ const titleValidation = initializeTitleValidation(document, {
 const readQuery = async () => readSearchQuery(document, titleValidation.identity());
 const prowlarrPanel = initializeProwlarrPanel(document, {
   readQuery,
+  hideMdAudio: () => hideMdAudio.checked,
   loadConnection: () => background<ProwlarrConnection>('settings.get', {}),
   hasAccess: hasProwlarrAccess,
   requestAccess: requestProwlarrAccess,
@@ -198,9 +201,15 @@ const prowlarrPanel = initializeProwlarrPanel(document, {
 
 const amulePanel = initializeAmulePanel(document, {
   readQuery,
+  hideMdAudio: () => hideMdAudio.checked,
   loadConnection: () => background<AmuleConnection>('settings.get', {}),
   hasAccess: hasAmuleAccess,
   requestAccess: requestAmuleAccess,
+});
+hideMdAudio.addEventListener('change', () => {
+  render();
+  prowlarrPanel.refresh();
+  amulePanel.refreshAudioFilter();
 });
 
 const seerrDrawer = initializeSeerrDrawer(document, {
@@ -227,10 +236,14 @@ function prefillEngineQueries(): void {
 }
 
 function allOffers(): GlobalOffer[] { return state?.sites.flatMap(site => site.offers) ?? []; }
-function scopedOffers():GlobalOffer[]{
-  const offers=allOffers();seasonFilter.update(state?.id??'',offers.map(offer=>offer.variant),importing||Boolean(unlocking));
-  return offers.filter(offer=>seasonFilter.allows(offer.variant));
+function offerInScope(offer: GlobalOffer): boolean {
+  if (!seasonFilter.allows(offer.variant)) return false;
+  const query = state?.query;
+  if (!hideMdAudio.checked || !query) return true;
+  return ![offer.variant.packageName, offer.snapshot.title].some(label => hasMdAudioTag(label, query.title));
 }
+function scopedOffers(): GlobalOffer[] { return allOffers().filter(offerInScope); }
+function scopedSites() { return state?.sites.map(site => ({ ...site, offers: site.offers.filter(offerInScope) })) ?? []; }
 
 function render(): void {
   prefillEngineQueries();
@@ -239,7 +252,10 @@ function render(): void {
   element('table-sorting').hidden=!renderer.sorting;tableSort.value=display.sort.field;element('table-sort-direction').textContent=display.sort.direction==='ascending'?'↑':'↓';
   columnControl.disabled = !renderer.grouping || presentation.view === 'resolution';
   columnControl.value = String(presentation.view === 'resolution' ? 2 : presentation.columns);
-  const offers = scopedOffers();
+  const all = allOffers();
+  seasonFilter.update(state?.id ?? '', all.map(offer => offer.variant), importing || Boolean(unlocking));
+  const filteredSites = scopedSites();
+  const offers = filteredSites.flatMap(site => site.offers);
   const scopedComparison=comparisonState();
   const comparison=scopedComparison?analyzeComparison(scopedComparison):null;
   const ranking = state ? rankGlobalOffers(offers, state.query) : null;
@@ -284,18 +300,19 @@ function render(): void {
     return attempt?.status==='failed'&&state&&needsComparisonRead(state,offer)?[[offer.id,attempt.error??'Lettura non riuscita.']]:[];
   }));
   const displayedErrors={...persistedErrors,...unlockErrors};
-  const scopedSites=state?.sites.map(site=>({...site,offers:site.offers.filter(offer=>seasonFilter.allows(offer.variant))}))??[];
-  const visibleSites = state?.sites.filter(site => !(site.offers.length === 0 && ['empty', 'complete'].includes(site.status) && !site.truncated && !site.message)) ?? [];
+  const visibleSites = filteredSites.filter(site => !(site.offers.length === 0 && ['empty', 'complete'].includes(site.status) && !site.truncated && !site.message));
   element('empty-results').hidden = !state?.done || interrupted || visibleSites.length > 0;
-  const noSeasons=Boolean(state?.done&&allOffers().length&&!offers.length);
-  element('empty-results').textContent=noSeasons?'Nessuna versione nelle stagioni selezionate.':'Nessuna versione trovata per questa ricerca.';
-  if(noSeasons)element('empty-results').hidden=false;
-  const signature = JSON.stringify([comparison,scopedSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
+  const allFiltered = Boolean(state?.done && all.length && !offers.length);
+  const noSeasons = allFiltered && !all.some(offer => seasonFilter.allows(offer.variant));
+  element('empty-results').textContent = noSeasons ? 'Nessuna versione nelle stagioni selezionate.'
+    : allFiltered ? 'Nessuna versione con i filtri attivi.' : 'Nessuna versione trovata per questa ricerca.';
+  if (allFiltered) element('empty-results').hidden = false;
+  const signature = JSON.stringify([comparison, filteredSites, visibleSites, selection, ranking, presentation, display, importing, unlocking, displayedErrors]);
   if (signature === renderedSites){if(!unlocking&&!starting&&!importing)comparisonQueue.update(titleValidation.valid?scopedComparison:null);return;}
   renderedSites = signature;
   if (ranking) renderSearchResults(document, sites, {
     ...(comparison?{comparisonMarks:comparison.marks}:{}),
-    identity:state?.id, sites: scopedSites, statusSites: state?.sites??[], ranking, selected, presentation, display, onSort:changeSort, importing, unlocking, unlockErrors:displayedErrors, onUnlock: unlockArticle,
+    identity:state?.id, sites: filteredSites, statusSites: state?.sites??[], ranking, selected, presentation, display, onSort:changeSort, importing, unlocking, unlockErrors:displayedErrors, onUnlock: unlockArticle,
     renderCollectors(container, offer) {
       collectorUnlock.render(container, state?.id ?? '', { ...offer.variant, key: offer.id }, true);
     },

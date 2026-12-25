@@ -4,15 +4,17 @@ import { initializeProwlarrSorting, sortProwlarrResults } from './sorting';
 import { ProwlarrClient } from './client';
 import type { ProwlarrConnection, ProwlarrQuery, ProwlarrRelease } from './contracts';
 import { filterProwlarrResults, renderProwlarrResults } from './results';
+import { hasMdAudioTag } from '../search/audio-md';
 interface PanelPorts {
   readQuery(): Promise<ProwlarrQuery>;
+  hideMdAudio?(): boolean;
   loadConnection(): Promise<ProwlarrConnection>;
   hasAccess(baseUrl: string): Promise<boolean>;
   requestAccess(baseUrl: string): Promise<boolean>;
   search?(connection: ProwlarrConnection, query: ProwlarrQuery, signal: AbortSignal): Promise<ProwlarrRelease[]>;
 }
 interface SearchContext { token: number; signal: AbortSignal; query: ProwlarrQuery; connection: ProwlarrConnection; client: ProwlarrClient }
-export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { dispose(): void } {
+export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { refresh(): void; dispose(): void } {
   const element = <T extends HTMLElement>(id: string) => root.getElementById(id) as T;
   const button = element<HTMLButtonElement>('search-prowlarr'), cancel = element<HTMLButtonElement>('cancel-prowlarr');
   const idButton = element<HTMLButtonElement>('search-prowlarr-id');
@@ -22,18 +24,20 @@ export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { di
   const status = element('prowlarr-status'), caption = element('prowlarr-query'), error = element('prowlarr-error'), empty = element('prowlarr-empty');
   const body = element('prowlarr-rows'), table = element('prowlarr-table'), count = element('prowlarr-count');
   let rows: ProwlarrRelease[] = [], loading = false, completed = false, generation = 0, controller: AbortController | undefined;
+  let searchTitle = '';
   let pendingAccess: SearchContext | undefined;
   const downloads = createProwlarrDownloads(() => render());
   const sorting = initializeProwlarrSorting(root, () => render());
   function render(): void {
-    const visible = sortProwlarrResults(filterProwlarrResults(rows, filter.value), sorting.order);
+    const releases = ports.hideMdAudio?.() ? rows.filter(row => !hasMdAudioTag(row.title, searchTitle)) : rows;
+    const visible = sortProwlarrResults(filterProwlarrResults(releases, filter.value), sorting.order);
     renderProwlarrResults(body, visible, downloads.render);
     count.textContent = visible.length + ' / ' + rows.length;
     filter.disabled = !completed; clear.disabled = !filter.value; button.disabled = loading; idButton.disabled = loading; queryInput.disabled = loading; idType.disabled = loading; italian.disabled = loading; cancel.disabled = !loading;
     grant.hidden = !pendingAccess;
     table.hidden = !rows.length; empty.hidden = !completed || Boolean(visible.length);
     empty.textContent = rows.length ? 'Nessun risultato corrisponde al filtro.' : 'Nessun risultato Prowlarr.';
-    if (completed) status.textContent = 'Completata · ' + rows.length + ' risultati' + (filter.value ? ' · ' + visible.length + ' visibili' : '');
+    if (completed) status.textContent = 'Completata · ' + rows.length + ' risultati' + (visible.length !== rows.length ? ' · ' + visible.length + ' visibili' : '');
   }
   function fail(cause: unknown, token: number): void {
     if (token !== generation) return;
@@ -50,7 +54,7 @@ export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { di
     const found = await (ports.search ? ports.search(connection, query, signal) : client.search(query, signal));
     if (context.token !== generation) return;
     downloads.configure(connection.prowlarrBaseUrl, { send: reference => client.grab(reference), file: path => client.downloadFile(path) });
-    rows = found; completed = true;
+    searchTitle = query.title; rows = found; completed = true;
   }
   async function run(mode: 'text' | 'imdb' | 'tmdb'): Promise<void> {
     if (loading) return;
@@ -101,7 +105,7 @@ export function initializeProwlarrPanel(root: Document, ports: PanelPorts): { di
   idButton.addEventListener('click', startId);
   button.addEventListener('click', start); cancel.addEventListener('click', cancelSearch); grant.addEventListener('click', authorize);
   filter.addEventListener('input', filterResults); clear.addEventListener('click', clearFilter); render();
-  return { dispose() {
+  return { refresh: render, dispose() {
     generation++; controller?.abort(); pendingAccess = undefined; sorting.dispose();
     idButton.removeEventListener('click', startId);
     button.removeEventListener('click', start); cancel.removeEventListener('click', cancelSearch); grant.removeEventListener('click', authorize);
