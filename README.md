@@ -18,7 +18,7 @@ responsibility of the official MyJDownloader extension.
 
 ## Install a release
 
-1. Download [jspider-v0.6.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.6.0/jspider-v0.6.0.zip)
+1. Download [jspider-v0.6.1.zip](https://github.com/yazyazoo/jspider/releases/download/v0.6.1/jspider-v0.6.1.zip)
    from [GitHub Releases](https://github.com/yazyazoo/jspider/releases).
 2. Extract it to a permanent directory.
 3. Copy `config.example.json` to `config.local.json` and enter the required
@@ -43,7 +43,7 @@ JSpider supports **9 sites** in single-article mode and Global Search:
 | TitanHD | [titanhd.space](https://titanhd.space) |
 | La Foresta Incantata | [laforestaincantata.me](https://laforestaincantata.me) |
 | DDLItalia | [www.ddlitalia.biz](https://www.ddlitalia.biz) |
-| Oltre il Paradiso | [oltreilparadiso.fans](https://oltreilparadiso.fans) |
+| Oltre il Paradiso | [oltreilparadiso.foo](https://oltreilparadiso.foo) |
 | ClubNews | [clubnews.biz](https://clubnews.biz), [www.clubnews.biz](https://www.clubnews.biz) |
 | CtrlHits | [ctrlhits.online](https://ctrlhits.online) |
 | MondoWarezz | [mondowarezz.cz](https://mondowarezz.cz) |

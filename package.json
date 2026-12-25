@@ -1,6 +1,6 @@
 {
   "name": "jspider",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Browser extension for collecting release metadata and creating TaskFlow workflows",
   "type": "module",

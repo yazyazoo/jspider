@@ -20,7 +20,7 @@ Click'n'Load rimane responsabilità dell’estensione ufficiale MyJDownloader.
 
 ## Installare una release
 
-1. Scarica [jspider-v0.6.0.zip](https://github.com/yazyazoo/jspider/releases/download/v0.6.0/jspider-v0.6.0.zip)
+1. Scarica [jspider-v0.6.1.zip](https://github.com/yazyazoo/jspider/releases/download/v0.6.1/jspider-v0.6.1.zip)
    dalle [GitHub Releases](https://github.com/yazyazoo/jspider/releases).
 2. Estrai l’archivio in una cartella permanente.
 3. Copia `config.example.json` come `config.local.json` e inserisci endpoint e
@@ -46,7 +46,7 @@ JSpider supporta **9 siti** nella modalità singola scheda e nella Ricerca globa
 | TitanHD | [titanhd.space](https://titanhd.space) |
 | La Foresta Incantata | [laforestaincantata.me](https://laforestaincantata.me) |
 | DDLItalia | [www.ddlitalia.biz](https://www.ddlitalia.biz) |
-| Oltre il Paradiso | [oltreilparadiso.fans](https://oltreilparadiso.fans) |
+| Oltre il Paradiso | [oltreilparadiso.foo](https://oltreilparadiso.foo) |
 | ClubNews | [clubnews.biz](https://clubnews.biz), [www.clubnews.biz](https://www.clubnews.biz) |
 | CtrlHits | [ctrlhits.online](https://ctrlhits.online) |
 | MondoWarezz | [mondowarezz.cz](https://mondowarezz.cz) |

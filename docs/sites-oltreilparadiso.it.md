@@ -22,7 +22,7 @@ Gli ID delle categorie sono quelli del modulo di ricerca del sito e includono le
 
 ## Cambi di dominio
 
-Il dominio principale è `https://oltreilparadiso.dad`: la ricerca globale parte da questo indirizzo. I precedenti `.tel`, `.link` e `.fans` restano alias esplicitamente autorizzati per i link già aperti. Ricarica l’estensione e le pagine del sito dopo il cambio per applicare i nuovi permessi Chromium.
+La ricerca globale parte da `https://oltreilparadiso.foo`. I domini precedenti `.dad`, `.tel`, `.link` e `.fans` restano autorizzati per i link esistenti. Ricarica l’estensione e le pagine del sito per applicare i nuovi permessi Chromium.
 
 Origini esatte e pattern Chromium sono centralizzati nella voce `oltreilparadiso` di `src/sites/catalog.json`. Adapter e apertura dall’icona usano la stessa definizione; le chiavi delle versioni sono `oltreilparadiso:<id-articolo>`, indipendenti dal dominio.
 
