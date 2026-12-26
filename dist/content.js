@@ -3326,7 +3326,15 @@ ${value}
   }
   function buildSearchUrl(siteId, query, page = 1) {
     const { module, config } = configuration(siteId);
-    return configuredSearchUrl(config, module.definition.origins[0], query.searchText ?? query.title, query.year, page);
+    const origin = module.definition.origins[0];
+    const searchText = query.searchText ?? query.title;
+    if (siteId === "ddlitalia") {
+      const text = searchText.trim();
+      const yearSuffix = text.match(/\s+(?:\((\d{4})\)|(\d{4}))$/);
+      const title = yearSuffix && (yearSuffix[1] ?? yearSuffix[2]) === query.year && text.toLowerCase() !== query.title.trim().toLowerCase() ? text.slice(0, yearSuffix.index) : text;
+      return configuredSearchUrl(config, origin, title, "", page);
+    }
+    return configuredSearchUrl(config, origin, searchText, query.year, page);
   }
   function authorizedUrl(value, module) {
     const url = new URL(value);

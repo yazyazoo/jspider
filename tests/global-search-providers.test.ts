@@ -54,6 +54,33 @@ describe('global internal title providers', () => {
     expect(manual.title).toBe('A Film');
   });
 
+  it('searches DDLItalia without the confirmed year and still checks the article year', async () => {
+    const ddlQuery = { ...query, searchText: 'A Film 2026' };
+    const origin = 'https://www.ddlitalia.biz';
+    const correct = origin + '/123-a-film.html', wrongYear = origin + '/124-a-film.html';
+    const requests: string[] = [];
+    const found = await searchSite('ddlitalia', ddlQuery, reader(result(correct) + result(wrongYear, 'A Film'), {
+      [correct]: article('ddlitalia'),
+      [wrongYear]: article('ddlitalia', 'A Film (2025) WEB-DL 2160p'),
+    }, requests));
+    expect(new URL(requests[0]!).searchParams.get('story')).toBe('A Film');
+    expect(requests.slice(1)).toEqual([correct, wrongYear]);
+    expect(found.offers.map(offer => offer.articleUrl)).toEqual([correct]);
+    for (const [site] of sites.filter(([id]) => id !== 'ddlitalia')) {
+      const request = new URL(buildSearchUrl(site, ddlQuery));
+      expect(request.searchParams.get(site === 'titanhd' ? 'q' : 'story')).toBe(ddlQuery.searchText);
+    }
+  });
+
+  it.each([
+    ['A Film', 'A Film restaurato (2026)', 'A Film restaurato'],
+    ['It', 'It 2026', 'It'],
+    ['A Film 2026', 'A Film 2026', 'A Film 2026'],
+  ])('preserves the intended DDLItalia title when the validated title is %s', (title, searchText, expected) => {
+    const url = new URL(buildSearchUrl('ddlitalia', { ...query, title, searchText }));
+    expect(url.searchParams.get('story')).toBe(expected);
+  });
+
   it.each(['ctrlhits', 'mondowarezz', 'lostplanet'])('finds composite titles using term search on %s and filters unrelated results', async site => {
     const composite = { ...query, title: 'Tony - Diario di un giovane cuoco' };
     const entry = sites.find(item => item[0] === site)!;
