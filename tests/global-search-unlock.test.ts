@@ -140,4 +140,43 @@ describe('explicit global article unlock', () => {
   finish({ ok: true, data: { context: fresh, thanks: { thanked: ['article'], already: [], failed: [] } } });
   await Promise.all([a,b]); expect(mocks.replace).toHaveBeenCalledTimes(1);
  });
+
+ it('thanks the related DDLItalia article chosen in the sidebar comparison', async () => {
+  const { ddlItaliaAdapter } = await import('../src/sites/ddlitalia/article');
+  const { createComparisonReference } = await import('../src/search/comparison/reference');
+  const { handleSearchContent } = await import('../src/search/content-transport');
+  const origin = 'https://www.ddlitalia.biz';
+  const primaryUrl = origin + '/331787-whalefall-1080p.html';
+  const relatedUrl = origin + '/328751-whalefall-2160p.html';
+  const page = (resolution: number, articleId: number, locked: boolean) =>
+   `<h1 id="news-title">Whalefall (2026) WEB-DL ${resolution}p HEVC</h1><div id="full-story">
+    <pre>Video\nFormat : HEVC\nHeight : ${resolution} pixels\nBit rate : 10 Mb/s</pre><div id="thx">
+    ${locked ? `<a onclick="tanksForNews(${articleId})">Ringrazia</a>` : '<a href="https://terabytez.org/abcdefghijkl/film.rar">RAR</a>'}</div></div>`;
+  const read = (url: string, html: string) => ddlItaliaAdapter.readPage(new DOMParser().parseFromString(html, 'text/html'), url);
+  const primaryHtml = page(1080, 331787, true);
+  const relatedHtml = page(2160, 328751, true);
+  const source = read(primaryUrl, primaryHtml);
+  source.variants.push(...read(relatedUrl, relatedHtml).variants);
+  const [reference] = createComparisonReference(query, source, ['ddlitalia:328751']);
+  state.sites = [{ siteId: source.siteId, siteName: source.siteName, status: 'complete', offers: [reference!] }];
+  mocks.get.mockResolvedValue(state);
+  let posted = false;
+  const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
+   if (options?.method === 'POST') {
+    expect(url).toBe(origin + '/engine/ajax/thankspro.php');
+    expect(new URLSearchParams(String(options.body)).get('news_id')).toBe('328751');
+    posted = true;
+    return new Response('ok');
+   }
+   return new Response(url === relatedUrl ? page(2160, 328751, !posted) : primaryHtml);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  send.mockImplementation(async (_tab: number, message) => ({ ok: true, data: await handleSearchContent(message, origin) }));
+
+  const result = await unlockSearchArticle(state.id, reference!.id);
+
+  expect(result.sites[0]!.offers[0]).toMatchObject({ articleUrl: relatedUrl, sourceKey: 'ddlitalia:328751', host: 'available' });
+  expect(fetcher.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([url]) => url === primaryUrl)).toBe(false);
+ });
 });

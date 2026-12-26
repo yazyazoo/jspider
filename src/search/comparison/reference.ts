@@ -4,10 +4,14 @@ import type {GlobalOffer,GlobalQuery} from '../contracts';
 import {offersFromSnapshot} from '../offers';
 /** Selected releases are copied once, never serialized into the page URL. */
 export function createComparisonReference(query:GlobalQuery,snapshot:PageSnapshot,keys:string[]):GlobalOffer[]{
- const site=siteModules.find(site=>site.definition.siteId===snapshot?.siteId);
- if(!site?.article||!site.article.matches(snapshot.sourceUrl)||!Array.isArray(snapshot.variants)||!keys.length)throw new Error('Seleziona le versioni della scheda da confrontare.');
- const url=site.article.normalizeUrl(snapshot.sourceUrl);
- const reference=offersFromSnapshot(query,{...snapshot,variants:snapshot.variants.filter(variant=>keys.includes(variant.key))},url,'',true);
+ const article=siteModules.find(site=>site.definition.siteId===snapshot?.siteId)?.article;
+ if(!article||!article.matches(snapshot.sourceUrl)||!Array.isArray(snapshot.variants)||!keys.length)throw new Error('Seleziona le versioni della scheda da confrontare.');
+ const reference=snapshot.variants.flatMap(variant=>{
+  if(!keys.includes(variant.key))return [];
+  const url=variant.articleUrl??snapshot.sourceUrl;
+  if(!article.matches(url))return [];
+  return offersFromSnapshot(query,{...snapshot,variants:[variant]},article.normalizeUrl(url),'',true);
+ });
  if(reference.length!==new Set(keys).size)throw new Error('Il titolo o le versioni selezionate non corrispondono alla scheda. Rileggi la pagina.');
  const hasMediaInfo=(ref:GlobalOffer)=>[ref.variant.technical.videoBitrate,ref.variant.technical.overallBitrate,ref.variant.technical.videoBytes,ref.variant.technical.totalBytes,ref.variant.technical.duration,ref.variant.technical.width]
   .some(value=>typeof value==='number'&&Number.isFinite(value)&&value>0);
