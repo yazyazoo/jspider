@@ -18,7 +18,7 @@ const available = {
   variants: [variant('1080', 1080)], hosts: ['terabytez.org' as const],
   createMode: 'quick' as const, autodownload: true,
   logStatus: { configured: true, name: 'log', permission: 'granted' as const },
-  tcsConfigured: true,
+  followConfigured: true,
 };
 
 describe('remote Follow availability', () => {
@@ -31,7 +31,7 @@ describe('remote Follow availability', () => {
   });
 
   it('requires configured TCS, a positive single season and Quick Autodownload', () => {
-    expect(resolveFollowSeasonAvailability({...available,tcsConfigured:false})).toMatchObject({available:false,reason:expect.stringContaining('TCS Follow')});
+    expect(resolveFollowSeasonAvailability({...available,followConfigured:false})).toMatchObject({available:false,reason:expect.stringContaining('Follow')});
     expect(resolveFollowSeasonAvailability({...available,variants:[variant('s0',1080,0)]})).toMatchObject({available:false,reason:expect.stringContaining('speciali')});
     expect(resolveFollowSeasonAvailability({...available,variants:[variant('s2',1080,2),variant('s3',2160,3)]})).toMatchObject({available:false,reason:expect.stringContaining('una sola stagione')});
     expect(resolveFollowSeasonAvailability({...available,createMode:'taskflow'})).toMatchObject({available:false,reason:expect.stringContaining('Quick Workflow')});

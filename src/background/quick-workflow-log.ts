@@ -157,10 +157,10 @@ export class QuickWorkflowLogStore {
     await this.operations;
     const document = this.runs.get(runId);
     if (!document) throw new Error('Log Quick Workflow non trovato.');
-    if (!this.history) throw new Error('Configura la cartella log per usare TCS Follow.');
+    if (!this.history) throw new Error('Configura la cartella log per usare Follow.');
     const persisted = await this.history.write(document);
     if (persisted !== true) {
-      throw new Error('Persistenza del log TCS Follow non riuscita.');
+      throw new Error('Persistenza del log Follow non riuscita.');
     }
     return document;
   }

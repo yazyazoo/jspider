@@ -50,7 +50,7 @@ describe('QuickWorkflowLogStore', () => {
     expect(written[0]?.followRun?.progress.processedAt).toBeNull();
   });
 
-  it('stores the complete TCS Follow registration request and response', async () => {
+  it('stores the complete Follow registration request and response', async () => {
     const store = new QuickWorkflowLogStore(memoryStorage(),
       () => '2026-12-15T10:00:00.000Z', () => 'run-follow');
     const runId = await store.start('Show_S02', sourceUrl);
@@ -223,7 +223,7 @@ describe('QuickWorkflowLogStore', () => {
     });
     const unavailableRun = await unavailable.start('Show', sourceUrl);
     await expect(unavailable.persistHistory(unavailableRun))
-      .rejects.toThrow('Persistenza del log TCS Follow non riuscita.');
+      .rejects.toThrow('Persistenza del log Follow non riuscita.');
   });
 
   it('does not block Quick Workflow when a filesystem write never settles', async () => {

@@ -71,8 +71,8 @@ function normalizeTaskFlowBaseUrl(value) {
   return url.origin;
 }
 
-// src/domain/tcs-follow-url.ts
-function normalizeTcsFollowBaseUrl(value) {
+// src/domain/follow-url.ts
+function normalizeFollowBaseUrl(value) {
   const origin = value.trim();
   try {
     if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
@@ -80,7 +80,7 @@ function normalizeTcsFollowBaseUrl(value) {
     }
   } catch {
   }
-  throw new Error("L\u2019URL TCS Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
+  throw new Error("L\u2019URL Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
 }
 
 // src/background/settings.ts
@@ -117,18 +117,18 @@ function normalizeStoredBaseUrl(value) {
 }
 function normalizeStored(value) {
   const raw = isRecord(value) ? value : {};
-  let tcsFollowBaseUrl = "";
-  if (typeof raw.tcsFollowBaseUrl === "string" && raw.tcsFollowBaseUrl.trim()) {
+  let followBaseUrl = "";
+  if (typeof raw.followBaseUrl === "string" && raw.followBaseUrl.trim()) {
     try {
-      tcsFollowBaseUrl = normalizeTcsFollowBaseUrl(raw.tcsFollowBaseUrl);
+      followBaseUrl = normalizeFollowBaseUrl(raw.followBaseUrl);
     } catch {
     }
   }
-  const collaborator = typeof raw.tcsFollowCollaborator === "string" ? raw.tcsFollowCollaborator.trim() : "";
+  const collaborator = typeof raw.followCollaborator === "string" ? raw.followCollaborator.trim() : "";
   return {
-    tcsFollowBaseUrl,
-    tcsFollowToken: tcsFollowBaseUrl && typeof raw.tcsFollowToken === "string" ? raw.tcsFollowToken.trim() : "",
-    tcsFollowCollaborator: collaborator.length <= 256 ? collaborator : "",
+    followBaseUrl,
+    followToken: followBaseUrl && typeof raw.followToken === "string" ? raw.followToken.trim() : "",
+    followCollaborator: collaborator.length <= 256 ? collaborator : "",
     protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
     taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
@@ -143,6 +143,11 @@ function normalizeStored(value) {
     seerrApiKey: typeof raw.seerrApiKey === "string" ? raw.seerrApiKey : ""
   };
 }
+function mirrorSettings(local, settings) {
+  const cached = { ...local, ...settings, followToken: "" };
+  delete cached.tcsFollowToken;
+  return chrome.storage.local.set({ [STORAGE_KEY]: cached });
+}
 async function settingsSummary() {
   const local = await loadLocalConfig();
   const settings = normalizeStored(local);
@@ -150,11 +155,11 @@ async function settingsSummary() {
     baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
     token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
+  await mirrorSettings(local, settings);
   return {
-    tcsFollowBaseUrl: settings.tcsFollowBaseUrl,
-    tcsFollowConfigured: Boolean(settings.tcsFollowBaseUrl && settings.tcsFollowToken),
-    tcsFollowCollaborator: settings.tcsFollowCollaborator,
+    followBaseUrl: settings.followBaseUrl,
+    followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
+    followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,
     configFileLinked: Boolean(await new ConfigFileRepository().load()),
     taskflowBaseUrl: settings.taskflowBaseUrl,

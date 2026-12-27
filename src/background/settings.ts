@@ -1,11 +1,11 @@
 import { normalizeTaskFlowBaseUrl } from '../domain/taskflow-url';
-import { normalizeTcsFollowBaseUrl } from '../domain/tcs-follow-url';
+import { normalizeFollowBaseUrl } from '../domain/follow-url';
 import { ConfigFileRepository, parseLocalConfig } from './config-file';
 
 export interface StoredSettings {
-  tcsFollowBaseUrl: string;
-  tcsFollowToken: string;
-  tcsFollowCollaborator: string;
+  followBaseUrl: string;
+  followToken: string;
+  followCollaborator: string;
   protectedExecution: boolean;
   taskflowBaseUrl: string;
   taskflowToken: string;
@@ -21,9 +21,9 @@ export interface StoredSettings {
 }
 
 export interface SettingsSummary {
-  tcsFollowBaseUrl: string;
-  tcsFollowConfigured: boolean;
-  tcsFollowCollaborator: string;
+  followBaseUrl: string;
+  followConfigured: boolean;
+  followCollaborator: string;
   protectedExecution: boolean;
   configFileLinked: boolean;
   taskflowBaseUrl: string;
@@ -57,9 +57,9 @@ const STORAGE_KEY = 'jspider.settings';
 const DEFAULT_BASE_URL = 'https://taskflow.redprimrose.mov';
 const LOCAL_CONFIG_FILE = 'config.local.json';
 const SETTINGS_KEYS = [
-  'tcsFollowBaseUrl',
-  'tcsFollowToken',
-  'tcsFollowCollaborator',
+  'followBaseUrl',
+  'followToken',
+  'followCollaborator',
   'protectedExecution',
   'taskflowBaseUrl',
   'taskflowToken',
@@ -110,16 +110,16 @@ function normalizeStoredBaseUrl(value: unknown): string {
 
 function normalizeStored(value: unknown): StoredSettings {
   const raw = isRecord(value) ? value : {};
-  let tcsFollowBaseUrl = '';
-  if (typeof raw.tcsFollowBaseUrl === 'string' && raw.tcsFollowBaseUrl.trim()) {
-    try { tcsFollowBaseUrl = normalizeTcsFollowBaseUrl(raw.tcsFollowBaseUrl); }
+  let followBaseUrl = '';
+  if (typeof raw.followBaseUrl === 'string' && raw.followBaseUrl.trim()) {
+    try { followBaseUrl = normalizeFollowBaseUrl(raw.followBaseUrl); }
     catch { /* An invalid external setting disables Follow. */ }
   }
-  const collaborator = typeof raw.tcsFollowCollaborator === 'string' ? raw.tcsFollowCollaborator.trim() : '';
+  const collaborator = typeof raw.followCollaborator === 'string' ? raw.followCollaborator.trim() : '';
   return {
-    tcsFollowBaseUrl,
-    tcsFollowToken: tcsFollowBaseUrl && typeof raw.tcsFollowToken === 'string' ? raw.tcsFollowToken.trim() : '',
-    tcsFollowCollaborator: collaborator.length <= 256 ? collaborator : '',
+    followBaseUrl,
+    followToken: followBaseUrl && typeof raw.followToken === 'string' ? raw.followToken.trim() : '',
+    followCollaborator: collaborator.length <= 256 ? collaborator : '',
     protectedExecution: typeof raw.protectedExecution === 'boolean' ? raw.protectedExecution : true,
     taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
     taskflowToken: typeof raw.taskflowToken === 'string' ? raw.taskflowToken : '',
@@ -138,8 +138,14 @@ function normalizeStored(value: unknown): StoredSettings {
 export async function loadSettings(): Promise<StoredSettings> {
   const local = await loadLocalConfig();
   const settings = normalizeStored(selectSettings(local));
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: '' } });
+  await mirrorSettings(local, settings);
   return settings;
+}
+
+function mirrorSettings(local: Record<string, unknown>, settings: StoredSettings): Promise<void> {
+  const cached: Record<string, unknown> = { ...local, ...settings, followToken: '' };
+  delete cached.tcsFollowToken;
+  return chrome.storage.local.set({ [STORAGE_KEY]: cached });
 }
 
 export async function loadEmbySettings(): Promise<EmbySettings> {
@@ -157,11 +163,11 @@ export async function settingsSummary(): Promise<SettingsSummary> {
     baseUrl: typeof local.embyBaseUrl === 'string' ? local.embyBaseUrl.trim().replace(/\/$/, '') : '',
     token: typeof local.embyToken === 'string' ? local.embyToken.trim() : '',
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: '' } });
+  await mirrorSettings(local, settings);
   return {
-    tcsFollowBaseUrl: settings.tcsFollowBaseUrl,
-    tcsFollowConfigured: Boolean(settings.tcsFollowBaseUrl && settings.tcsFollowToken),
-    tcsFollowCollaborator: settings.tcsFollowCollaborator,
+    followBaseUrl: settings.followBaseUrl,
+    followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
+    followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,
     configFileLinked: Boolean(await new ConfigFileRepository().load()),
     taskflowBaseUrl: settings.taskflowBaseUrl,
@@ -193,17 +199,17 @@ async function saveSettingsFile(patch: Record<string, unknown>): Promise<Setting
   if (!handle) throw new Error('Collega config.local.json nelle impostazioni prima di salvare. Nessun valore è stato modificato.');
   const local = parseLocalConfig(await (await handle.getFile()).text());
   const current = normalizeStored(local);
-  const base = typeof patch.tcsFollowBaseUrl === 'string' ? patch.tcsFollowBaseUrl.trim() : current.tcsFollowBaseUrl;
-  const tcsFollowBaseUrl = base ? normalizeTcsFollowBaseUrl(base) : '';
-  const tcsFollowCollaborator = typeof patch.tcsFollowCollaborator === 'string'
-    ? patch.tcsFollowCollaborator.trim() : current.tcsFollowCollaborator;
-  if (tcsFollowCollaborator.length > 256) throw new Error('Il collaboratore TCS Follow supera i 256 caratteri.');
-  const token = typeof patch.tcsFollowToken === 'string' ? patch.tcsFollowToken.trim()
-    : tcsFollowBaseUrl === current.tcsFollowBaseUrl ? current.tcsFollowToken : '';
+  const base = typeof patch.followBaseUrl === 'string' ? patch.followBaseUrl.trim() : current.followBaseUrl;
+  const followBaseUrl = base ? normalizeFollowBaseUrl(base) : '';
+  const followCollaborator = typeof patch.followCollaborator === 'string'
+    ? patch.followCollaborator.trim() : current.followCollaborator;
+  if (followCollaborator.length > 256) throw new Error('Il collaboratore Follow supera i 256 caratteri.');
+  const token = typeof patch.followToken === 'string' ? patch.followToken.trim()
+    : followBaseUrl === current.followBaseUrl ? current.followToken : '';
   const next: StoredSettings = {
-    tcsFollowBaseUrl,
-    tcsFollowCollaborator,
-    tcsFollowToken: tcsFollowBaseUrl ? token : '',
+    followBaseUrl,
+    followCollaborator,
+    followToken: followBaseUrl ? token : '',
     protectedExecution: typeof patch.protectedExecution === 'boolean'
       ? patch.protectedExecution : current.protectedExecution,
     taskflowBaseUrl: typeof patch.taskflowBaseUrl === 'string' && patch.taskflowBaseUrl.trim()

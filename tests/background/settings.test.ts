@@ -86,26 +86,26 @@ describe('visible extension settings', () => {
     expect(JSON.stringify([settingsError, workflowError, log])).not.toMatch(/Bearer|fake-example/i);
   });
   it('saves normalized Follow settings and keeps the Bearer out of summaries and Chromium mirrors', async () => {
-    const saved = await updateSettings({ tcsFollowBaseUrl: ' https://TCS.example/ ',
-      tcsFollowToken: ' test-follow-token ', tcsFollowCollaborator: '  @operator  ' });
-    expect(await loadSettings()).toMatchObject({tcsFollowBaseUrl: 'https://tcs.example',
-      tcsFollowToken: 'test-follow-token', tcsFollowCollaborator: '@operator'});
-    expect(saved).toMatchObject({tcsFollowBaseUrl: 'https://tcs.example', tcsFollowConfigured: true,
-      tcsFollowCollaborator: '@operator'});
+    const saved = await updateSettings({ followBaseUrl: ' https://TCS.example/ ',
+      followToken: ' test-follow-token ', followCollaborator: '  @operator  ' });
+    expect(await loadSettings()).toMatchObject({followBaseUrl: 'https://tcs.example',
+      followToken: 'test-follow-token', followCollaborator: '@operator'});
+    expect(saved).toMatchObject({followBaseUrl: 'https://tcs.example', followConfigured: true,
+      followCollaborator: '@operator'});
     expect(JSON.stringify(saved)).not.toContain('test-follow-token');
     expect(JSON.stringify(storage)).not.toContain('test-follow-token');
-    await updateSettings({tcsFollowCollaborator: ''});
-    expect(localConfig).toMatchObject({tcsFollowToken: 'test-follow-token', tcsFollowCollaborator: ''});
-    await updateSettings({tcsFollowBaseUrl: 'https://different.example'});
-    expect(localConfig).toMatchObject({tcsFollowToken: ''});
+    await updateSettings({followCollaborator: ''});
+    expect(localConfig).toMatchObject({followToken: 'test-follow-token', followCollaborator: ''});
+    await updateSettings({followBaseUrl: 'https://different.example'});
+    expect(localConfig).toMatchObject({followToken: ''});
   });
 
   it('rejects invalid Follow settings before editing the file and disables invalid external settings', async () => {
-    await expect(updateSettings({tcsFollowBaseUrl: 'http://remote.example'})).rejects.toThrow('HTTPS');
-    await expect(updateSettings({tcsFollowCollaborator: 'x'.repeat(257)})).rejects.toThrow();
+    await expect(updateSettings({followBaseUrl: 'http://remote.example'})).rejects.toThrow('HTTPS');
+    await expect(updateSettings({followCollaborator: 'x'.repeat(257)})).rejects.toThrow();
     expect(localConfig).toEqual({});
-    localConfig = { tcsFollowBaseUrl: 'http://remote.example', tcsFollowToken: 'synthetic-key' };
-    expect(await settingsSummary()).toMatchObject({ tcsFollowConfigured: false, tcsFollowBaseUrl: '' });
+    localConfig = { followBaseUrl: 'http://remote.example', followToken: 'synthetic-key' };
+    expect(await settingsSummary()).toMatchObject({ followConfigured: false, followBaseUrl: '' });
   });
   it('mirrors aMule from the file, saves UI edits and preserves password whitespace', async () => {
     localConfig = { amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password', custom: 'keep' };
@@ -230,7 +230,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
-      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
+      followBaseUrl: '', followToken: '', followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -265,7 +265,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
-      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
+      followBaseUrl: '', followToken: '', followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -280,7 +280,7 @@ describe('visible extension settings', () => {
       mdblistApiKey: 'local-mdblist',
     });
     expect(storage[STORAGE_KEY]).toEqual({
-      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
+      followBaseUrl: '', followToken: '', followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -329,7 +329,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(loadSettings()).resolves.toEqual({
-      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
+      followBaseUrl: '', followToken: '', followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -365,7 +365,7 @@ describe('visible extension settings', () => {
     };
 
     await expect(settingsSummary()).resolves.toEqual({
-      tcsFollowBaseUrl: '', tcsFollowConfigured: false, tcsFollowCollaborator: '',
+      followBaseUrl: '', followConfigured: false, followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -425,7 +425,7 @@ describe('visible extension settings', () => {
     });
 
     expect(storage[STORAGE_KEY]).toEqual({
-      tcsFollowBaseUrl: '', tcsFollowToken: '', tcsFollowCollaborator: '',
+      followBaseUrl: '', followToken: '', followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',
@@ -440,7 +440,7 @@ describe('visible extension settings', () => {
       mdblistApiKey: 'new-mdblist',
     });
     expect(result).toEqual({
-      tcsFollowBaseUrl: '', tcsFollowConfigured: false, tcsFollowCollaborator: '',
+      followBaseUrl: '', followConfigured: false, followCollaborator: '',
       protectedExecution: true,
       amuleBaseUrl: '',
       amulePassword: '',

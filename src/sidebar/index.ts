@@ -62,7 +62,7 @@ import {
   type SettingsFields,
 } from './settings-form';
 import type { SettingsSummary } from '../background/settings';
-import { tcsFollowOriginPattern } from '../domain/tcs-follow-url';
+import { followOriginPattern } from '../domain/follow-url';
 import { renderResolutionAmbiguity, renderTechnicalSummary } from './technical-summary';
 import { initializeFullWebUiToggle, type FullWebUiRuntime } from './full-webui';
 import {
@@ -145,6 +145,7 @@ type QuickResult = {
   startedWorkflow: { status?: string } | null;
   startError: { message?: string } | null;
   followRegistration?: { created: boolean };
+  followRegistrationError?: string;
 };
 const quickRetry = new QuickWorkflowRetry<QuickResult>(
   (request, failure) => executeWorkflow('taskflow.quickWorkflow', request, failure),
@@ -294,8 +295,8 @@ function status(message: string, error = false): void {
 
 function settingsFields(): SettingsFields {
   return {
-    tcsFollowBaseUrl: input('tcs-follow-url'),
-    tcsFollowCollaborator: input('tcs-follow-collaborator'),
+    followBaseUrl: input('tcs-follow-url'),
+    followCollaborator: input('tcs-follow-collaborator'),
     taskflowBaseUrl: input('taskflow-url'),
     taskflowToken: input('taskflow-token'),
     tmdbCredential: input('tmdb-token'),
@@ -335,7 +336,7 @@ function followAvailability(): FollowAvailability {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input('autodownload').checked,
-    tcsConfigured: settings?.tcsFollowConfigured === true,
+    followConfigured: settings?.followConfigured === true,
   });
 }
 
@@ -350,7 +351,7 @@ function currentFollowSignature(): string {
     hosts: selectedHosts(),
     createMode: createMode.selected,
     autodownload: input('autodownload').checked,
-    tcsConfigured: settings?.tcsFollowConfigured,
+    followConfigured: settings?.followConfigured,
     title: input('title').value,
   });
 }
@@ -385,11 +386,11 @@ function renderFollowSeasonState(): { blocking: boolean } {
   if (!availability.available) {
     text = availability.reason; blocking = checkbox.checked; tone = 'error';
   } else if (checkbox.checked && followPreparationPending) {
-    text = 'Verifica provenienza TCS Follow…'; blocking = true; tone = 'active';
+    text = 'Verifica provenienza Follow…'; blocking = true; tone = 'active';
   } else if (checkbox.checked && followPreparationError) {
     text = followPreparationError; blocking = true; tone = 'error';
   } else if (checkbox.checked && !followPreparation) {
-    text = 'Provenienza TCS Follow da verificare.'; blocking = true;
+    text = 'Provenienza Follow da verificare.'; blocking = true;
   } else if (checkbox.checked) {
     text = `Follow remoto S${availability.season} pronto: il primo run invierà tutti i link selezionati.`;
     tone = 'active';
@@ -421,8 +422,8 @@ async function followSourceSelections(variants: ReleaseVariant[]): Promise<Follo
   return variants.map(variant => {
     const resolution = variant.technical.resolution;
     if (resolution !== 1080 && resolution !== 2160) throw new Error('Qualità Follow non valida.');
+    const articleUrl = variant.articleUrl ?? snapshot!.sourceUrl;
     const deliveryPath = resolvedPaths[variant.key] ?? (() => {
-      const articleUrl = snapshot!.sourceUrl;
       const lficrypt = variant.collectors?.map(normalizeLfiCryptUrl)
         .find((url): url is string => url !== null);
       if (lficrypt) return {type:'lficrypt' as const,entryUrl:lficrypt,lastUnlockedUrl:lficrypt};
@@ -432,7 +433,7 @@ async function followSourceSelections(variants: ReleaseVariant[]): Promise<Follo
       return {type:'direct' as const,entryUrl:articleUrl,lastUnlockedUrl:articleUrl};
     })();
     return {
-      key:variant.key,siteId:snapshot!.siteId,articleUrl:snapshot!.sourceUrl,
+      key:variant.key,siteId:snapshot!.siteId,articleUrl,
       sourceVariantKey:variant.key,quality:`${resolution}p` as '1080p'|'2160p',deliveryPath,
     };
   });
@@ -450,7 +451,7 @@ async function refreshFollowPreparation(): Promise<RemoteFollowPreparation | nul
   renderCreateState();
   try {
     const validatedMetadata=metadata?.mode==='validated'?metadata:null;
-    if (!validatedMetadata) throw new Error('Metadati TCS Follow non disponibili.');
+    if (!validatedMetadata) throw new Error('Metadati Follow non disponibili.');
     const variants=selectedVariants();
     const candidate=candidates.find(item=>item.id===validatedMetadata.id);
     const result=await buildRemoteFollowPreparation({
@@ -462,7 +463,7 @@ async function refreshFollowPreparation(): Promise<RemoteFollowPreparation | nul
     if(revision!==followPreparationRevision)return null;
     followPreparation=result;return result;
   } catch(reason) {
-    if(revision===followPreparationRevision)followPreparationError=reason instanceof Error?reason.message:'Preparazione TCS Follow non riuscita.';
+    if(revision===followPreparationRevision)followPreparationError=reason instanceof Error?reason.message:'Preparazione Follow non riuscita.';
     throw reason;
   } finally {
     if(revision===followPreparationRevision)followPreparationPending=false;
@@ -807,12 +808,12 @@ function settingsFeedback(message: string, error = false): void {
 function applySettingsSummary(summary: SettingsSummary): void {
   fillSettingsFields({
     ...summary,
-    tcsFollowBaseUrl: summary.tcsFollowBaseUrl ?? '',
-    tcsFollowCollaborator: summary.tcsFollowCollaborator ?? '',
+    followBaseUrl: summary.followBaseUrl ?? '',
+    followCollaborator: summary.followCollaborator ?? '',
   }, settingsFields());
   const followToken = input('tcs-follow-token');
   followToken.value = '';
-  followToken.placeholder = summary.tcsFollowConfigured ? 'Token salvato · digita per sostituire' : '';
+  followToken.placeholder = summary.followConfigured ? 'Token salvato · digita per sostituire' : '';
   settings = summary;
   input('protected-execution').checked = settings.protectedExecution;
   input('emby-url').value = settings.embyBaseUrl;
@@ -972,16 +973,16 @@ element<HTMLFormElement>('settings-form').addEventListener('submit', event => {
     const originPattern = `${url.protocol}//${url.hostname}/*`;
     const origins = visibleSettings.taskflowToken.trim() ? [originPattern] : [];
     const followToken = input('tcs-follow-token').value.trim();
-    const followUrl = visibleSettings.tcsFollowBaseUrl.trim();
-    const followUrlChanged = followUrl !== (settings?.tcsFollowBaseUrl ?? '').trim();
-    if (followUrl && (followToken || (followUrlChanged && settings?.tcsFollowConfigured))) {
-      origins.push(tcsFollowOriginPattern(followUrl));
+    const followUrl = visibleSettings.followBaseUrl.trim();
+    const followUrlChanged = followUrl !== (settings?.followBaseUrl ?? '').trim();
+    if (followUrl && (followToken || (followUrlChanged && settings?.followConfigured))) {
+      origins.push(followOriginPattern(followUrl));
     }
     if (origins.length && !await chrome.permissions.request({origins: [...new Set(origins)]})) {
       throw new Error('Permesso di collegamento al servizio non concesso.');
     }
     const patch: Record<string, unknown> = {
-      ...(followToken ? {tcsFollowToken: followToken} : {}),
+      ...(followToken ? {followToken: followToken} : {}),
       ...visibleSettings, taskflowBaseUrl: baseUrl,
       protectedExecution: input('protected-execution').checked,
       embyBaseUrl: input('emby-url').value,
@@ -1013,6 +1014,8 @@ function reportQuickResult(result: QuickResult): void {
   if (!result.createdWorkflow) throw new Error('TaskFlow non ha restituito il workflow creato.');
   if (result.startError) {
     status(`Workflow ${result.createdWorkflow.id} creato, ma Start non riuscito: ${result.startError.message ?? 'errore'}. Aprilo nella WebUI e intervieni manualmente.`, true);
+  } else if (result.followRegistrationError) {
+    status(`Workflow ${result.createdWorkflow.id} avviato. Registrazione Follow non confermata: ${result.followRegistrationError}`, true);
   } else {
     status(`Workflow ${result.createdWorkflow.id} creato e avviato · stato ${result.startedWorkflow?.status ?? 'accettato'}${result.followRegistration ? ' · Follow registrato' : ''}.`);
   }
@@ -1035,15 +1038,15 @@ element('quick-workflow').addEventListener('click', () => {
     const hosts = selectedHosts();
     let remoteFollow: RemoteFollowPreparation | undefined;
     if (input('follow-season').checked) {
-      if (!settings?.tcsFollowConfigured || !settings.tcsFollowBaseUrl) {
-        throw new Error('Configura TCS Follow prima di seguire la stagione.');
+      if (!settings?.followConfigured || !settings.followBaseUrl) {
+        throw new Error('Configura Follow prima di seguire la stagione.');
       }
-      const origin = tcsFollowOriginPattern(settings.tcsFollowBaseUrl);
+      const origin = followOriginPattern(settings.followBaseUrl);
       if (!await chrome.permissions.request({origins: [origin]})) {
-        throw new Error('Permesso di collegamento a TCS Follow non concesso.');
+        throw new Error('Permesso di collegamento a Follow non concesso.');
       }
       const prepared = await refreshFollowPreparation();
-      if (!prepared) throw new Error('La provenienza TCS Follow è cambiata: riprova Quick Workflow.');
+      if (!prepared) throw new Error('La provenienza Follow è cambiata: riprova Quick Workflow.');
       remoteFollow = prepared;
     }
     const preset = autodownload

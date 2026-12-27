@@ -285,11 +285,11 @@ Follow remoto può includere anche il contesto della serie, ma resta soltanto un
 storico diagnostico. JSpider non legge mai i log locali per decidere un run
 Follow successivo o sottrarre i link già consumati.
 
-Lo stato autorevole è in TCS: `follow_runs` vincola le sorgenti selezionate e
+Lo stato autorevole è in Follow: `follow_runs` vincola le sorgenti selezionate e
 conserva l’unione di tutti gli URL RAR/REV consumati. **Svuota**, la cancellazione
 dei file storici o la revoca del permesso alla cartella log non azzerano la
 catena remota e non rendono nuovamente disponibile un link già consumato. Usa la
-WebUI TCS per controllare, sospendere o rimuovere la catena.
+WebUI Follow per controllare, sospendere o rimuovere la catena.
 
 [Schema del log Segui, episodi e prova operatore](follow-log.it.md) · [JSON completo di esempio](follow-log.example.json).
 
@@ -350,9 +350,9 @@ Gli stessi flag sono disponibili nello spoiler **Siti** della Ricerca globale, p
 ### Confrontare prima di creare il workflow
 Nella fase 2, **Confronta con altri siti** conserva le versioni spuntate come riferimento e cerca alternative per le stesse stagioni e risoluzioni. Autorizza solo i ringraziamenti necessari ai MediaInfo degli articoli corrispondenti, con eventuali crediti del sito. Valuta il riepilogo aggiornato, usa **Usa miglioramenti** oppure modifica i flag e premi **Importa nella raccolta**. Completa il workflow nella pagina JSpider della medesima scheda. Il confronto non avvia download o workflow. [Regole, limiti e interruzione](global-search.it.md#confrontare-le-versioni-della-sidebar).
 
-## Follow remoto TCS
+## Follow remoto
 
-**Segui stagione** è disponibile con TCS Follow configurato e Autodownload
+**Segui stagione** è disponibile con Follow configurato e Autodownload
 attivo. La cartella log locale è uno storico diagnostico facoltativo e non può
 bloccare la registrazione remota. Follow funziona sia dall'articolo sia dalla
 Ricerca globale; in quest'ultima ogni qualità conserva il proprio articolo, la
@@ -360,18 +360,15 @@ propria versione e la propria landing.
 
 1. Seleziona una release 1080p oppure una coppia 2160p + 1080p. Le due qualità
    devono avere nomi package distinti.
-2. Risolvi Keeplinks o Filecrypt una sola volta per versione. JSpider include
+2. Risolvi un contenitore supportato per versione. JSpider include
    nel documento di registrazione la landing risolta e riusabile; per i siti
    direct articolo e landing coincidono.
 3. Avvia il Quick Workflow. JSpider esegue Submission, Create e Start.
-4. Soltanto dopo lo Start confermato JSpider registra la catena in TCS. Da quel
-   momento i run successivi sono interamente remoti: TCS rilegge le landing,
+4. Soltanto dopo lo Start confermato JSpider registra la catena in Follow. Da quel
+   momento i run successivi sono interamente remoti: Follow rilegge le landing,
    sottrae tutti gli URL RAR/REV già consumati e crea un solo workflow combinato
    con i package delle qualità selezionate.
 
-In caso di errore JSpider o TCS mostrano fase e dettaglio del fallimento. Nessuna
-azione Follow viene ripetuta automaticamente: verifica i sistemi e intervieni
-manualmente. La WebUI TCS può sospendere o riattivare
-la singola catena con **Follow automatico** senza cambiare **Notifica giornalmente**;
-**Rimuovi Follow** elimina invece la catena. Al season finale TCS attende che Emby
+In caso di errore JSpider o Follow mostrano fase e dettaglio del fallimento. Un timeout o errore transitorio ritenta una volta la sola registrazione. La WebUI Follow può sospendere o riattivare
+la singola catena con **Follow automatico**. **Rimuovi Follow** elimina la catena. Al season finale Follow attende che Emby
 confermi tutti gli episodi in entrambe le qualità selezionate prima del purge.

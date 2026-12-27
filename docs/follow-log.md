@@ -1,13 +1,11 @@
-# Remote TCS Follow
+# Remote Follow
 
 [Italiano](follow-log.it.md)
 
-Follow is remote-only. JSpider performs the first Quick Workflow with every link selected by the operator. After TaskFlow confirms Start, JSpider sends one JSON document to `POST /api/follow/follows`. It does not keep remote Follow state or resend that request automatically.
+JSpider performs the first Quick Workflow with the selected links. After a confirmed Start, it sends the document to the private `POST /api/follow/follows` endpoint. After a timeout or transient failure it retries registration once using the same root ID and request body.
 
 The document contains the TMDB show and season, selected qualities and hosts, one source and reusable landing per quality, the RAR links consumed by the first run, the root workflow ID and its start time. Supported quality sets are one 1080p release, or one 2160p plus one 1080p release. Global Search keeps each quality bound to its own article and source version.
 
-TCS owns every later run. It reads the saved landing, subtracts the union of RAR links already recorded in `follow_runs`, submits only the remaining links to JDownloader, then calls TaskFlow Create and Start and records the result. Italian availability, season-finale detection and Emby completion use the existing TCS logic.
+Follow handles later runs and keeps the authoritative state in its own database. JSpider includes `submittedEpisodes` when the submitted archive names identify every episode.
 
-There is no crash recovery, checkpoint, durable queue or automatic retry. If Submission, Create, Start or registration fails, the current error is shown to the operator. TCS records the failing phase and detail and sends one Telegram notification; an operator decides what to do next.
-
-The ordinary Quick Workflow JSON remains diagnostic history only. TCS database state is authoritative for remote Follow.
+The Quick Workflow JSON is diagnostic history. On `409 registration_conflict`, check the root workflow in Follow and compare the registration data.

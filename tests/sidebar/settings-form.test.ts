@@ -26,8 +26,8 @@ function fields(): SettingsFields {
   return {
     taskflowBaseUrl: document.querySelector<HTMLInputElement>('#url')!,
     taskflowToken: document.querySelector<HTMLInputElement>('#taskflow')!,
-    tcsFollowBaseUrl: document.querySelector<HTMLInputElement>('#follow-url')!,
-    tcsFollowCollaborator: document.querySelector<HTMLInputElement>('#collaborator')!,
+    followBaseUrl: document.querySelector<HTMLInputElement>('#follow-url')!,
+    followCollaborator: document.querySelector<HTMLInputElement>('#collaborator')!,
     tmdbCredential: document.querySelector<HTMLInputElement>('#tmdb')!,
     omdbApiKey: document.querySelector<HTMLInputElement>('#omdb')!,
     mdblistApiKey: document.querySelector<HTMLInputElement>('#mdblist')!,
@@ -66,8 +66,8 @@ describe('visible settings form', () => {
     fillSettingsFields({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
-      tcsFollowBaseUrl: 'https://tcs.example',
-      tcsFollowCollaborator: '@test',
+      followBaseUrl: 'https://tcs.example',
+      followCollaborator: '@test',
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
@@ -82,8 +82,8 @@ describe('visible settings form', () => {
     expect(readSettingsFields(view)).toEqual({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: 'taskflow-secret',
-      tcsFollowBaseUrl: 'https://tcs.example',
-      tcsFollowCollaborator: '@test',
+      followBaseUrl: 'https://tcs.example',
+      followCollaborator: '@test',
       tmdbCredential: 'tmdb-secret',
       omdbApiKey: 'omdb-secret',
       mdblistApiKey: 'mdblist-secret',
@@ -107,8 +107,8 @@ describe('visible settings form', () => {
     expect(readSettingsFields(view)).toEqual({
       taskflowBaseUrl: 'https://taskflow.example',
       taskflowToken: '',
-      tcsFollowBaseUrl: '',
-      tcsFollowCollaborator: '',
+      followBaseUrl: '',
+      followCollaborator: '',
       tmdbCredential: '',
       omdbApiKey: '',
       mdblistApiKey: '',

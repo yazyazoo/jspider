@@ -63,6 +63,16 @@ export function submittedEpisodeNumbers(log: Pick<FollowRunLog, 'versions'>): nu
   return [...new Set(submittedEpisodes(log).map(item => item.episode))].sort((a,b) => a-b);
 }
 
+export function knownSubmittedEpisodeNumbers(log: Pick<FollowRunLog, 'versions'>): number[] | undefined {
+  for (const version of log.versions) {
+    if (version.unresolvedFiles.some(file => file.inCurrentSubmission && file.kind !== 'rev')
+      || version.groups.some(group => group.files.some(file => file.inCurrentSubmission && file.kind !== 'rev'
+        && (group.identifiedBy !== 'filename' || file.kind !== 'rar')))) return undefined;
+  }
+  const episodes = submittedEpisodeNumbers(log);
+  return episodes.length ? episodes : undefined;
+}
+
 export function createFollowRunLog(
   follow: FollowSeasonLogContext,
   input: {

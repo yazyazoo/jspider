@@ -43,9 +43,9 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
-| `tcsFollowBaseUrl` | HTTPS TCS origin hosting `/api/follow`, without the API suffix |
-| `tcsFollowToken` | Dedicated Bearer token for Follow registration; never written to logs |
-| `tcsFollowCollaborator` | TCS collaborator assigned to the show during initial registration |
+| `followBaseUrl` | Private Follow origin reachable from Brave over HTTPS or loopback HTTP, without the API suffix |
+| `followToken` | Dedicated Bearer token for Follow registration; never written to logs |
+| `followCollaborator` | Optional collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
 
 All settings fields, including Emby, the log path and protected execution, read
@@ -60,13 +60,20 @@ A failed file write never reports success or mirrors unsaved values to Chromium.
 Malformed JSON is reported instead of reverting to stale Chromium values. The
 browser may require authorization again after revocation or reinstallation.
 
-The current Follow mode is remote-only. Saving requests the TCS host permission
+Registration runs in Brave's service worker on the operator's computer.
+`http://127.0.0.1:3210` reaches Follow when the browser shares the service's
+loopback or an authorized forward listens on the local port. For other private
+routes, use their HTTPS origin. The public WebUI at `https://follow.redprimrose.mov`
+exposes the operator API and uses separate authentication.
+
+Saving requests the Follow host permission
 only when a new token is supplied or when the URL of an already valid Follow
 configuration changes. An unrelated settings save does not request the already
 configured origin again. **Follow season** requires Autodownload; the local log
 folder is optional diagnostic storage and cannot block remote registration.
-After a confirmed TaskFlow Start, JSpider sends one registration document to
-TCS and leaves every later run to TCS.
+After a confirmed TaskFlow Start, JSpider registers the first run with Follow.
+On a timeout or transient failure it retries registration once using the same
+document. Follow handles later runs.
 
 Emby lookup is read-only, uses the validated TMDB ID when available, and falls
 back to title/year only after the explicit fallback choice.
@@ -81,7 +88,7 @@ back to title/year only after the explicit fallback choice.
 - TaskFlow and Emby tokens are not placed in request URLs or rendered in the
   Emby status panel. MDBList requires its key in the query string; JSpider
   redacts it from network and HTTP error messages.
-- Use HTTPS endpoints for TaskFlow, TCS Follow and Emby so credentials are encrypted in
+- Use HTTPS endpoints for TaskFlow, Follow and Emby so credentials are encrypted in
   transit.
 
 Never replace placeholders in `config.example.json` with real credentials.

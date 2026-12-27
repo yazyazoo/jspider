@@ -45,9 +45,9 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `amulePassword` | Password aMule in chiaro; gli spazi nella password vengono conservati |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |
-| `tcsFollowBaseUrl` | Origine HTTPS TCS che ospita `/api/follow`, senza il suffisso API |
-| `tcsFollowToken` | Token Bearer dedicato alla registrazione Follow; mai scritto nei log |
-| `tcsFollowCollaborator` | Collaboratore TCS assegnato alla serie durante la prima registrazione |
+| `followBaseUrl` | Origine privata di Follow raggiungibile da Brave, HTTPS oppure HTTP su loopback, senza il suffisso API |
+| `followToken` | Token Bearer dedicato alla registrazione Follow; mai scritto nei log |
+| `followCollaborator` | Collaboratore facoltativo assegnato alla serie durante la prima registrazione |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
 
 I campi delle impostazioni, inclusi Emby, percorso log ed esecuzione protetta,
@@ -63,14 +63,19 @@ non viene mostrato un falso successo e Chromium non riceve i valori non salvati.
 Un JSON malformato viene segnalato; non viene sostituito con vecchi valori Chromium.
 Il browser può richiedere una nuova autorizzazione dopo una revoca o reinstallazione.
 
-La modalità Follow corrente è esclusivamente remota. Il salvataggio richiede il
-permesso host TCS soltanto quando viene fornito un nuovo token oppure quando cambia
+La registrazione parte dal service worker di Brave sul computer dell’operatore.
+`http://127.0.0.1:3210` raggiunge Follow quando il browser condivide il loopback
+del servizio o quando è attivo un inoltro privato autorizzato sulla porta locale.
+Per un altro percorso privato usa la relativa origine HTTPS. La WebUI pubblica
+`https://follow.redprimrose.mov` espone l’API operatore e richiede un accesso distinto.
+
+Il salvataggio richiede il permesso host Follow quando viene fornito un nuovo token oppure quando cambia
 l'URL di una configurazione Follow già valida. Un salvataggio non correlato non
 richiede di nuovo il permesso per l'origine già configurata. Per abilitare
 **Segui stagione** serve Autodownload; la cartella log locale è uno storico
 diagnostico facoltativo e non può bloccare la registrazione remota. Dopo uno
-Start TaskFlow confermato JSpider invia un solo documento di registrazione a
-TCS, che gestisce tutti i run successivi.
+Start TaskFlow confermato JSpider registra il primo run in Follow. In caso di timeout o errore
+transitorio ripete una volta la registrazione con lo stesso documento. Follow gestisce i run successivi.
 
 La ricerca Emby è in sola lettura, usa l’ID TMDB validato quando disponibile e
 passa a titolo/anno solo dopo la scelta esplicita del fallback.
@@ -85,7 +90,7 @@ passa a titolo/anno solo dopo la scelta esplicita del fallback.
 - I token TaskFlow ed Emby non vengono inseriti negli URL delle richieste né
   mostrati nel pannello di stato Emby. MDBList richiede la propria chiave nella
   query; JSpider la oscura nei messaggi di errore HTTP e di rete.
-- Usa endpoint HTTPS per TaskFlow, TCS Follow ed Emby, così le credenziali sono cifrate
+- Usa endpoint HTTPS per TaskFlow, Follow ed Emby, così le credenziali sono cifrate
   durante il transito.
 
 Non sostituire mai i segnaposto di `config.example.json` con credenziali reali.

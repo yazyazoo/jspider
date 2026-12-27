@@ -278,11 +278,11 @@ remote Follow log may also include the series context, but it is diagnostic
 history only. JSpider never reads local logs to decide a later Follow run or to
 subtract consumed links.
 
-TCS is authoritative: `follow_runs` binds the selected sources and stores the
+Follow is authoritative: `follow_runs` binds the selected sources and stores the
 union of every consumed RAR/REV URL. Clearing **Log JSON**, deleting historical
 files or revoking the local log-folder permission does not reset a remote chain
 and does not make an already consumed link new again. Inspect, pause or remove
-the chain from the TCS WebUI.
+the chain from the Follow WebUI.
 
 [Follow episode-log schema and operator trial](follow-log.md) · [Complete JSON example](follow-log.example.json).
 
@@ -341,27 +341,26 @@ The same checkboxes appear in Global Search’s **Siti** section for Card and Ta
 ### Compare before creating a workflow
 In phase 2, **Confronta con altri siti** keeps your checked versions as the reference and finds alternatives for the same seasons and resolutions. It authorizes only the site thanks required to reveal matching articles' MediaInfo, potentially using site credits. Review the refreshed summary, apply improvements or adjust checks, then import the collection and finish the normal manual workflow in the same tab. Comparison starts no downloads or workflows. [Rules and stopping](global-search.md#comparing-the-sidebar-selection).
 
-## Remote TCS Follow
+## Remote Follow
 
-**Follow season** is available when TCS Follow is configured and Autodownload is
+**Follow season** is available when Follow is configured and Autodownload is
 enabled. The local log folder is optional diagnostic storage and cannot block
 remote registration. Follow works from both an article and Global Search;
 Global Search keeps each quality bound to its own article, version and landing.
 
 1. Select one 1080p release, or one 2160p plus one 1080p release. The qualities
    must use distinct package names.
-2. Solve Keeplinks or Filecrypt once per version. JSpider includes the resolved
+2. Resolve a supported container per version. JSpider includes the resolved
    reusable landing in the registration document; article and landing are
    identical for direct sites.
 3. Start Quick Workflow. JSpider performs Submission, Create and Start.
-4. JSpider registers the chain with TCS only after Start is confirmed. Later runs
-   are entirely remote: TCS rereads the landings, subtracts every previously
+4. JSpider registers the chain with Follow only after Start is confirmed. Later runs
+   are entirely remote: Follow rereads the landings, subtracts every previously
    consumed RAR/REV URL, and creates one combined workflow containing the selected
    quality packages.
 
-On failure JSpider or TCS reports the failing phase and detail. No Follow action
-is retried automatically: inspect the systems and intervene manually. The TCS
+On failure JSpider or Follow reports the failing phase and detail. On a timeout or transient error, JSpider retries registration once. The Follow
 WebUI can pause or resume one chain with **Follow enabled**
-without changing **Notify daily**; **Remove Follow** deletes the chain. At the
-season finale TCS waits for Emby to confirm every episode in every selected quality
+or delete it with **Remove Follow**. At the
+season finale Follow waits for Emby to confirm every episode in every selected quality
 before purging the chain.

@@ -4086,6 +4086,13 @@ function submittedEpisodes(log) {
 function submittedEpisodeNumbers(log) {
   return [...new Set(submittedEpisodes(log).map((item2) => item2.episode))].sort((a, b) => a - b);
 }
+function knownSubmittedEpisodeNumbers(log) {
+  for (const version of log.versions) {
+    if (version.unresolvedFiles.some((file) => file.inCurrentSubmission && file.kind !== "rev") || version.groups.some((group) => group.files.some((file) => file.inCurrentSubmission && file.kind !== "rev" && (group.identifiedBy !== "filename" || file.kind !== "rar")))) return void 0;
+  }
+  const episodes = submittedEpisodeNumbers(log);
+  return episodes.length ? episodes : void 0;
+}
 function createFollowRunLog(follow, input) {
   const selection = input.selection;
   const sent = new Map(input.variants.map((variant) => [variant.key, variant]));
@@ -4553,8 +4560,8 @@ function normalizeTaskFlowBaseUrl(value) {
   return url.origin;
 }
 
-// src/domain/tcs-follow-url.ts
-function normalizeTcsFollowBaseUrl(value) {
+// src/domain/follow-url.ts
+function normalizeFollowBaseUrl(value) {
   const origin = value.trim();
   try {
     if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
@@ -4562,10 +4569,10 @@ function normalizeTcsFollowBaseUrl(value) {
     }
   } catch {
   }
-  throw new Error("L\u2019URL TCS Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
+  throw new Error("L\u2019URL Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
 }
-function tcsFollowOriginPattern(baseUrl) {
-  const { protocol, hostname } = new URL(normalizeTcsFollowBaseUrl(baseUrl));
+function followOriginPattern(baseUrl) {
+  const { protocol, hostname } = new URL(normalizeFollowBaseUrl(baseUrl));
   return `${protocol}//${hostname}/*`;
 }
 
@@ -4627,9 +4634,9 @@ var STORAGE_KEY = "jspider.settings";
 var DEFAULT_BASE_URL = "https://taskflow.redprimrose.mov";
 var LOCAL_CONFIG_FILE = "config.local.json";
 var SETTINGS_KEYS = [
-  "tcsFollowBaseUrl",
-  "tcsFollowToken",
-  "tcsFollowCollaborator",
+  "followBaseUrl",
+  "followToken",
+  "followCollaborator",
   "protectedExecution",
   "taskflowBaseUrl",
   "taskflowToken",
@@ -4677,18 +4684,18 @@ function normalizeStoredBaseUrl(value) {
 }
 function normalizeStored(value) {
   const raw = isRecord3(value) ? value : {};
-  let tcsFollowBaseUrl = "";
-  if (typeof raw.tcsFollowBaseUrl === "string" && raw.tcsFollowBaseUrl.trim()) {
+  let followBaseUrl = "";
+  if (typeof raw.followBaseUrl === "string" && raw.followBaseUrl.trim()) {
     try {
-      tcsFollowBaseUrl = normalizeTcsFollowBaseUrl(raw.tcsFollowBaseUrl);
+      followBaseUrl = normalizeFollowBaseUrl(raw.followBaseUrl);
     } catch {
     }
   }
-  const collaborator = typeof raw.tcsFollowCollaborator === "string" ? raw.tcsFollowCollaborator.trim() : "";
+  const collaborator = typeof raw.followCollaborator === "string" ? raw.followCollaborator.trim() : "";
   return {
-    tcsFollowBaseUrl,
-    tcsFollowToken: tcsFollowBaseUrl && typeof raw.tcsFollowToken === "string" ? raw.tcsFollowToken.trim() : "",
-    tcsFollowCollaborator: collaborator.length <= 256 ? collaborator : "",
+    followBaseUrl,
+    followToken: followBaseUrl && typeof raw.followToken === "string" ? raw.followToken.trim() : "",
+    followCollaborator: collaborator.length <= 256 ? collaborator : "",
     protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
     taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
     taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
@@ -4706,8 +4713,13 @@ function normalizeStored(value) {
 async function loadSettings() {
   const local = await loadLocalConfig();
   const settings = normalizeStored(selectSettings(local));
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
+  await mirrorSettings(local, settings);
   return settings;
+}
+function mirrorSettings(local, settings) {
+  const cached = { ...local, ...settings, followToken: "" };
+  delete cached.tcsFollowToken;
+  return chrome.storage.local.set({ [STORAGE_KEY]: cached });
 }
 async function loadEmbySettings() {
   const local = await loadLocalConfig();
@@ -4723,11 +4735,11 @@ async function settingsSummary() {
     baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
     token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...local, ...settings, tcsFollowToken: "" } });
+  await mirrorSettings(local, settings);
   return {
-    tcsFollowBaseUrl: settings.tcsFollowBaseUrl,
-    tcsFollowConfigured: Boolean(settings.tcsFollowBaseUrl && settings.tcsFollowToken),
-    tcsFollowCollaborator: settings.tcsFollowCollaborator,
+    followBaseUrl: settings.followBaseUrl,
+    followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
+    followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,
     configFileLinked: Boolean(await new ConfigFileRepository().load()),
     taskflowBaseUrl: settings.taskflowBaseUrl,
@@ -4757,15 +4769,15 @@ async function saveSettingsFile(patch) {
   if (!handle2) throw new Error("Collega config.local.json nelle impostazioni prima di salvare. Nessun valore \xE8 stato modificato.");
   const local = parseLocalConfig(await (await handle2.getFile()).text());
   const current = normalizeStored(local);
-  const base = typeof patch.tcsFollowBaseUrl === "string" ? patch.tcsFollowBaseUrl.trim() : current.tcsFollowBaseUrl;
-  const tcsFollowBaseUrl = base ? normalizeTcsFollowBaseUrl(base) : "";
-  const tcsFollowCollaborator = typeof patch.tcsFollowCollaborator === "string" ? patch.tcsFollowCollaborator.trim() : current.tcsFollowCollaborator;
-  if (tcsFollowCollaborator.length > 256) throw new Error("Il collaboratore TCS Follow supera i 256 caratteri.");
-  const token = typeof patch.tcsFollowToken === "string" ? patch.tcsFollowToken.trim() : tcsFollowBaseUrl === current.tcsFollowBaseUrl ? current.tcsFollowToken : "";
+  const base = typeof patch.followBaseUrl === "string" ? patch.followBaseUrl.trim() : current.followBaseUrl;
+  const followBaseUrl = base ? normalizeFollowBaseUrl(base) : "";
+  const followCollaborator = typeof patch.followCollaborator === "string" ? patch.followCollaborator.trim() : current.followCollaborator;
+  if (followCollaborator.length > 256) throw new Error("Il collaboratore Follow supera i 256 caratteri.");
+  const token = typeof patch.followToken === "string" ? patch.followToken.trim() : followBaseUrl === current.followBaseUrl ? current.followToken : "";
   const next = {
-    tcsFollowBaseUrl,
-    tcsFollowCollaborator,
-    tcsFollowToken: tcsFollowBaseUrl ? token : "",
+    followBaseUrl,
+    followCollaborator,
+    followToken: followBaseUrl ? token : "",
     protectedExecution: typeof patch.protectedExecution === "boolean" ? patch.protectedExecution : current.protectedExecution,
     taskflowBaseUrl: typeof patch.taskflowBaseUrl === "string" && patch.taskflowBaseUrl.trim() ? normalizeTaskFlowBaseUrl(patch.taskflowBaseUrl.trim()) : current.taskflowBaseUrl,
     taskflowToken: typeof patch.taskflowToken === "string" ? patch.taskflowToken.trim() : current.taskflowToken,
@@ -5243,11 +5255,11 @@ var TaskFlowClient = class {
   }
 };
 
-// src/background/tcs-follow-client.ts
+// src/background/follow-client.ts
 var BYTE_LIMIT = 256 * 1024;
-var TcsFollowError = class extends Error {
+var FollowRegistrationError = class extends Error {
   constructor(code, status, detail) {
-    super(status === void 0 ? `TCS Follow: ${code}${detail ? ` \u2014 ${detail}` : ""}` : `TCS Follow HTTP ${status}: ${code}${detail ? ` \u2014 ${detail}` : ""}`);
+    super(status === void 0 ? `Follow: ${code}${detail ? ` \u2014 ${detail}` : ""}` : `Follow HTTP ${status}: ${code}${detail ? ` \u2014 ${detail}` : ""}`);
     this.code = code;
     this.status = status;
     this.detail = detail;
@@ -5261,7 +5273,7 @@ function isRecord5(value) {
 }
 async function boundedBody(response) {
   if (Number(response.headers.get("content-length")) > BYTE_LIMIT) {
-    throw new TcsFollowError("response_too_large", response.status);
+    throw new FollowRegistrationError("response_too_large", response.status);
   }
   const reader = response.body?.getReader();
   if (!reader) return "";
@@ -5273,48 +5285,59 @@ async function boundedBody(response) {
       const { value, done } = await reader.read();
       if (done) return text + decoder.decode();
       bytes2 += value.byteLength;
-      if (bytes2 > BYTE_LIMIT) throw new TcsFollowError("response_too_large", response.status);
+      if (bytes2 > BYTE_LIMIT) throw new FollowRegistrationError("response_too_large", response.status);
       text += decoder.decode(value, { stream: true });
     }
   } finally {
     reader.releaseLock();
   }
 }
-function responseError(status, body) {
-  const code = isRecord5(body) && typeof body.error === "string" ? body.error : status >= 500 ? "unavailable" : "unexpected_status";
-  const detail = isRecord5(body) && typeof body.detail === "string" ? body.detail : void 0;
-  return new TcsFollowError(code, status, detail);
+function responseError(status, body, redact) {
+  if (status === 409) return new FollowRegistrationError("registration_conflict", status);
+  const code = isRecord5(body) && typeof body.error === "string" ? redact(body.error) : status >= 500 ? "unavailable" : "unexpected_status";
+  const detail = isRecord5(body) && typeof body.detail === "string" ? redact(body.detail) : void 0;
+  return new FollowRegistrationError(code, status, detail);
 }
-var TcsFollowClient = class {
+var FollowClient = class {
   #baseUrl;
   #token;
   #fetch;
   constructor(baseUrl, token, fetcher = (request2) => fetch(request2)) {
-    this.#baseUrl = normalizeTcsFollowBaseUrl(baseUrl);
+    this.#baseUrl = normalizeFollowBaseUrl(baseUrl);
     this.#token = token.trim();
-    if (!this.#token) throw new TcsFollowError("missing_token");
+    if (!this.#token) throw new FollowRegistrationError("missing_token");
     this.#fetch = fetcher;
   }
   async register(document2) {
     if (!isRecord5(document2) || document2.schemaVersion !== 1 || typeof document2.rootWorkflowId !== "string" || !document2.rootWorkflowId.trim()) {
-      throw new TcsFollowError("invalid_request");
+      throw new FollowRegistrationError("invalid_request");
     }
+    const rootWorkflowId = document2.rootWorkflowId;
     let payload;
     try {
       payload = JSON.stringify(document2);
     } catch {
-      throw new TcsFollowError("invalid_request");
+      throw new FollowRegistrationError("invalid_request");
     }
     if (new TextEncoder().encode(payload).byteLength > BYTE_LIMIT) {
-      throw new TcsFollowError("payload_too_large");
+      throw new FollowRegistrationError("payload_too_large");
     }
     let granted;
     try {
-      granted = await chrome.permissions.contains({ origins: [tcsFollowOriginPattern(this.#baseUrl)] });
+      granted = await chrome.permissions.contains({ origins: [followOriginPattern(this.#baseUrl)] });
     } catch {
-      throw new TcsFollowError("permission_denied");
+      throw new FollowRegistrationError("permission_denied");
     }
-    if (!granted) throw new TcsFollowError("permission_denied");
+    if (!granted) throw new FollowRegistrationError("permission_denied");
+    try {
+      return await this.#post(rootWorkflowId, payload);
+    } catch (reason) {
+      if (!(reason instanceof FollowRegistrationError) || !(reason.code === "timeout" || reason.code === "network_error" || [408, 500, 502, 503, 504].includes(reason.status ?? 0))) throw reason;
+      return this.#post(rootWorkflowId, payload);
+    }
+  }
+  async #post(rootWorkflowId, payload) {
+    const redact = (value) => value.replaceAll(this.#token, "[redacted]");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 1e4);
     try {
@@ -5337,21 +5360,21 @@ var TcsFollowClient = class {
         body = JSON.parse(text);
       } catch {
       }
-      if (response.status !== 200 && response.status !== 201) throw responseError(response.status, body);
-      if (!isRecord5(body) || body.rootWorkflowId !== document2.rootWorkflowId || body.created !== (response.status === 201) || typeof body.followEnabled !== "boolean" || typeof body.status !== "string" || !("lastError" in body)) {
-        throw new TcsFollowError("invalid_response", response.status);
+      if (response.status !== 200 && response.status !== 201) throw responseError(response.status, body, redact);
+      if (!isRecord5(body) || body.rootWorkflowId !== rootWorkflowId || body.created !== (response.status === 201) || typeof body.followEnabled !== "boolean" || typeof body.status !== "string" || !("lastError" in body)) {
+        throw new FollowRegistrationError("invalid_response", response.status);
       }
       return {
         rootWorkflowId: body.rootWorkflowId,
         created: body.created,
         followEnabled: body.followEnabled,
-        status: body.status,
-        lastError: body.lastError
+        status: redact(body.status),
+        lastError: isRecord5(body.lastError) && typeof body.lastError.phase === "string" && typeof body.lastError.detail === "string" ? { phase: redact(body.lastError.phase), detail: redact(body.lastError.detail) } : null
       };
     } catch (reason) {
-      if (controller.signal.aborted) throw new TcsFollowError("timeout");
-      if (reason instanceof TcsFollowError) throw reason;
-      throw new TcsFollowError("network_error");
+      if (controller.signal.aborted) throw new FollowRegistrationError("timeout");
+      if (reason instanceof FollowRegistrationError) throw reason;
+      throw new FollowRegistrationError("network_error");
     } finally {
       clearTimeout(timeout);
       controller.abort();
@@ -5377,6 +5400,9 @@ function buildTcsFollowRegistration({
   collaborator
 }) {
   const rootWorkflowId = required(workflowId, "Workflow Follow");
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(rootWorkflowId) || rootWorkflowId === "." || rootWorkflowId === "..") {
+    throw new Error("ID del workflow Follow non valido.");
+  }
   if (!Number.isFinite(Date.parse(startedAt))) throw new Error("Timestamp Start Follow non valido.");
   if (!Number.isSafeInteger(draft.show.year) || draft.show.year < 1900 || draft.show.year > 2100) {
     throw new Error("Anno Follow non valido.");
@@ -5407,7 +5433,7 @@ function buildTcsFollowRegistration({
     year: draft.show.year,
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
-    ...draft.submittedEpisodes ? { submittedEpisodes: [...draft.submittedEpisodes] } : {},
+    ...draft.submittedEpisodes?.length ? { submittedEpisodes: [...draft.submittedEpisodes] } : {},
     selectedQualities: versions.map((version) => version.quality),
     hosts: [...draft.selection.hosts],
     versions,
@@ -6389,10 +6415,10 @@ var QuickWorkflowLogStore = class {
     await this.operations;
     const document2 = this.runs.get(runId);
     if (!document2) throw new Error("Log Quick Workflow non trovato.");
-    if (!this.history) throw new Error("Configura la cartella log per usare TCS Follow.");
+    if (!this.history) throw new Error("Configura la cartella log per usare Follow.");
     const persisted = await this.history.write(document2);
     if (persisted !== true) {
-      throw new Error("Persistenza del log TCS Follow non riuscita.");
+      throw new Error("Persistenza del log Follow non riuscita.");
     }
     return document2;
   }
@@ -6501,11 +6527,11 @@ function isRecord8(value) {
 function requireRemoteFollow(value, sourceUrl2, variants, hosts) {
   if (value === void 0) return void 0;
   if (!isRecord8(value) || !Array.isArray(variants) || !Array.isArray(hosts)) {
-    throw new Error("Dati TCS Follow remoto non validi.");
+    throw new Error("Dati Follow remoto non validi.");
   }
   const selectedHosts = normalizeFollowHosts(hosts);
   if (!selectedHosts.length || selectedHosts.length !== hosts.length) {
-    throw new Error("Host TCS Follow remoto non validi.");
+    throw new Error("Host Follow remoto non validi.");
   }
   const submission = buildSubmissionBatch(variants, selectedHosts, true);
   const draft = {
@@ -6519,19 +6545,19 @@ function requireRemoteFollow(value, sourceUrl2, variants, hosts) {
     workflowId: "pending-workflow",
     startedAt: (/* @__PURE__ */ new Date()).toISOString()
   });
-  if (draft.show.season <= 0) throw new Error("TCS Follow remoto esclude gli speciali.");
+  if (draft.show.season <= 0) throw new Error("Follow remoto esclude gli speciali.");
   const selectionHosts = normalizeFollowHosts(draft.selection.hosts);
   if (selectionHosts.length !== selectedHosts.length || selectionHosts.some((host, index) => host !== selectedHosts[index])) {
-    throw new Error("Gli host TCS Follow non corrispondono al Quick Workflow.");
+    throw new Error("Gli host Follow non corrispondono al Quick Workflow.");
   }
   const packages = new Map(variants.map((variant) => [variant.key, variant.packageName.trim()]));
-  if (draft.selection.versions.length !== packages.size || draft.selection.versions.some((version) => packages.get(version.key) !== version.packageName)) {
-    throw new Error("Le versioni TCS Follow non corrispondono al Quick Workflow.");
+  if (draft.selection.versions.length !== packages.size || new Set(packages.values()).size !== packages.size || draft.selection.versions.some((version) => packages.get(version.key) !== version.packageName)) {
+    throw new Error("Le versioni Follow non corrispondono al Quick Workflow.");
   }
   const qualities = new Set(draft.selection.versions.map((version) => version.quality));
   const sourceVersions = new Set(draft.sources.flatMap((source) => source.versions.map((version) => `${source.sourceId}:${version.sourceVariantKey}`)));
   if (qualities.size !== draft.selection.versions.length || draft.selection.versions.some((version) => !sourceVersions.has(`${version.sourceId}:${version.sourceVariantKey}`)) || variants.some((variant) => variant.season !== draft.show.season)) {
-    throw new Error("Provenienza o qualit\xE0 TCS Follow non coerente.");
+    throw new Error("Provenienza o qualit\xE0 Follow non coerente.");
   }
   return {
     draft,
@@ -6681,7 +6707,7 @@ async function handle(message, sender) {
       const workflow = isRecord8(message.workflow) ? message.workflow : null;
       const metadata = workflow && isRecord8(workflow.metadata) ? workflow.metadata : null;
       if (message.autodownload !== true || !metadata || metadata.mode !== "validated" || metadata.mediaKind !== "tv" || metadata.id !== remoteFollow.draft.show.tmdbId) {
-        throw new Error("TCS Follow remoto richiede Autodownload e la serie TMDB validata.");
+        throw new Error("Follow remoto richiede Autodownload e la serie TMDB validata.");
       }
     }
     const follow = remoteFollow?.context;
@@ -6717,10 +6743,9 @@ async function handle(message, sender) {
     };
     let pipelineStarted = false;
     try {
-      if (remoteFollow) {
-        const episodes = followRun ? submittedEpisodeNumbers(followRun) : [];
-        if (!episodes.length) throw new Error("TCS Follow remoto richiede episodi identificabili.");
-        remoteFollow.draft.submittedEpisodes = episodes;
+      if (remoteFollow && followRun) {
+        const episodes = knownSubmittedEpisodeNumbers(followRun);
+        if (episodes) remoteFollow.draft.submittedEpisodes = episodes;
       }
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts) || typeof message.autodownload !== "boolean" || message.autodownload && (!message.workflow || typeof message.workflow !== "object")) {
         throw new Error("Dati Quick Workflow non validi.");
@@ -6731,6 +6756,7 @@ async function handle(message, sender) {
         );
       }
       const settings2 = await loadSettings();
+      const followClient = remoteFollow ? new FollowClient(settings2.followBaseUrl, settings2.followToken) : void 0;
       const taskflow2 = new TaskFlowClient(settings2.taskflowBaseUrl, settings2.taskflowToken);
       const integrationId = await taskflow2.discoverJDownloaderIntegration();
       pipelineStarted = true;
@@ -6749,28 +6775,30 @@ async function handle(message, sender) {
           workflow: message.workflow
         } : {}
       });
-      if (!remoteFollow || result2.startError || !result2.startedWorkflow) return result2;
+      if (!remoteFollow || !followClient || result2.startError || !result2.startedWorkflow) return result2;
       if (!result2.createdWorkflow || result2.startedWorkflow.id !== result2.createdWorkflow.id || !taskFlowWorkflowStarted(result2.startedWorkflow)) {
         throw new Error("TaskFlow non ha confermato lo Start del workflow creato.");
       }
-      const startedAt = typeof result2.startedWorkflow?.started_at === "string" ? result2.startedWorkflow.started_at : (/* @__PURE__ */ new Date()).toISOString();
-      const document2 = buildTcsFollowRegistration({
-        draft: remoteFollow.draft,
-        workflowId: result2.startedWorkflow.id,
-        startedAt,
-        collaborator: settings2.tcsFollowCollaborator
-      });
-      const followRegistration = await registerFollow(
-        document2,
-        new TcsFollowClient(settings2.tcsFollowBaseUrl, settings2.tcsFollowToken)
-      );
-      if (logRunId) {
-        try {
-          await quickWorkflowLog.recordFollowRegistration(logRunId, document2, followRegistration);
-        } catch {
+      const reportedStart = result2.startedWorkflow.started_at ?? result2.startedWorkflow.startedAt;
+      const startedAt = typeof reportedStart === "string" && Number.isFinite(Date.parse(reportedStart)) ? new Date(reportedStart).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+      try {
+        const document2 = buildTcsFollowRegistration({
+          draft: remoteFollow.draft,
+          workflowId: result2.startedWorkflow.id,
+          startedAt,
+          collaborator: settings2.followCollaborator
+        });
+        const followRegistration = await registerFollow(document2, followClient);
+        if (logRunId) {
+          try {
+            await quickWorkflowLog.recordFollowRegistration(logRunId, document2, followRegistration);
+          } catch {
+          }
         }
+        return { ...result2, followRegistration };
+      } catch (reason) {
+        return { ...result2, followRegistrationError: reason instanceof Error ? reason.message : "Registrazione Follow non riuscita." };
       }
-      return { ...result2, followRegistration };
     } catch (reason) {
       if (!pipelineStarted) {
         await appendLog({

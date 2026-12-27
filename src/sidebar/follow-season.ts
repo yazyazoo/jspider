@@ -13,7 +13,7 @@ export interface FollowAvailabilityInput {
   hosts: readonly ArchiveHost[];
   createMode: CreateMode;
   autodownload: boolean;
-  tcsConfigured: boolean;
+  followConfigured: boolean;
 }
 
 export type FollowAvailability = {
@@ -27,8 +27,8 @@ export type FollowAvailability = {
 export function resolveFollowSeasonAvailability(
   input: FollowAvailabilityInput,
 ): FollowAvailability {
-  if (!input.tcsConfigured) {
-    return { available: false, reason: 'Configura TCS Follow per seguire la stagione.' };
+  if (!input.followConfigured) {
+    return { available: false, reason: 'Configura Follow per seguire la stagione.' };
   }
   if (input.metadata?.mode !== 'validated' || input.metadata.mediaKind !== 'tv') {
     return { available: false, reason: 'Valida una serie con ID TMDB per usare Segui stagione.' };
@@ -38,7 +38,7 @@ export function resolveFollowSeasonAvailability(
     return { available: false, reason: 'Segui stagione richiede versioni di una sola stagione.' };
   }
   if (Number(seasons[0]) <= 0) {
-    return { available: false, reason: 'Gli speciali non sono supportati da TCS Follow.' };
+    return { available: false, reason: 'Gli speciali non sono supportati da Follow.' };
   }
   const qualities = input.variants.map(variant => variant.technical.resolution);
   const allowed = qualities.length === 1 && qualities[0] === 1080

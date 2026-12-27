@@ -175,75 +175,95 @@ describe('background Quick Workflow log actions', () => {
     });
   });
 
-  it('registers a remote Follow once after Start', async () => {
+  it.each(['created', 'retried', 'conflict'] as const)('handles a %s Follow registration after Start', async outcome => {
     const paths: string[] = [];
-    let followRegistration: Record<string, unknown> | undefined;
+    const registrations: string[] = [];
+    const workflowId = '0012345';
+    const submittedLinks = ['https://terabytez.org/a/show.S02E01.part1.rar'];
+    const input = remoteQuickWorkflowData();
+    if (outcome === 'retried') submittedLinks.push('https://terabytez.org/a/unknown.part1.rar');
+    (input.variants as Array<{ links: string[] }>)[0]!.links = submittedLinks;
     vi.mocked(fetch).mockImplementation(async request => {
       const outbound = request instanceof Request ? request : new Request(request);
       const url = new URL(outbound.url);
       paths.push(`${outbound.method} ${url.pathname}`);
       if (outbound.url === 'chrome-extension://jspider/config.local.json') return json({
         taskflowBaseUrl: 'https://taskflow.example', taskflowToken: 'task-token',
-        tcsFollowBaseUrl: 'https://tcs.example', tcsFollowToken: 'tcs-token',
-        tcsFollowCollaborator: '@tester',
+        followBaseUrl: 'https://follow-private.example', followToken: 'follow-token',
+        followCollaborator: '@tester',
+        tcsFollowBaseUrl: 'https://old-tcs.example', tcsFollowToken: 'old-token',
       });
       if (url.pathname.endsWith('/api/v1/integrations')) return json([{id:'jd',type:'jdownloader',enabled:true}]);
-      if (url.pathname.endsWith('/submission')) return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
-      if (url.pathname.endsWith('/api/v1/workflows')) return json({id:'workflow-1',status:'created'},201);
-      if (url.pathname.endsWith('/api/v1/workflows/workflow-1/start')) return json({id:'workflow-1',status:'waiting_packages',started_at:'2026-12-05T12:00:00.000Z'});
+      if (url.pathname.endsWith('/submission')) {
+        expect(await outbound.json()).toMatchObject({packages:[{links:submittedLinks}]});
+        return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
+      }
+      if (url.pathname.endsWith('/api/v1/workflows')) return json({id:workflowId,status:'created'},201);
+      if (url.pathname.endsWith(`/api/v1/workflows/${workflowId}/start`)) return json({id:workflowId,status:'waiting_packages',startedAt:'2026-12-05T12:00:00.000Z'});
       if (url.pathname.endsWith('/api/follow/follows')) {
-        followRegistration = await outbound.json() as Record<string, unknown>;
-        return json({rootWorkflowId:'workflow-1',created:true,followEnabled:true,status:'active',lastError:null},201);
+        expect(url.origin).toBe('https://follow-private.example');
+        expect(outbound.headers.get('authorization')).toBe('Bearer follow-token');
+        registrations.push(await outbound.text());
+        if (outcome === 'conflict') return json({error:'registration_conflict'},409);
+        if (outcome === 'retried' && registrations.length === 1) throw new TypeError('Network error');
+        const created = outcome === 'created';
+        return json({rootWorkflowId:workflowId,created,followEnabled:true,status:created?'waiting_emby':'active',lastError:null},created?201:200);
       }
       return json({},404);
     });
 
-    await expect(send('taskflow.quickWorkflow', remoteQuickWorkflowData())).resolves.toMatchObject({ok:true,data:{
-      startedWorkflow:{id:'workflow-1'},followRegistration:{created:true},
+    await expect(send('taskflow.quickWorkflow', input)).resolves.toMatchObject({ok:true,data:{
+      startedWorkflow:{id:workflowId},
+      ...(outcome === 'conflict' ? {followRegistrationError:expect.stringContaining('409: registration_conflict')}
+        : {followRegistration:{created:outcome === 'created'}}),
     }});
     expect(paths.filter(path=>path.endsWith('/submission'))).toHaveLength(1);
     expect(paths.filter(path=>path==='POST /api/v1/workflows')).toHaveLength(1);
     expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(1);
-    expect(paths.filter(path=>path.endsWith('/api/follow/follows'))).toHaveLength(1);
-    expect(followRegistration).toMatchObject({submittedEpisodes:[1]});
+    const registrationPath = 'POST /api/follow/follows';
+    expect(paths.indexOf(registrationPath)).toBeGreaterThan(paths.indexOf(`POST /api/v1/workflows/${workflowId}/start`));
+    expect(registrations).toHaveLength(outcome === 'retried' ? 2 : 1);
+    expect(new Set(registrations).size).toBe(1);
+    const followRegistration = JSON.parse(registrations[0]!);
+    expect(followRegistration).toMatchObject({schemaVersion:1,rootWorkflowId:workflowId,rarLinks:submittedLinks});
+    if (outcome === 'retried') expect(followRegistration).not.toHaveProperty('submittedEpisodes');
+    else expect(followRegistration).toMatchObject({submittedEpisodes:[1]});
+    expect(JSON.stringify(values)).not.toContain('follow-token');
+    expect(JSON.stringify(values)).not.toContain('old-token');
+    if (outcome === 'conflict') return;
     expect(values['jspider.quickWorkflowLog']).toMatchObject({
       workflowName: 'Show_S02',
       followRegistration: {
         request: {
-          rootWorkflowId: 'workflow-1', tmdbId: 12345, seasonNumber: 2,
-          submittedEpisodes: [1], selectedQualities: ['1080p'], hosts: ['terabytez.org'],
+          rootWorkflowId: workflowId, tmdbId: 12345, seasonNumber: 2, collaborator: '@tester',
+          selectedQualities: ['1080p'], hosts: ['terabytez.org'],
           versions: [{siteId: 'titanhd', sourceVariantKey: '1080p',
+            videoCodec: 'HEVC/H.265', packageName: 'Show S02 1080p',
             articleUrl: 'https://titanhd.space/catalogo/11218',
             landingUrl: 'https://titanhd.space/catalogo/11218',
             deliveryPath: {type: 'direct', entryUrl: 'https://titanhd.space/catalogo/11218',
               lastUnlockedUrl: 'https://titanhd.space/catalogo/11218'}}],
-          rarLinks: ['https://terabytez.org/a/show.S02E01.part1.rar'],
+          rarLinks: submittedLinks,
           startedAt: '2026-12-05T12:00:00.000Z',
         },
-        response: {rootWorkflowId: 'workflow-1', created: true,
-          followEnabled: true, status: 'active', lastError: null},
+        response: {rootWorkflowId: workflowId, created: outcome === 'created', followEnabled: true, lastError: null},
       },
     });
   });
 
-  it('surfaces a TCS registration error without retrying it', async () => {
+  it('never sends a registration using a legacy TCS configuration', async () => {
     const paths: string[] = [];
     vi.mocked(fetch).mockImplementation(async request => {
       const outbound=request instanceof Request?request:new Request(request);
       const url=new URL(outbound.url);paths.push(`${outbound.method} ${url.pathname}`);
-      if(outbound.url==='chrome-extension://jspider/config.local.json')return json({taskflowBaseUrl:'https://taskflow.example',taskflowToken:'task-token',tcsFollowBaseUrl:'https://tcs.example',tcsFollowToken:'tcs-token'});
-      if(url.pathname.endsWith('/api/v1/integrations'))return json([{id:'jd',type:'jdownloader',enabled:true}]);
-      if(url.pathname.endsWith('/submission'))return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
-      if(url.pathname.endsWith('/api/v1/workflows'))return json({id:'workflow-1',status:'created'},201);
-      if(url.pathname.endsWith('/start'))return json({id:'workflow-1',status:'waiting_packages',started_at:'2026-12-05T12:00:00.000Z'});
-      if(url.pathname.endsWith('/api/follow/follows'))return json({code:'invalid_follow',detail:'landing non valida'},400);
+      if(outbound.url==='chrome-extension://jspider/config.local.json')return json({taskflowBaseUrl:'https://taskflow.example',taskflowToken:'task-token',tcsFollowBaseUrl:'https://tcs.example',tcsFollowToken:'old-token'});
       return json({},404);
     });
 
     await expect(send('taskflow.quickWorkflow',remoteQuickWorkflowData())).resolves.toMatchObject({
-      ok:false,error:{message:expect.stringContaining('landing non valida')},
+      ok:false,error:{message:expect.stringContaining('URL Follow')},
     });
-    expect(paths.filter(path=>path.endsWith('/api/follow/follows'))).toHaveLength(1);
+    expect(paths).toEqual(['GET /config.local.json']);
   });
 
   it('loads episode one for a selected Emby season', async () => {
@@ -363,7 +383,7 @@ function remoteQuickWorkflowData(): Record<string, unknown> {
           lastUnlockedUrl: 'https://titanhd.space/catalogo/11218' }] }] }],
       selection: { hosts: ['terabytez.org'], versions: [{
         key: '1080p', sourceId, sourceVariantKey: '1080p', quality: '1080p',
-        packageName: 'Show S02 1080p',
+        packageName: 'Show S02 1080p', videoCodec: 'HEVC/H.265',
       }] },
     },
     workflow: { workflowName: 'Show_S02', preset: 'tv-standard',

@@ -1,6 +1,6 @@
 export interface VisibleSettings {
-  tcsFollowBaseUrl: string;
-  tcsFollowCollaborator: string;
+  followBaseUrl: string;
+  followCollaborator: string;
   taskflowBaseUrl: string;
   taskflowToken: string;
   tmdbCredential: string;
@@ -15,8 +15,8 @@ export interface VisibleSettings {
 }
 
 export interface SettingsFields {
-  tcsFollowBaseUrl: HTMLInputElement;
-  tcsFollowCollaborator: HTMLInputElement;
+  followBaseUrl: HTMLInputElement;
+  followCollaborator: HTMLInputElement;
   taskflowBaseUrl: HTMLInputElement;
   taskflowToken: HTMLInputElement;
   tmdbCredential: HTMLInputElement;
@@ -40,8 +40,8 @@ export function assertCompatibleSettingsFields(settings: unknown, fields: Settin
 
 export function fillSettingsFields(settings: VisibleSettings, fields: SettingsFields): void {
   assertCompatibleSettingsFields(settings, fields);
-  fields.tcsFollowBaseUrl.value = settings.tcsFollowBaseUrl;
-  fields.tcsFollowCollaborator.value = settings.tcsFollowCollaborator;
+  fields.followBaseUrl.value = settings.followBaseUrl;
+  fields.followCollaborator.value = settings.followCollaborator;
   fields.taskflowBaseUrl.value = settings.taskflowBaseUrl;
   fields.taskflowToken.value = settings.taskflowToken;
   fields.tmdbCredential.value = settings.tmdbCredential;
@@ -57,8 +57,8 @@ export function fillSettingsFields(settings: VisibleSettings, fields: SettingsFi
 
 export function readSettingsFields(fields: SettingsFields): VisibleSettings {
   return {
-    tcsFollowBaseUrl: fields.tcsFollowBaseUrl.value,
-    tcsFollowCollaborator: fields.tcsFollowCollaborator.value,
+    followBaseUrl: fields.followBaseUrl.value,
+    followCollaborator: fields.followCollaborator.value,
     taskflowBaseUrl: fields.taskflowBaseUrl.value,
     taskflowToken: fields.taskflowToken.value,
     tmdbCredential: fields.tmdbCredential.value,

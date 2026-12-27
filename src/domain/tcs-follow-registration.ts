@@ -57,6 +57,9 @@ export function buildTcsFollowRegistration({
   collaborator?: string;
 }): TcsFollowRegistration {
   const rootWorkflowId = required(workflowId, 'Workflow Follow');
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(rootWorkflowId) || rootWorkflowId === '.' || rootWorkflowId === '..') {
+    throw new Error('ID del workflow Follow non valido.');
+  }
   if (!Number.isFinite(Date.parse(startedAt))) throw new Error('Timestamp Start Follow non valido.');
   if (!Number.isSafeInteger(draft.show.year) || draft.show.year < 1900 || draft.show.year > 2100) {
     throw new Error('Anno Follow non valido.');
@@ -87,7 +90,7 @@ export function buildTcsFollowRegistration({
     year: draft.show.year,
     collaborator: collaborator?.trim() || null,
     rootWorkflowId,
-    ...(draft.submittedEpisodes ? {submittedEpisodes: [...draft.submittedEpisodes]} : {}),
+    ...(draft.submittedEpisodes?.length ? {submittedEpisodes: [...draft.submittedEpisodes]} : {}),
     selectedQualities: versions.map(version => version.quality),
     hosts: [...draft.selection.hosts],
     versions,

@@ -4,7 +4,7 @@ import { receiveSearchProgress } from '../search/browser-transport';
 import { startGlobalSearch, getGlobalSearch, cancelGlobalSearch } from '../search/background';
 import { collectionFollowSelections, getCollection, importSearchSelection, handleCollectionPage, validateCollectionSubmission } from '../search/collection-background';
 import { collectionSources } from '../search/collection';
-import { createFollowRunLog, submittedEpisodeNumbers, type FollowLogSelection,
+import { createFollowRunLog, knownSubmittedEpisodeNumbers, type FollowLogSelection,
   type FollowLogVariant, type FollowRunLog } from '../domain/follow-run-log';
 import { requireArticleSourceUrl } from '../domain/workflow-source';
 import {
@@ -25,7 +25,7 @@ import { FilecryptSessions, browserFilecryptPorts } from './filecrypt';
 import { PublicCollectorSessions, browserPublicCollectorPorts } from './public-collector';
 import { collectorLabels } from '../collectors/registry';
 import { TaskFlowClient, taskFlowWorkflowStarted } from './taskflow-client';
-import { TcsFollowClient } from './tcs-follow-client';
+import { FollowClient } from './follow-client';
 import { registerFollow } from './tcs-follow-orchestrator';
 import { buildTcsFollowRegistration, type TcsFollowRegistrationDraft } from '../domain/tcs-follow-registration';
 import { TmdbClient } from './tmdb-client';
@@ -103,11 +103,11 @@ function requireRemoteFollow(
 ): RemoteFollowPreparation | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value) || !Array.isArray(variants) || !Array.isArray(hosts)) {
-    throw new Error('Dati TCS Follow remoto non validi.');
+    throw new Error('Dati Follow remoto non validi.');
   }
   const selectedHosts = normalizeFollowHosts(hosts as ArchiveHost[]);
   if (!selectedHosts.length || selectedHosts.length !== hosts.length) {
-    throw new Error('Host TCS Follow remoto non validi.');
+    throw new Error('Host Follow remoto non validi.');
   }
   const submission = buildSubmissionBatch(variants as SubmissionVariant[], selectedHosts, true);
   const draft: TcsFollowRegistrationDraft = {
@@ -119,18 +119,19 @@ function requireRemoteFollow(
   buildTcsFollowRegistration({
     draft, workflowId: 'pending-workflow', startedAt: new Date().toISOString(),
   });
-  if (draft.show.season <= 0) throw new Error('TCS Follow remoto esclude gli speciali.');
+  if (draft.show.season <= 0) throw new Error('Follow remoto esclude gli speciali.');
   const selectionHosts = normalizeFollowHosts(draft.selection.hosts as ArchiveHost[]);
   if (selectionHosts.length !== selectedHosts.length
     || selectionHosts.some((host, index) => host !== selectedHosts[index])) {
-    throw new Error('Gli host TCS Follow non corrispondono al Quick Workflow.');
+    throw new Error('Gli host Follow non corrispondono al Quick Workflow.');
   }
   const packages = new Map((variants as SubmissionVariant[])
     .map(variant => [variant.key, variant.packageName.trim()]));
   if (draft.selection.versions.length !== packages.size
+    || new Set(packages.values()).size !== packages.size
     || draft.selection.versions.some(version =>
       packages.get(version.key) !== version.packageName)) {
-    throw new Error('Le versioni TCS Follow non corrispondono al Quick Workflow.');
+    throw new Error('Le versioni Follow non corrispondono al Quick Workflow.');
   }
   const qualities = new Set(draft.selection.versions.map(version => version.quality));
   const sourceVersions = new Set(draft.sources.flatMap(source => source.versions
@@ -140,7 +141,7 @@ function requireRemoteFollow(
       !sourceVersions.has(`${version.sourceId}:${version.sourceVariantKey}`))
     || (variants as Array<SubmissionVariant & { season?: number }>).some(variant =>
       variant.season !== draft.show.season)) {
-    throw new Error('Provenienza o qualità TCS Follow non coerente.');
+    throw new Error('Provenienza o qualità Follow non coerente.');
   }
   return {
     draft,
@@ -293,7 +294,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
       const metadata = workflow && isRecord(workflow.metadata) ? workflow.metadata : null;
       if (message.autodownload !== true || !metadata || metadata.mode !== 'validated'
         || metadata.mediaKind !== 'tv' || metadata.id !== remoteFollow.draft.show.tmdbId) {
-        throw new Error('TCS Follow remoto richiede Autodownload e la serie TMDB validata.');
+        throw new Error('Follow remoto richiede Autodownload e la serie TMDB validata.');
       }
     }
     const follow = remoteFollow?.context;
@@ -328,10 +329,9 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     };
     let pipelineStarted = false;
     try {
-      if (remoteFollow) {
-        const episodes = followRun ? submittedEpisodeNumbers(followRun) : [];
-        if (!episodes.length) throw new Error('TCS Follow remoto richiede episodi identificabili.');
-        remoteFollow.draft.submittedEpisodes = episodes;
+      if (remoteFollow && followRun) {
+        const episodes = knownSubmittedEpisodeNumbers(followRun);
+        if (episodes) remoteFollow.draft.submittedEpisodes = episodes;
       }
       if (!Array.isArray(message.variants) || !Array.isArray(message.hosts)
         || typeof message.autodownload !== 'boolean'
@@ -344,6 +344,7 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         );
       }
       const settings = await loadSettings();
+      const followClient = remoteFollow ? new FollowClient(settings.followBaseUrl, settings.followToken) : undefined;
       const taskflow = new TaskFlowClient(settings.taskflowBaseUrl, settings.taskflowToken);
       const integrationId = await taskflow.discoverJDownloaderIntegration();
       pipelineStarted = true;
@@ -359,28 +360,28 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
           workflow: message.workflow as never,
         } : {}),
       });
-      if (!remoteFollow || result.startError || !result.startedWorkflow) return result;
+      if (!remoteFollow || !followClient || result.startError || !result.startedWorkflow) return result;
       if (!result.createdWorkflow || result.startedWorkflow.id !== result.createdWorkflow.id
         || !taskFlowWorkflowStarted(result.startedWorkflow)) {
         throw new Error('TaskFlow non ha confermato lo Start del workflow creato.');
       }
-      const startedAt = typeof result.startedWorkflow?.started_at === 'string'
-        ? result.startedWorkflow.started_at : new Date().toISOString();
-      const document = buildTcsFollowRegistration({
-        draft: remoteFollow.draft,
-        workflowId: result.startedWorkflow.id,
-        startedAt,
-        collaborator: settings.tcsFollowCollaborator,
-      });
-      const followRegistration = await registerFollow(
-        document,
-        new TcsFollowClient(settings.tcsFollowBaseUrl, settings.tcsFollowToken),
-      );
-      if (logRunId) {
-        try { await quickWorkflowLog.recordFollowRegistration(logRunId, document, followRegistration); }
-        catch { /* Diagnostics must never replace a successful Follow registration. */ }
+      const reportedStart = result.startedWorkflow.started_at ?? result.startedWorkflow.startedAt;
+      const startedAt = typeof reportedStart === 'string' && Number.isFinite(Date.parse(reportedStart))
+        ? new Date(reportedStart).toISOString() : new Date().toISOString();
+      try {
+        const document = buildTcsFollowRegistration({
+          draft: remoteFollow.draft, workflowId: result.startedWorkflow.id,
+          startedAt, collaborator: settings.followCollaborator,
+        });
+        const followRegistration = await registerFollow(document, followClient);
+        if (logRunId) {
+          try { await quickWorkflowLog.recordFollowRegistration(logRunId, document, followRegistration); }
+          catch { /* Diagnostics must never replace a successful Follow registration. */ }
+        }
+        return { ...result, followRegistration };
+      } catch (reason) {
+        return { ...result, followRegistrationError: reason instanceof Error ? reason.message : 'Registrazione Follow non riuscita.' };
       }
-      return { ...result, followRegistration };
     } catch (reason) {
       if (!pipelineStarted) {
         await appendLog({
