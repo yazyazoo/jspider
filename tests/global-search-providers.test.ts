@@ -66,10 +66,23 @@ describe('global internal title providers', () => {
     expect(new URL(requests[0]!).searchParams.get('story')).toBe('A Film');
     expect(requests.slice(1)).toEqual([correct, wrongYear]);
     expect(found.offers.map(offer => offer.articleUrl)).toEqual([correct]);
-    for (const [site] of sites.filter(([id]) => id !== 'ddlitalia')) {
+    for (const [site] of sites.filter(([id]) => id !== 'ddlitalia' && id !== 'titanhd')) {
       const request = new URL(buildSearchUrl(site, ddlQuery));
-      expect(request.searchParams.get(site === 'titanhd' ? 'q' : 'story')).toBe(ddlQuery.searchText);
+      expect(request.searchParams.get('story')).toBe(ddlQuery.searchText);
     }
+  });
+
+  it('searches TitanHD by title and rejects articles from the wrong year', async () => {
+    const titanQuery = { ...query, searchText: 'A Film 2026' };
+    const correct = 'https://titanhd.space/catalogo/123', wrongYear = 'https://titanhd.space/catalogo/124';
+    const requests: string[] = [];
+    const found = await searchSite('titanhd', titanQuery, reader(result(correct) + result(wrongYear, 'A Film'), {
+      [correct]: article('titanhd'),
+      [wrongYear]: article('titanhd').replace('"datePublished":"2026"', '"datePublished":"2025"'),
+    }, requests));
+    expect(new URL(requests[0]!).searchParams.get('q')).toBe('A Film');
+    expect(requests.slice(1)).toEqual([correct, wrongYear]);
+    expect(found.offers.map(offer => offer.articleUrl)).toEqual([correct]);
   });
 
   it.each([

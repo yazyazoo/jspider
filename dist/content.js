@@ -3328,7 +3328,7 @@ ${value}
     const { module, config } = configuration(siteId);
     const origin = module.definition.origins[0];
     const searchText = query.searchText ?? query.title;
-    if (siteId === "ddlitalia") {
+    if (siteId === "ddlitalia" || siteId === "titanhd") {
       const text = searchText.trim();
       const yearSuffix = text.match(/\s+(?:\((\d{4})\)|(\d{4}))$/);
       const title = yearSuffix && (yearSuffix[1] ?? yearSuffix[2]) === query.year && text.toLowerCase() !== query.title.trim().toLowerCase() ? text.slice(0, yearSuffix.index) : text;

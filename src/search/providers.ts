@@ -22,8 +22,8 @@ export function buildSearchUrl(siteId: string, query: GlobalQuery, page = 1): st
   const { module, config } = configuration(siteId);
   const origin = module.definition.origins[0]!;
   const searchText = query.searchText ?? query.title;
-  if (siteId === 'ddlitalia') {
-    // DDLItalia can return no results when the release year is included in the search text.
+  if (siteId === 'ddlitalia' || siteId === 'titanhd') {
+    // Both catalogs can return no results when the release year is included in the search text.
     const text = searchText.trim();
     const yearSuffix = text.match(/\s+(?:\((\d{4})\)|(\d{4}))$/);
     const title = yearSuffix && (yearSuffix[1] ?? yearSuffix[2]) === query.year
