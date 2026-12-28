@@ -43,7 +43,7 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
-| `followBaseUrl` | Private Follow origin reachable from Brave over HTTPS or loopback HTTP, without the API suffix |
+| `followBaseUrl` | `https://follow.redprimrose.mov`, without the API path |
 | `followToken` | Dedicated Bearer token for Follow registration; never written to logs |
 | `followCollaborator` | Optional collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
@@ -60,11 +60,9 @@ A failed file write never reports success or mirrors unsaved values to Chromium.
 Malformed JSON is reported instead of reverting to stale Chromium values. The
 browser may require authorization again after revocation or reinstallation.
 
-Registration runs in Brave's service worker on the operator's computer.
-`http://127.0.0.1:3210` reaches Follow when the browser shares the service's
-loopback or an authorized forward listens on the local port. For other private
-routes, use their HTTPS origin. The public WebUI at `https://follow.redprimrose.mov`
-exposes the operator API and uses separate authentication.
+Registration runs in Brave's service worker. Use `https://follow.redprimrose.mov`
+from the seedbox as well. This hostname exposes Bearer authentication only for
+`POST /api/follow/follows`. Use the operator WebUI to investigate conflicts.
 
 Saving requests the Follow host permission
 only when a new token is supplied or when the URL of an already valid Follow

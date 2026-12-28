@@ -175,10 +175,13 @@ describe('background Quick Workflow log actions', () => {
     });
   });
 
-  it.each(['created', 'retried', 'conflict'] as const)('handles a %s Follow registration after Start', async outcome => {
+  it.each(['created', 'retried', 'conflict', 'read-start', 'missing-start'] as const)('handles a %s Follow registration after Start', async outcome => {
     const paths: string[] = [];
     const registrations: string[] = [];
     const workflowId = '0012345';
+    const startedAt = '2026-12-05T13:00:00.000+01:00';
+    const needsStartRead = outcome === 'read-start' || outcome === 'missing-start';
+    const created = outcome === 'created' || outcome === 'read-start';
     const submittedLinks = ['https://terabytez.org/a/show.S02E01.part1.rar'];
     const input = remoteQuickWorkflowData();
     if (outcome === 'retried') submittedLinks.push('https://terabytez.org/a/unknown.part1.rar');
@@ -189,7 +192,7 @@ describe('background Quick Workflow log actions', () => {
       paths.push(`${outbound.method} ${url.pathname}`);
       if (outbound.url === 'chrome-extension://jspider/config.local.json') return json({
         taskflowBaseUrl: 'https://taskflow.example', taskflowToken: 'task-token',
-        followBaseUrl: 'https://follow-private.example', followToken: 'follow-token',
+        followBaseUrl: 'https://follow.redprimrose.mov', followToken: 'follow-token',
         followCollaborator: '@tester',
         tcsFollowBaseUrl: 'https://old-tcs.example', tcsFollowToken: 'old-token',
       });
@@ -199,14 +202,20 @@ describe('background Quick Workflow log actions', () => {
         return json([{name:'Show S02 1080p',jd_id:'jd-1',taskflow_id:'package-1'}]);
       }
       if (url.pathname.endsWith('/api/v1/workflows')) return json({id:workflowId,status:'created'},201);
-      if (url.pathname.endsWith(`/api/v1/workflows/${workflowId}/start`)) return json({id:workflowId,status:'waiting_packages',startedAt:'2026-12-05T12:00:00.000Z'});
+      if (url.pathname.endsWith(`/api/v1/workflows/${workflowId}/start`)) {
+        return json({id:workflowId,status:'waiting_packages',...(!needsStartRead ? {startedAt} : {})});
+      }
+      if (url.pathname === `/api/v1/workflows/${workflowId}` && outbound.method === 'GET') {
+        return json({id:workflowId,status:'waiting_packages',...(outcome === 'read-start' ? {started_at:startedAt} : {})});
+      }
       if (url.pathname.endsWith('/api/follow/follows')) {
-        expect(url.origin).toBe('https://follow-private.example');
+        expect(url.href).toBe('https://follow.redprimrose.mov/api/follow/follows');
+        expect(outbound.method).toBe('POST');
         expect(outbound.headers.get('authorization')).toBe('Bearer follow-token');
+        expect(outbound.headers.get('content-type')).toBe('application/json');
         registrations.push(await outbound.text());
         if (outcome === 'conflict') return json({error:'registration_conflict'},409);
         if (outcome === 'retried' && registrations.length === 1) throw new TypeError('Network error');
-        const created = outcome === 'created';
         return json({rootWorkflowId:workflowId,created,followEnabled:true,status:created?'waiting_emby':'active',lastError:null},created?201:200);
       }
       return json({},404);
@@ -215,14 +224,22 @@ describe('background Quick Workflow log actions', () => {
     await expect(send('taskflow.quickWorkflow', input)).resolves.toMatchObject({ok:true,data:{
       startedWorkflow:{id:workflowId},
       ...(outcome === 'conflict' ? {followRegistrationError:expect.stringContaining('409: registration_conflict')}
-        : {followRegistration:{created:outcome === 'created'}}),
+        : outcome === 'missing-start' ? {followRegistrationError:expect.stringContaining('orario di Start')}
+        : {followRegistration:{created}}),
     }});
     expect(paths.filter(path=>path.endsWith('/submission'))).toHaveLength(1);
     expect(paths.filter(path=>path==='POST /api/v1/workflows')).toHaveLength(1);
     expect(paths.filter(path=>path.endsWith('/start'))).toHaveLength(1);
+    expect(paths.filter(path=>path === `GET /api/v1/workflows/${workflowId}`)).toHaveLength(needsStartRead ? 1 : 0);
+    if (outcome === 'missing-start') {
+      expect(registrations).toHaveLength(0);
+      expect(paths.some(path=>path.includes('/api/follow/'))).toBe(false);
+      return;
+    }
     const registrationPath = 'POST /api/follow/follows';
     expect(paths.indexOf(registrationPath)).toBeGreaterThan(paths.indexOf(`POST /api/v1/workflows/${workflowId}/start`));
     expect(registrations).toHaveLength(outcome === 'retried' ? 2 : 1);
+    expect(paths.filter(path=>path.includes('/api/follow/'))).toEqual(registrations.map(()=>registrationPath));
     expect(new Set(registrations).size).toBe(1);
     const followRegistration = JSON.parse(registrations[0]!);
     expect(followRegistration).toMatchObject({schemaVersion:1,rootWorkflowId:workflowId,rarLinks:submittedLinks});
@@ -244,9 +261,9 @@ describe('background Quick Workflow log actions', () => {
             deliveryPath: {type: 'direct', entryUrl: 'https://titanhd.space/catalogo/11218',
               lastUnlockedUrl: 'https://titanhd.space/catalogo/11218'}}],
           rarLinks: submittedLinks,
-          startedAt: '2026-12-05T12:00:00.000Z',
+          startedAt,
         },
-        response: {rootWorkflowId: workflowId, created: outcome === 'created', followEnabled: true, lastError: null},
+        response: {rootWorkflowId: workflowId, created, followEnabled: true, lastError: null},
       },
     });
   });

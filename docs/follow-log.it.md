@@ -8,4 +8,4 @@ Il documento contiene serie e stagione TMDB, qualità e host selezionati, una so
 
 Follow gestisce i run successivi e conserva lo stato autorevole nel proprio database. JSpider include `submittedEpisodes` quando i nomi degli archivi inviati consentono di identificare tutti gli episodi.
 
-Il JSON di Quick Workflow è uno storico diagnostico. Con `409 registration_conflict`, verifica il workflow radice in Follow e confronta i dati della registrazione.
+Il JSON di Quick Workflow è uno storico diagnostico. Con `409 registration_conflict`, verifica il workflow radice nella WebUI di Follow e confronta i dati della registrazione.

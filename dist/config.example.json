@@ -1,7 +1,7 @@
 {
   "taskflowBaseUrl": "https://taskflow.redprimrose.mov",
   "protectedExecution": true,
-  "followBaseUrl": "",
+  "followBaseUrl": "https://follow.redprimrose.mov",
   "followToken": "",
   "followCollaborator": "",
   "taskflowToken": "INSERISCI_TOKEN_TASKFLOW",

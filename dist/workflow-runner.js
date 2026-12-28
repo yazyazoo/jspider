@@ -6524,6 +6524,9 @@ function serializeError(reason) {
 function isRecord8(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+function followStartTimestamp(workflow) {
+  return [workflow.started_at, workflow.startedAt].find((value) => typeof value === "string" && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) && Number.isFinite(Date.parse(value)));
+}
 function requireRemoteFollow(value, sourceUrl2, variants, hosts) {
   if (value === void 0) return void 0;
   if (!isRecord8(value) || !Array.isArray(variants) || !Array.isArray(hosts)) {
@@ -6779,12 +6782,13 @@ async function handle(message, sender) {
       if (!result2.createdWorkflow || result2.startedWorkflow.id !== result2.createdWorkflow.id || !taskFlowWorkflowStarted(result2.startedWorkflow)) {
         throw new Error("TaskFlow non ha confermato lo Start del workflow creato.");
       }
-      const reportedStart = result2.startedWorkflow.started_at ?? result2.startedWorkflow.startedAt;
-      const startedAt = typeof reportedStart === "string" && Number.isFinite(Date.parse(reportedStart)) ? new Date(reportedStart).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
       try {
+        const workflowId = result2.startedWorkflow.id;
+        const startedAt = followStartTimestamp(result2.startedWorkflow) ?? followStartTimestamp(await taskflow2.getWorkflow(workflowId));
+        if (!startedAt) throw new Error("TaskFlow non ha restituito l\u2019orario di Start del workflow.");
         const document2 = buildTcsFollowRegistration({
           draft: remoteFollow.draft,
-          workflowId: result2.startedWorkflow.id,
+          workflowId,
           startedAt,
           collaborator: settings2.followCollaborator
         });

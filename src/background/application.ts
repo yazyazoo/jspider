@@ -16,6 +16,7 @@ import {
   loadTaskFlowPackages,
   runQuickWorkflow,
   SubmissionBatchError,
+  type WorkflowRecord,
 } from '../domain/taskflow-pipeline';
 import { searchTmdb, type TmdbSearchInput } from '../domain/tmdb';
 import { loadEmbySettings, loadSettings, settingsSummary, updateSettings } from './settings';
@@ -93,6 +94,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 interface RemoteFollowPreparation {
   draft: TcsFollowRegistrationDraft;
   context: FollowSeasonLogContext;
+}
+
+function followStartTimestamp(workflow: WorkflowRecord): string | undefined {
+  return [workflow.started_at, workflow.startedAt].find((value): value is string =>
+    typeof value === 'string' && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) && Number.isFinite(Date.parse(value)));
 }
 
 function requireRemoteFollow(
@@ -365,12 +371,13 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
         || !taskFlowWorkflowStarted(result.startedWorkflow)) {
         throw new Error('TaskFlow non ha confermato lo Start del workflow creato.');
       }
-      const reportedStart = result.startedWorkflow.started_at ?? result.startedWorkflow.startedAt;
-      const startedAt = typeof reportedStart === 'string' && Number.isFinite(Date.parse(reportedStart))
-        ? new Date(reportedStart).toISOString() : new Date().toISOString();
       try {
+        const workflowId = result.startedWorkflow.id;
+        const startedAt = followStartTimestamp(result.startedWorkflow)
+          ?? followStartTimestamp(await taskflow.getWorkflow(workflowId));
+        if (!startedAt) throw new Error('TaskFlow non ha restituito l’orario di Start del workflow.');
         const document = buildTcsFollowRegistration({
-          draft: remoteFollow.draft, workflowId: result.startedWorkflow.id,
+          draft: remoteFollow.draft, workflowId,
           startedAt, collaborator: settings.followCollaborator,
         });
         const followRegistration = await registerFollow(document, followClient);
