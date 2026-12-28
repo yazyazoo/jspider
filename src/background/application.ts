@@ -225,10 +225,12 @@ export async function handle(message: Message, sender: chrome.runtime.MessageSen
     }
     return collectionFollowSelections(await getCollection(message.collectionId), message.variants as ReleaseVariant[], resolved);
   }
-  if (message.action === 'settings.get') return settingsSummary();
-  if (message.action === 'settings.save') {
+  if (message.action === 'settings.get' || message.action === 'settings.save') {
+    const includeFollowToken = message.includeFollowToken === true
+      && sender.url?.split(/[?#]/, 1)[0] === chrome.runtime.getURL('sidebar.html');
+    if (message.action === 'settings.get') return settingsSummary(includeFollowToken);
     return updateSettings(message.settings && typeof message.settings === 'object'
-      ? message.settings as Record<string, unknown> : {});
+      ? message.settings as Record<string, unknown> : {}, includeFollowToken);
   }
   if (message.action === 'settings.taskflowToken') {
     const settings = await loadSettings();

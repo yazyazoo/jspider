@@ -43,7 +43,7 @@ describe('full-size settings panel', () => {
     expect(panel.querySelector<HTMLInputElement>('#prowlarr-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#seerr-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#seerr-api-key')).not.toBeNull();
-    expect(panel.querySelector<HTMLInputElement>('#tcs-follow-token')?.type).toBe('password');
+    expect(panel.querySelector<HTMLInputElement>('#tcs-follow-token')?.type).toBe('text');
     expect(panel.querySelector<HTMLInputElement>('#tcs-follow-url')?.type).toBe('url');
     expect(panel.querySelector<HTMLInputElement>('#tcs-follow-collaborator')).not.toBeNull();
     expect(panel.querySelector<HTMLButtonElement>('#settings-save')?.getAttribute('form')).toBe('settings-form');

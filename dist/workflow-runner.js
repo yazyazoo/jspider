@@ -4728,7 +4728,7 @@ async function loadEmbySettings() {
     token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
   };
 }
-async function settingsSummary() {
+async function settingsSummary(includeFollowToken = false) {
   const local = await loadLocalConfig();
   const settings = normalizeStored(local);
   const emby = {
@@ -4738,6 +4738,7 @@ async function settingsSummary() {
   await mirrorSettings(local, settings);
   return {
     followBaseUrl: settings.followBaseUrl,
+    ...includeFollowToken ? { followToken: settings.followToken } : {},
     followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
     followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,
@@ -4764,7 +4765,7 @@ async function settingsSummary() {
     embyConfigured: Boolean(emby.baseUrl && emby.token)
   };
 }
-async function saveSettingsFile(patch) {
+async function saveSettingsFile(patch, includeFollowToken) {
   const handle2 = await new ConfigFileRepository().load();
   if (!handle2) throw new Error("Collega config.local.json nelle impostazioni prima di salvare. Nessun valore \xE8 stato modificato.");
   const local = parseLocalConfig(await (await handle2.getFile()).text());
@@ -4803,10 +4804,10 @@ async function saveSettingsFile(patch) {
   } catch {
     throw new Error("Salvataggio del file non riuscito. Riautorizza config.local.json; Chromium non \xE8 stato aggiornato.");
   }
-  return settingsSummary();
+  return settingsSummary(includeFollowToken);
 }
-async function updateSettings(patch) {
-  const save2 = () => saveSettingsFile(patch);
+async function updateSettings(patch, includeFollowToken = false) {
+  const save2 = () => saveSettingsFile(patch, includeFollowToken);
   return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("jspider-config-settings", save2) : save2();
 }
 
@@ -6639,9 +6640,10 @@ async function handle(message, sender) {
     }
     return collectionFollowSelections(await getCollection(message.collectionId), message.variants, resolved);
   }
-  if (message.action === "settings.get") return settingsSummary();
-  if (message.action === "settings.save") {
-    return updateSettings(message.settings && typeof message.settings === "object" ? message.settings : {});
+  if (message.action === "settings.get" || message.action === "settings.save") {
+    const includeFollowToken = message.includeFollowToken === true && sender.url?.split(/[?#]/, 1)[0] === chrome.runtime.getURL("sidebar.html");
+    if (message.action === "settings.get") return settingsSummary(includeFollowToken);
+    return updateSettings(message.settings && typeof message.settings === "object" ? message.settings : {}, includeFollowToken);
   }
   if (message.action === "settings.taskflowToken") {
     const settings2 = await loadSettings();

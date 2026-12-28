@@ -148,7 +148,7 @@ function mirrorSettings(local, settings) {
   delete cached.tcsFollowToken;
   return chrome.storage.local.set({ [STORAGE_KEY]: cached });
 }
-async function settingsSummary() {
+async function settingsSummary(includeFollowToken = false) {
   const local = await loadLocalConfig();
   const settings = normalizeStored(local);
   const emby = {
@@ -158,6 +158,7 @@ async function settingsSummary() {
   await mirrorSettings(local, settings);
   return {
     followBaseUrl: settings.followBaseUrl,
+    ...includeFollowToken ? { followToken: settings.followToken } : {},
     followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
     followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,

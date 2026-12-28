@@ -2419,7 +2419,7 @@ var refreshQuickLog = () => void quickLog.refresh().catch((reason) => {
 quickLogButton.addEventListener("click", refreshQuickLog);
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes["jspider.configFileRevision"]) {
-    void loadSettingsSummary().catch((reason) => status(reason.message, true));
+    void loadSettingsSummary(!element("settings-panel").hidden).catch((reason) => status(reason.message, true));
   }
   if (areaName === "local" && changes["jspider.quickWorkflowLog"]) refreshQuickLog();
   if (areaName === "local" && (changes["jspider.logDirectoryName"] || changes["jspider.logDirectoryPath"] || changes["jspider.logDirectoryRevision"])) {
@@ -2964,15 +2964,17 @@ function settingsFeedback(message, error = false) {
   element("settings-state").textContent = message;
   element("settings-state").classList.toggle("error", error);
 }
-function applySettingsSummary(summary) {
+function applySettingsSummary({ followToken, ...summary }) {
   fillSettingsFields({
     ...summary,
     followBaseUrl: summary.followBaseUrl ?? "",
     followCollaborator: summary.followCollaborator ?? ""
   }, settingsFields());
-  const followToken = input("tcs-follow-token");
-  followToken.value = "";
-  followToken.placeholder = summary.followConfigured ? "Token salvato \xB7 digita per sostituire" : "";
+  if (followToken !== void 0) {
+    const field = input("tcs-follow-token");
+    field.defaultValue = followToken;
+    field.value = followToken;
+  }
   settings = summary;
   input("protected-execution").checked = settings.protectedExecution;
   input("emby-url").value = settings.embyBaseUrl;
@@ -2982,8 +2984,8 @@ function applySettingsSummary(summary) {
   settingsFeedback(settings.configFileLinked ? "Le modifiche vengono salvate in config.local.json e sincronizzate con il browser." : "Collega config.local.json per poter salvare le modifiche.");
   renderCreateState();
 }
-async function loadSettingsSummary() {
-  applySettingsSummary(await background("settings.get"));
+async function loadSettingsSummary(includeFollowToken = false) {
+  applySettingsSummary(await background("settings.get", { includeFollowToken }));
   renderCreateState();
 }
 async function loadCatalog() {
@@ -3108,7 +3110,7 @@ element("link-config").addEventListener("click", () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL("settings-file.html") });
 });
 element("settings-button").addEventListener("click", () => {
-  void loadSettingsSummary().catch((reason) => settingsFeedback(reason.message, true));
+  void loadSettingsSummary(true).catch((reason) => settingsFeedback(reason.message, true));
 });
 element("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -3124,17 +3126,18 @@ element("settings-form").addEventListener("submit", (event) => {
     const url = new URL(baseUrl);
     const originPattern = `${url.protocol}//${url.hostname}/*`;
     const origins = visibleSettings.taskflowToken.trim() ? [originPattern] : [];
-    const followToken = input("tcs-follow-token").value.trim();
+    const followTokenField = input("tcs-follow-token");
+    const followToken = followTokenField.value.trim();
+    const followTokenChanged = followToken !== followTokenField.defaultValue;
     const followUrl = visibleSettings.followBaseUrl.trim();
-    const followUrlChanged = followUrl !== (settings?.followBaseUrl ?? "").trim();
-    if (followUrl && (followToken || followUrlChanged && settings?.followConfigured)) {
+    if (followUrl && followTokenChanged && followToken) {
       origins.push(followOriginPattern(followUrl));
     }
     if (origins.length && !await chrome.permissions.request({ origins: [...new Set(origins)] })) {
       throw new Error("Permesso di collegamento al servizio non concesso.");
     }
     const patch = {
-      ...followToken ? { followToken } : {},
+      ...followTokenChanged ? { followToken } : {},
       ...visibleSettings,
       taskflowBaseUrl: baseUrl,
       protectedExecution: input("protected-execution").checked,
@@ -3142,7 +3145,7 @@ element("settings-form").addEventListener("submit", (event) => {
       embyToken: input("emby-token").value,
       _logDirectory: input("log-directory-config").value
     };
-    applySettingsSummary(await background("settings.save", { settings: patch }));
+    applySettingsSummary(await background("settings.save", { settings: patch, includeFollowToken: true }));
     invalidateFollowPreparation();
     renderCreateState();
     settingsFeedback("Impostazioni salvate in config.local.json e sincronizzate con il browser.");

@@ -107,6 +107,20 @@ describe('visible extension settings', () => {
     localConfig = { followBaseUrl: 'http://remote.example', followToken: 'synthetic-key' };
     expect(await settingsSummary()).toMatchObject({ followConfigured: false, followBaseUrl: '' });
   });
+
+  it('returns the saved Follow token only to the settings sidebar when requested', async () => {
+    localConfig = { followBaseUrl: 'https://follow.example', followToken: 'test-follow-token' };
+    const sidebar = { url: 'chrome-extension://jspider/sidebar.html?view=settings' };
+    const request = { target: 'background', action: 'settings.get' };
+    const visible = { ...request, includeFollowToken: true };
+    expect(await handle(request, sidebar)).not.toHaveProperty('followToken');
+    expect(await handle(visible, { url: 'https://website.example/sidebar.html' })).not.toHaveProperty('followToken');
+    expect(await handle(visible, { url: 'chrome-extension://jspider/search.html' })).not.toHaveProperty('followToken');
+    expect(await handle(visible, sidebar)).toMatchObject({ followToken: 'test-follow-token' });
+    expect(await handle({ ...visible, action: 'settings.save', settings: { followToken: 'new-test-token' } }, sidebar))
+      .toMatchObject({ followToken: 'new-test-token' });
+    expect(storage[STORAGE_KEY]).toMatchObject({ followToken: '' });
+  });
   it('mirrors aMule from the file, saves UI edits and preserves password whitespace', async () => {
     localConfig = { amuleBaseUrl: 'https://amule.example', amulePassword: 'file-password', custom: 'keep' };
     storage[STORAGE_KEY] = { amuleBaseUrl: 'https://stale.example', amulePassword: 'stale' };

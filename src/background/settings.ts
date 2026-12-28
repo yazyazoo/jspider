@@ -22,6 +22,7 @@ export interface StoredSettings {
 
 export interface SettingsSummary {
   followBaseUrl: string;
+  followToken?: string;
   followConfigured: boolean;
   followCollaborator: string;
   protectedExecution: boolean;
@@ -156,7 +157,7 @@ export async function loadEmbySettings(): Promise<EmbySettings> {
   };
 }
 
-export async function settingsSummary(): Promise<SettingsSummary> {
+export async function settingsSummary(includeFollowToken = false): Promise<SettingsSummary> {
   const local = await loadLocalConfig();
   const settings = normalizeStored(local);
   const emby = {
@@ -166,6 +167,7 @@ export async function settingsSummary(): Promise<SettingsSummary> {
   await mirrorSettings(local, settings);
   return {
     followBaseUrl: settings.followBaseUrl,
+    ...(includeFollowToken ? { followToken: settings.followToken } : {}),
     followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
     followCollaborator: settings.followCollaborator,
     protectedExecution: settings.protectedExecution,
@@ -194,7 +196,7 @@ export async function settingsSummary(): Promise<SettingsSummary> {
   };
 }
 
-async function saveSettingsFile(patch: Record<string, unknown>): Promise<SettingsSummary> {
+async function saveSettingsFile(patch: Record<string, unknown>, includeFollowToken: boolean): Promise<SettingsSummary> {
   const handle = await new ConfigFileRepository().load();
   if (!handle) throw new Error('Collega config.local.json nelle impostazioni prima di salvare. Nessun valore è stato modificato.');
   const local = parseLocalConfig(await (await handle.getFile()).text());
@@ -236,11 +238,11 @@ async function saveSettingsFile(patch: Record<string, unknown>): Promise<Setting
   } catch {
     throw new Error('Salvataggio del file non riuscito. Riautorizza config.local.json; Chromium non è stato aggiornato.');
   }
-  return settingsSummary();
+  return settingsSummary(includeFollowToken);
 }
 
-export async function updateSettings(patch: Record<string, unknown>): Promise<SettingsSummary> {
-  const save = () => saveSettingsFile(patch);
+export async function updateSettings(patch: Record<string, unknown>, includeFollowToken = false): Promise<SettingsSummary> {
+  const save = () => saveSettingsFile(patch, includeFollowToken);
   return typeof navigator !== 'undefined' && navigator.locks
     ? navigator.locks.request('jspider-config-settings', save) : save();
 }
