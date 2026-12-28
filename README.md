@@ -18,7 +18,7 @@ responsibility of the official MyJDownloader extension.
 
 ## Install a release
 
-1. Download [jspider-v0.7.2.zip](https://github.com/yazyazoo/jspider/releases/download/v0.7.2/jspider-v0.7.2.zip)
+1. Download [jspider-v0.7.3.zip](https://github.com/yazyazoo/jspider/releases/download/v0.7.3/jspider-v0.7.3.zip)
    from [GitHub Releases](https://github.com/yazyazoo/jspider/releases).
 2. Extract it to a permanent directory.
 3. Copy `config.example.json` to `config.local.json` and enter the required
