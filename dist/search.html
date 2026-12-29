@@ -16,6 +16,7 @@
     <p class="muted">Convalida il titolo, poi cerca sui siti, Prowlarr e aMule.</p>
   </header>
   <main>
+    <div id="search-home">
     <section id="title-validation" class="search-panel validation-phase" aria-labelledby="validation-heading">
       <h2 id="validation-heading" class="phase-heading"><span class="phase-step">1</span>Trova e convalida il titolo</h2>
       <form id="search-form" novalidate aria-label="Convalida del contenuto">
@@ -122,6 +123,10 @@
       </div>
     </details>
       </div>
+    </section>
+    </div>
+    <section id="follow-full-panel" aria-label="WebUI Follow" hidden>
+      <iframe id="follow-webui-frame" title="WebUI Follow" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
     </section>
     <footer class="webui-actions">
       <button id="open-taskflow-webui" class="secondary" type="button">Apri WebUI TaskFlow</button>

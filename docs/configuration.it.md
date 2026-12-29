@@ -50,8 +50,11 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `followCollaborator` | Collaboratore facoltativo assegnato alla serie durante la prima registrazione |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
 
-**Apri WebUI Follow** apre Follow in una nuova scheda dalla sidebar e dalla Ricerca globale.
+**Apri WebUI Follow** mostra Follow dentro la sidebar o la Ricerca globale.
+**Torna a JSpider** ripristina la schermata precedente. Per aprire Follow in una scheda
+usa il menu del clic destro sull’icona di JSpider o la sezione Follow delle Impostazioni.
 Per il login usa `FOLLOW_WEB_USERNAME` e `FOLLOW_WEB_PASSWORD` del servizio Follow.
+Se il riquadro mostra «Authentication required», accedi prima in una scheda e poi riapri il riquadro.
 
 I campi delle impostazioni, inclusi Emby, percorso log ed esecuzione protetta,
 leggono il JSON. **Salva impostazioni** aggiorna prima il file collegato e poi

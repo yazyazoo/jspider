@@ -3034,6 +3034,7 @@ var action_menu_config_default = {
   page: "search.html",
   logId: "jspider-quick-log",
   settingsId: "jspider-settings",
+  followId: "jspider-follow-webui",
   widthId: "jspider-width",
   widthStorageKey: "jspider.overlayWidth",
   widths: [420, 520, 650, 780, 900]
@@ -3076,8 +3077,272 @@ async function handleActionClick(tab, dependencies) {
   }
 }
 
+// src/domain/taskflow-url.ts
+function normalizeTaskFlowBaseUrl(value) {
+  const url = new URL(value);
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const secureTransport = url.protocol === "https:" || url.protocol === "http:" && loopback;
+  const bareOrigin = !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
+  if (!secureTransport || !bareOrigin) {
+    throw new Error("L\u2019URL TaskFlow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorsi, query o frammenti.");
+  }
+  return url.origin;
+}
+
+// src/domain/follow-url.ts
+var DEFAULT_FOLLOW_WEBUI_URL = "https://follow.redprimrose.mov/";
+function normalizeFollowBaseUrl(value) {
+  const origin = value.trim();
+  try {
+    if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
+      return normalizeTaskFlowBaseUrl(origin);
+    }
+  } catch {
+  }
+  throw new Error("L\u2019URL Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
+}
+function followOriginPattern(baseUrl) {
+  const { protocol, hostname } = new URL(normalizeFollowBaseUrl(baseUrl));
+  return `${protocol}//${hostname}/*`;
+}
+
+// src/background/config-file.ts
+function result(request2) {
+  return new Promise((resolve, reject) => {
+    request2.onsuccess = () => resolve(request2.result);
+    request2.onerror = () => reject(request2.error ?? new Error("Archivio file non disponibile."));
+  });
+}
+var ConfigFileRepository = class {
+  open() {
+    return new Promise((resolve, reject) => {
+      const request2 = indexedDB.open("jspider-config-file", 1);
+      request2.onupgradeneeded = () => request2.result.createObjectStore("handles");
+      request2.onsuccess = () => resolve(request2.result);
+      request2.onerror = () => reject(request2.error ?? new Error("Archivio file non disponibile."));
+    });
+  }
+  async load() {
+    if (typeof indexedDB === "undefined") return null;
+    const db = await this.open();
+    try {
+      return await result(db.transaction("handles").objectStore("handles").get("config")) ?? null;
+    } finally {
+      db.close();
+    }
+  }
+  async save(handle2) {
+    const db = await this.open();
+    try {
+      const transaction = db.transaction("handles", "readwrite");
+      const done = new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error("Collegamento file non salvato."));
+      });
+      await result(transaction.objectStore("handles").put(handle2, "config"));
+      await done;
+    } finally {
+      db.close();
+    }
+  }
+};
+function parseLocalConfig(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error("config.local.json non \xE8 un JSON valido. Correggi il file prima di continuare.");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("config.local.json deve contenere un oggetto JSON.");
+  }
+  return value;
+}
+
+// src/background/settings.ts
+var STORAGE_KEY = "jspider.settings";
+var DEFAULT_BASE_URL = "https://taskflow.redprimrose.mov";
+var LOCAL_CONFIG_FILE = "config.local.json";
+var SETTINGS_KEYS = [
+  "followBaseUrl",
+  "followToken",
+  "followCollaborator",
+  "protectedExecution",
+  "taskflowBaseUrl",
+  "taskflowToken",
+  "tmdbCredential",
+  "omdbApiKey",
+  "mdblistApiKey",
+  "amuleBaseUrl",
+  "amulePassword",
+  "prowlarrBaseUrl",
+  "prowlarrApiKey",
+  "seerrBaseUrl",
+  "seerrApiKey"
+];
+function isRecord2(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function selectSettings(value) {
+  if (!isRecord2(value)) return {};
+  return Object.fromEntries(SETTINGS_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(value, key)).map((key) => [key, value[key]]));
+}
+async function loadLocalConfig() {
+  const handle2 = await new ConfigFileRepository().load();
+  if (handle2) {
+    try {
+      return parseLocalConfig(await (await handle2.getFile()).text());
+    } catch (reason) {
+      if (reason instanceof DOMException) {
+        throw new Error("File config non accessibile. Riautorizza config.local.json nelle impostazioni.");
+      }
+      throw reason;
+    }
+  }
+  const response = await fetch(chrome.runtime.getURL(LOCAL_CONFIG_FILE), { cache: "no-store" });
+  if (response.status === 404) return {};
+  if (!response.ok) throw new Error(`Lettura config.local.json: HTTP ${response.status}.`);
+  return parseLocalConfig(await response.text());
+}
+function normalizeStoredBaseUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return DEFAULT_BASE_URL;
+  try {
+    return normalizeTaskFlowBaseUrl(value.trim());
+  } catch {
+    return DEFAULT_BASE_URL;
+  }
+}
+function normalizeStored(value) {
+  const raw = isRecord2(value) ? value : {};
+  let followBaseUrl = "";
+  if (typeof raw.followBaseUrl === "string" && raw.followBaseUrl.trim()) {
+    try {
+      followBaseUrl = normalizeFollowBaseUrl(raw.followBaseUrl);
+    } catch {
+    }
+  }
+  const collaborator = typeof raw.followCollaborator === "string" ? raw.followCollaborator.trim() : "";
+  return {
+    followBaseUrl,
+    followToken: followBaseUrl && typeof raw.followToken === "string" ? raw.followToken.trim() : "",
+    followCollaborator: collaborator.length <= 256 ? collaborator : "",
+    protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
+    taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
+    taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
+    tmdbCredential: typeof raw.tmdbCredential === "string" ? raw.tmdbCredential : "",
+    omdbApiKey: typeof raw.omdbApiKey === "string" ? raw.omdbApiKey : "",
+    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : "",
+    amuleBaseUrl: typeof raw.amuleBaseUrl === "string" ? raw.amuleBaseUrl : "",
+    amulePassword: typeof raw.amulePassword === "string" ? raw.amulePassword : "",
+    prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === "string" ? raw.prowlarrBaseUrl : "",
+    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : "",
+    seerrBaseUrl: typeof raw.seerrBaseUrl === "string" ? raw.seerrBaseUrl : "",
+    seerrApiKey: typeof raw.seerrApiKey === "string" ? raw.seerrApiKey : ""
+  };
+}
+async function loadSettings() {
+  const local = await loadLocalConfig();
+  const settings = normalizeStored(selectSettings(local));
+  await mirrorSettings(local, settings);
+  return settings;
+}
+function mirrorSettings(local, settings) {
+  const cached = { ...local, ...settings, followToken: "" };
+  delete cached.tcsFollowToken;
+  return chrome.storage.local.set({ [STORAGE_KEY]: cached });
+}
+async function loadEmbySettings() {
+  const local = await loadLocalConfig();
+  return {
+    baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
+    token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
+  };
+}
+async function settingsSummary(includeFollowToken = false) {
+  const local = await loadLocalConfig();
+  const settings = normalizeStored(local);
+  const emby = {
+    baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
+    token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
+  };
+  await mirrorSettings(local, settings);
+  return {
+    followBaseUrl: settings.followBaseUrl,
+    ...includeFollowToken ? { followToken: settings.followToken } : {},
+    followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
+    followCollaborator: settings.followCollaborator,
+    protectedExecution: settings.protectedExecution,
+    configFileLinked: Boolean(await new ConfigFileRepository().load()),
+    taskflowBaseUrl: settings.taskflowBaseUrl,
+    taskflowToken: settings.taskflowToken,
+    tmdbCredential: settings.tmdbCredential,
+    omdbApiKey: settings.omdbApiKey,
+    mdblistApiKey: settings.mdblistApiKey,
+    amuleBaseUrl: settings.amuleBaseUrl,
+    amulePassword: settings.amulePassword,
+    prowlarrBaseUrl: settings.prowlarrBaseUrl,
+    prowlarrApiKey: settings.prowlarrApiKey,
+    seerrBaseUrl: settings.seerrBaseUrl,
+    seerrApiKey: settings.seerrApiKey,
+    seerrConfigured: Boolean(settings.seerrBaseUrl && settings.seerrApiKey),
+    embyBaseUrl: emby.baseUrl,
+    embyToken: emby.token,
+    logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
+    taskflowConfigured: Boolean(settings.taskflowToken),
+    tmdbConfigured: Boolean(settings.tmdbCredential),
+    omdbConfigured: Boolean(settings.omdbApiKey),
+    mdblistConfigured: Boolean(settings.mdblistApiKey),
+    embyConfigured: Boolean(emby.baseUrl && emby.token)
+  };
+}
+async function saveSettingsFile(patch, includeFollowToken) {
+  const handle2 = await new ConfigFileRepository().load();
+  if (!handle2) throw new Error("Collega config.local.json nelle impostazioni prima di salvare. Nessun valore \xE8 stato modificato.");
+  const local = parseLocalConfig(await (await handle2.getFile()).text());
+  const current = normalizeStored(local);
+  const base = typeof patch.followBaseUrl === "string" ? patch.followBaseUrl.trim() : current.followBaseUrl;
+  const followBaseUrl = base ? normalizeFollowBaseUrl(base) : "";
+  const followCollaborator = typeof patch.followCollaborator === "string" ? patch.followCollaborator.trim() : current.followCollaborator;
+  if (followCollaborator.length > 256) throw new Error("Il collaboratore Follow supera i 256 caratteri.");
+  const token = typeof patch.followToken === "string" ? patch.followToken.trim() : followBaseUrl === current.followBaseUrl ? current.followToken : "";
+  const next = {
+    followBaseUrl,
+    followCollaborator,
+    followToken: followBaseUrl ? token : "",
+    protectedExecution: typeof patch.protectedExecution === "boolean" ? patch.protectedExecution : current.protectedExecution,
+    taskflowBaseUrl: typeof patch.taskflowBaseUrl === "string" && patch.taskflowBaseUrl.trim() ? normalizeTaskFlowBaseUrl(patch.taskflowBaseUrl.trim()) : current.taskflowBaseUrl,
+    taskflowToken: typeof patch.taskflowToken === "string" ? patch.taskflowToken.trim() : current.taskflowToken,
+    tmdbCredential: typeof patch.tmdbCredential === "string" ? patch.tmdbCredential.trim() : current.tmdbCredential,
+    omdbApiKey: typeof patch.omdbApiKey === "string" ? patch.omdbApiKey.trim() : current.omdbApiKey,
+    mdblistApiKey: typeof patch.mdblistApiKey === "string" ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
+    amuleBaseUrl: typeof patch.amuleBaseUrl === "string" ? patch.amuleBaseUrl.trim() : current.amuleBaseUrl,
+    amulePassword: typeof patch.amulePassword === "string" ? patch.amulePassword : current.amulePassword,
+    prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === "string" ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
+    prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
+    seerrBaseUrl: typeof patch.seerrBaseUrl === "string" ? patch.seerrBaseUrl.trim() : current.seerrBaseUrl,
+    seerrApiKey: typeof patch.seerrApiKey === "string" ? patch.seerrApiKey.trim() : current.seerrApiKey
+  };
+  const document = { ...local, ...next };
+  for (const key of ["embyBaseUrl", "embyToken", "_logDirectory"]) {
+    if (typeof patch[key] === "string") document[key] = patch[key].trim();
+  }
+  try {
+    const writable = await handle2.createWritable();
+    await writable.write(`${JSON.stringify(document, null, 2)}
+`);
+    await writable.close();
+  } catch {
+    throw new Error("Salvataggio del file non riuscito. Riautorizza config.local.json; Chromium non \xE8 stato aggiornato.");
+  }
+  return settingsSummary(includeFollowToken);
+}
+async function updateSettings(patch, includeFollowToken = false) {
+  const save2 = () => saveSettingsFile(patch, includeFollowToken);
+  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("jspider-config-settings", save2) : save2();
+}
+
 // src/background/action-menu.ts
-function installActionSearchMenu(api = chrome) {
+function installActionSearchMenu(api = chrome, readFollowSettings = loadSettings) {
   if (!api.contextMenus) return;
   const add = (properties) => {
     api.contextMenus.create(properties, () => {
@@ -3093,6 +3358,7 @@ function installActionSearchMenu(api = chrome) {
     add({ id: "jspider-action-separator", type: "separator", contexts: ["action"] });
     add({ id: action_menu_config_default.logId, title: "Log JSON", contexts: ["action"] });
     add({ id: action_menu_config_default.settingsId, title: "Impostazioni", contexts: ["action"] });
+    add({ id: action_menu_config_default.followId, title: "Apri WebUI Follow", contexts: ["action"] });
     add({ id: action_menu_config_default.widthId, title: "Larghezza pagina", contexts: ["action"] });
     for (const width of action_menu_config_default.widths) add({
       id: `${action_menu_config_default.widthId}-${width}`,
@@ -3113,6 +3379,10 @@ function installActionSearchMenu(api = chrome) {
     const id = String(info.menuItemId);
     if (id === action_menu_config_default.id) {
       void api.tabs.create({ url: api.runtime.getURL(action_menu_config_default.page) }).catch((error) => console.error("Apertura Ricerca globale non riuscita:", error));
+      return;
+    }
+    if (id === action_menu_config_default.followId) {
+      void readFollowSettings().then(({ followBaseUrl }) => api.tabs.create({ url: followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL })).catch((error) => console.error("Apertura WebUI Follow non riuscita:", error));
       return;
     }
     if (id === action_menu_config_default.settingsId && (!tab?.url || !isSupportedOverlayUrl(tab.url))) {
@@ -4306,7 +4576,7 @@ function buildSubmissionBatch(variants, hosts, autodownload = true) {
   });
   return { autodownload, packages };
 }
-function isRecord2(value) {
+function isRecord3(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function analyzeSubmissionResults(inputs, rawResults, requireTaskflowId = true) {
@@ -4315,7 +4585,7 @@ function analyzeSubmissionResults(inputs, rawResults, requireTaskflowId = true) 
   }
   const outcomes = rawResults.map((raw, index) => {
     const input = inputs[index];
-    if (!input || !isRecord2(raw)) {
+    if (!input || !isRecord3(raw)) {
       throw new Error(`Risultato TaskFlow non valido in posizione ${index + 1}.`);
     }
     const actualName = typeof raw.name === "string" ? raw.name : null;
@@ -4547,11 +4817,11 @@ function parseMediaIdentifier(value, kind) {
 }
 
 // src/domain/tmdb.ts
-function isRecord3(value) {
+function isRecord4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function candidate(value, mediaKind, imdbUrl = "") {
-  if (!isRecord3(value) || !Number.isSafeInteger(value.id) || Number(value.id) <= 0) return null;
+  if (!isRecord4(value) || !Number.isSafeInteger(value.id) || Number(value.id) <= 0) return null;
   const title = String(value.title ?? value.name ?? "");
   const date = String(value.release_date ?? value.first_air_date ?? "");
   const posterPath = typeof value.poster_path === "string" && /^\/[A-Za-z0-9._-]+$/.test(value.poster_path) ? value.poster_path : "";
@@ -4580,14 +4850,14 @@ function imdbSearchUrl(item2, fallbackYear) {
   return url.toString();
 }
 function arrayField(value, key) {
-  return isRecord3(value) && Array.isArray(value[key]) ? value[key] : [];
+  return isRecord4(value) && Array.isArray(value[key]) ? value[key] : [];
 }
 async function fillMissingEnglishOverviews(candidates2, request2) {
   return Promise.all(candidates2.map(async (item2) => {
     if (item2.overview.trim()) return item2;
     try {
       const details = await request2(`/${item2.mediaKind}/${item2.id}`, { language: "en-US" });
-      const overview = isRecord3(details) && typeof details.overview === "string" ? details.overview.trim() : "";
+      const overview = isRecord4(details) && typeof details.overview === "string" ? details.overview.trim() : "";
       return overview ? { ...item2, overview } : item2;
     } catch {
       return item2;
@@ -4602,12 +4872,12 @@ async function resolveMediaIdentifier(value, kind, request2) {
     candidates2 = ["movie", "tv"].flatMap((mediaKind) => arrayField(found, mediaKind + "_results").map((item2) => candidate(item2, mediaKind, "https://www.imdb.com/title/" + identifier.id + "/")).filter((item2) => item2 !== null));
   } else {
     const details = await request2("/" + identifier.mediaKind + "/" + identifier.id, { language: "it-IT", append_to_response: "external_ids" });
-    if (!isRecord3(details) || details.id !== identifier.id) throw new Error("Dettagli TMDB non validi per l\u2019ID richiesto.");
-    const external = isRecord3(details.external_ids) ? details.external_ids : {};
+    if (!isRecord4(details) || details.id !== identifier.id) throw new Error("Dettagli TMDB non validi per l\u2019ID richiesto.");
+    const external = isRecord4(details.external_ids) ? details.external_ids : {};
     const imdbId = typeof details.imdb_id === "string" ? details.imdb_id : external.imdb_id;
     const imdbUrl = typeof imdbId === "string" && /^tt\d{5,12}$/.test(imdbId) ? "https://www.imdb.com/title/" + imdbId + "/" : "";
     const genres = Array.isArray(details.genres) ? details.genres : [];
-    const normalized3 = candidate({ ...details, genre_ids: genres.flatMap((genre) => isRecord3(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
+    const normalized3 = candidate({ ...details, genre_ids: genres.flatMap((genre) => isRecord4(genre) ? [genre.id] : []) }, identifier.mediaKind, imdbUrl);
     candidates2 = normalized3 ? [{ ...normalized3, imdbUrl: imdbUrl || imdbSearchUrl(normalized3, "") }] : [];
   }
   if (!candidates2.length || !candidates2[0].title.trim()) throw new Error("Nessun film o serie trovato per questo ID.");
@@ -4651,269 +4921,6 @@ async function searchTmdb(input, request2) {
   }
   const candidates2 = arrayField(found, "results").map((item2) => candidate(item2, input.mediaKind)).filter((item2) => item2 !== null).slice(0, 10).map((item2) => ({ ...item2, imdbUrl: imdbSearchUrl(item2, year) }));
   return { method: "title", candidates: await fillMissingEnglishOverviews(candidates2, request2) };
-}
-
-// src/domain/taskflow-url.ts
-function normalizeTaskFlowBaseUrl(value) {
-  const url = new URL(value);
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  const secureTransport = url.protocol === "https:" || url.protocol === "http:" && loopback;
-  const bareOrigin = !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
-  if (!secureTransport || !bareOrigin) {
-    throw new Error("L\u2019URL TaskFlow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorsi, query o frammenti.");
-  }
-  return url.origin;
-}
-
-// src/domain/follow-url.ts
-function normalizeFollowBaseUrl(value) {
-  const origin = value.trim();
-  try {
-    if (/^https?:\/\/[^/\\@?#\s]+\/?$/i.test(origin) && !new URL(origin).hostname.includes("*")) {
-      return normalizeTaskFlowBaseUrl(origin);
-    }
-  } catch {
-  }
-  throw new Error("L\u2019URL Follow deve essere un\u2019origine HTTPS oppure HTTP su loopback, senza credenziali, percorso, query o frammento.");
-}
-function followOriginPattern(baseUrl) {
-  const { protocol, hostname } = new URL(normalizeFollowBaseUrl(baseUrl));
-  return `${protocol}//${hostname}/*`;
-}
-
-// src/background/config-file.ts
-function result(request2) {
-  return new Promise((resolve, reject) => {
-    request2.onsuccess = () => resolve(request2.result);
-    request2.onerror = () => reject(request2.error ?? new Error("Archivio file non disponibile."));
-  });
-}
-var ConfigFileRepository = class {
-  open() {
-    return new Promise((resolve, reject) => {
-      const request2 = indexedDB.open("jspider-config-file", 1);
-      request2.onupgradeneeded = () => request2.result.createObjectStore("handles");
-      request2.onsuccess = () => resolve(request2.result);
-      request2.onerror = () => reject(request2.error ?? new Error("Archivio file non disponibile."));
-    });
-  }
-  async load() {
-    if (typeof indexedDB === "undefined") return null;
-    const db = await this.open();
-    try {
-      return await result(db.transaction("handles").objectStore("handles").get("config")) ?? null;
-    } finally {
-      db.close();
-    }
-  }
-  async save(handle2) {
-    const db = await this.open();
-    try {
-      const transaction = db.transaction("handles", "readwrite");
-      const done = new Promise((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error("Collegamento file non salvato."));
-      });
-      await result(transaction.objectStore("handles").put(handle2, "config"));
-      await done;
-    } finally {
-      db.close();
-    }
-  }
-};
-function parseLocalConfig(text) {
-  let value;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error("config.local.json non \xE8 un JSON valido. Correggi il file prima di continuare.");
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("config.local.json deve contenere un oggetto JSON.");
-  }
-  return value;
-}
-
-// src/background/settings.ts
-var STORAGE_KEY = "jspider.settings";
-var DEFAULT_BASE_URL = "https://taskflow.redprimrose.mov";
-var LOCAL_CONFIG_FILE = "config.local.json";
-var SETTINGS_KEYS = [
-  "followBaseUrl",
-  "followToken",
-  "followCollaborator",
-  "protectedExecution",
-  "taskflowBaseUrl",
-  "taskflowToken",
-  "tmdbCredential",
-  "omdbApiKey",
-  "mdblistApiKey",
-  "amuleBaseUrl",
-  "amulePassword",
-  "prowlarrBaseUrl",
-  "prowlarrApiKey",
-  "seerrBaseUrl",
-  "seerrApiKey"
-];
-function isRecord4(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function selectSettings(value) {
-  if (!isRecord4(value)) return {};
-  return Object.fromEntries(SETTINGS_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(value, key)).map((key) => [key, value[key]]));
-}
-async function loadLocalConfig() {
-  const handle2 = await new ConfigFileRepository().load();
-  if (handle2) {
-    try {
-      return parseLocalConfig(await (await handle2.getFile()).text());
-    } catch (reason) {
-      if (reason instanceof DOMException) {
-        throw new Error("File config non accessibile. Riautorizza config.local.json nelle impostazioni.");
-      }
-      throw reason;
-    }
-  }
-  const response = await fetch(chrome.runtime.getURL(LOCAL_CONFIG_FILE), { cache: "no-store" });
-  if (response.status === 404) return {};
-  if (!response.ok) throw new Error(`Lettura config.local.json: HTTP ${response.status}.`);
-  return parseLocalConfig(await response.text());
-}
-function normalizeStoredBaseUrl(value) {
-  if (typeof value !== "string" || !value.trim()) return DEFAULT_BASE_URL;
-  try {
-    return normalizeTaskFlowBaseUrl(value.trim());
-  } catch {
-    return DEFAULT_BASE_URL;
-  }
-}
-function normalizeStored(value) {
-  const raw = isRecord4(value) ? value : {};
-  let followBaseUrl = "";
-  if (typeof raw.followBaseUrl === "string" && raw.followBaseUrl.trim()) {
-    try {
-      followBaseUrl = normalizeFollowBaseUrl(raw.followBaseUrl);
-    } catch {
-    }
-  }
-  const collaborator = typeof raw.followCollaborator === "string" ? raw.followCollaborator.trim() : "";
-  return {
-    followBaseUrl,
-    followToken: followBaseUrl && typeof raw.followToken === "string" ? raw.followToken.trim() : "",
-    followCollaborator: collaborator.length <= 256 ? collaborator : "",
-    protectedExecution: typeof raw.protectedExecution === "boolean" ? raw.protectedExecution : true,
-    taskflowBaseUrl: normalizeStoredBaseUrl(raw.taskflowBaseUrl),
-    taskflowToken: typeof raw.taskflowToken === "string" ? raw.taskflowToken : "",
-    tmdbCredential: typeof raw.tmdbCredential === "string" ? raw.tmdbCredential : "",
-    omdbApiKey: typeof raw.omdbApiKey === "string" ? raw.omdbApiKey : "",
-    mdblistApiKey: typeof raw.mdblistApiKey === "string" ? raw.mdblistApiKey : "",
-    amuleBaseUrl: typeof raw.amuleBaseUrl === "string" ? raw.amuleBaseUrl : "",
-    amulePassword: typeof raw.amulePassword === "string" ? raw.amulePassword : "",
-    prowlarrBaseUrl: typeof raw.prowlarrBaseUrl === "string" ? raw.prowlarrBaseUrl : "",
-    prowlarrApiKey: typeof raw.prowlarrApiKey === "string" ? raw.prowlarrApiKey : "",
-    seerrBaseUrl: typeof raw.seerrBaseUrl === "string" ? raw.seerrBaseUrl : "",
-    seerrApiKey: typeof raw.seerrApiKey === "string" ? raw.seerrApiKey : ""
-  };
-}
-async function loadSettings() {
-  const local = await loadLocalConfig();
-  const settings = normalizeStored(selectSettings(local));
-  await mirrorSettings(local, settings);
-  return settings;
-}
-function mirrorSettings(local, settings) {
-  const cached = { ...local, ...settings, followToken: "" };
-  delete cached.tcsFollowToken;
-  return chrome.storage.local.set({ [STORAGE_KEY]: cached });
-}
-async function loadEmbySettings() {
-  const local = await loadLocalConfig();
-  return {
-    baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
-    token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
-  };
-}
-async function settingsSummary(includeFollowToken = false) {
-  const local = await loadLocalConfig();
-  const settings = normalizeStored(local);
-  const emby = {
-    baseUrl: typeof local.embyBaseUrl === "string" ? local.embyBaseUrl.trim().replace(/\/$/, "") : "",
-    token: typeof local.embyToken === "string" ? local.embyToken.trim() : ""
-  };
-  await mirrorSettings(local, settings);
-  return {
-    followBaseUrl: settings.followBaseUrl,
-    ...includeFollowToken ? { followToken: settings.followToken } : {},
-    followConfigured: Boolean(settings.followBaseUrl && settings.followToken),
-    followCollaborator: settings.followCollaborator,
-    protectedExecution: settings.protectedExecution,
-    configFileLinked: Boolean(await new ConfigFileRepository().load()),
-    taskflowBaseUrl: settings.taskflowBaseUrl,
-    taskflowToken: settings.taskflowToken,
-    tmdbCredential: settings.tmdbCredential,
-    omdbApiKey: settings.omdbApiKey,
-    mdblistApiKey: settings.mdblistApiKey,
-    amuleBaseUrl: settings.amuleBaseUrl,
-    amulePassword: settings.amulePassword,
-    prowlarrBaseUrl: settings.prowlarrBaseUrl,
-    prowlarrApiKey: settings.prowlarrApiKey,
-    seerrBaseUrl: settings.seerrBaseUrl,
-    seerrApiKey: settings.seerrApiKey,
-    seerrConfigured: Boolean(settings.seerrBaseUrl && settings.seerrApiKey),
-    embyBaseUrl: emby.baseUrl,
-    embyToken: emby.token,
-    logDirectoryConfig: typeof local._logDirectory === "string" ? local._logDirectory.trim() : "",
-    taskflowConfigured: Boolean(settings.taskflowToken),
-    tmdbConfigured: Boolean(settings.tmdbCredential),
-    omdbConfigured: Boolean(settings.omdbApiKey),
-    mdblistConfigured: Boolean(settings.mdblistApiKey),
-    embyConfigured: Boolean(emby.baseUrl && emby.token)
-  };
-}
-async function saveSettingsFile(patch, includeFollowToken) {
-  const handle2 = await new ConfigFileRepository().load();
-  if (!handle2) throw new Error("Collega config.local.json nelle impostazioni prima di salvare. Nessun valore \xE8 stato modificato.");
-  const local = parseLocalConfig(await (await handle2.getFile()).text());
-  const current = normalizeStored(local);
-  const base = typeof patch.followBaseUrl === "string" ? patch.followBaseUrl.trim() : current.followBaseUrl;
-  const followBaseUrl = base ? normalizeFollowBaseUrl(base) : "";
-  const followCollaborator = typeof patch.followCollaborator === "string" ? patch.followCollaborator.trim() : current.followCollaborator;
-  if (followCollaborator.length > 256) throw new Error("Il collaboratore Follow supera i 256 caratteri.");
-  const token = typeof patch.followToken === "string" ? patch.followToken.trim() : followBaseUrl === current.followBaseUrl ? current.followToken : "";
-  const next = {
-    followBaseUrl,
-    followCollaborator,
-    followToken: followBaseUrl ? token : "",
-    protectedExecution: typeof patch.protectedExecution === "boolean" ? patch.protectedExecution : current.protectedExecution,
-    taskflowBaseUrl: typeof patch.taskflowBaseUrl === "string" && patch.taskflowBaseUrl.trim() ? normalizeTaskFlowBaseUrl(patch.taskflowBaseUrl.trim()) : current.taskflowBaseUrl,
-    taskflowToken: typeof patch.taskflowToken === "string" ? patch.taskflowToken.trim() : current.taskflowToken,
-    tmdbCredential: typeof patch.tmdbCredential === "string" ? patch.tmdbCredential.trim() : current.tmdbCredential,
-    omdbApiKey: typeof patch.omdbApiKey === "string" ? patch.omdbApiKey.trim() : current.omdbApiKey,
-    mdblistApiKey: typeof patch.mdblistApiKey === "string" ? patch.mdblistApiKey.trim() : current.mdblistApiKey,
-    amuleBaseUrl: typeof patch.amuleBaseUrl === "string" ? patch.amuleBaseUrl.trim() : current.amuleBaseUrl,
-    amulePassword: typeof patch.amulePassword === "string" ? patch.amulePassword : current.amulePassword,
-    prowlarrBaseUrl: typeof patch.prowlarrBaseUrl === "string" ? patch.prowlarrBaseUrl.trim() : current.prowlarrBaseUrl,
-    prowlarrApiKey: typeof patch.prowlarrApiKey === "string" ? patch.prowlarrApiKey.trim() : current.prowlarrApiKey,
-    seerrBaseUrl: typeof patch.seerrBaseUrl === "string" ? patch.seerrBaseUrl.trim() : current.seerrBaseUrl,
-    seerrApiKey: typeof patch.seerrApiKey === "string" ? patch.seerrApiKey.trim() : current.seerrApiKey
-  };
-  const document = { ...local, ...next };
-  for (const key of ["embyBaseUrl", "embyToken", "_logDirectory"]) {
-    if (typeof patch[key] === "string") document[key] = patch[key].trim();
-  }
-  try {
-    const writable = await handle2.createWritable();
-    await writable.write(`${JSON.stringify(document, null, 2)}
-`);
-    await writable.close();
-  } catch {
-    throw new Error("Salvataggio del file non riuscito. Riautorizza config.local.json; Chromium non \xE8 stato aggiornato.");
-  }
-  return settingsSummary(includeFollowToken);
-}
-async function updateSettings(patch, includeFollowToken = false) {
-  const save2 = () => saveSettingsFile(patch, includeFollowToken);
-  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("jspider-config-settings", save2) : save2();
 }
 
 // src/background/page-bridge.ts

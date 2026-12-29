@@ -186,8 +186,11 @@ describe('sidebar fallback action', () => {
     expect(webui?.tagName).toBe('BUTTON');
     const followWebui = webui?.nextElementSibling;
     expect(followWebui?.textContent).toBe('Apri WebUI Follow');
-    expect(followWebui?.getAttribute('href')).toBe('https://follow.redprimrose.mov/');
-    expect(followWebui?.getAttribute('target')).toBe('_blank');
+    expect(followWebui?.tagName).toBe('BUTTON');
+    expect(document.querySelector('#follow-full-panel[hidden] iframe')?.getAttribute('src')).toBeNull();
+    const followTab = document.querySelector('#settings-panel #open-follow-webui-tab');
+    expect(followTab?.getAttribute('href')).toBe('https://follow.redprimrose.mov/');
+    expect(followTab?.getAttribute('target')).toBe('_blank');
     expect(document.querySelector('#taskflow-full-panel')?.hasAttribute('hidden')).toBe(true);
     expect(document.querySelector('#home-view')).not.toBeNull();
     expect(document.querySelector('footer')?.textContent).not.toContain('Dati TMDB');

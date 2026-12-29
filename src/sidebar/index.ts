@@ -65,6 +65,7 @@ import type { SettingsSummary } from '../background/settings';
 import { DEFAULT_FOLLOW_WEBUI_URL, followOriginPattern } from '../domain/follow-url';
 import { renderResolutionAmbiguity, renderTechnicalSummary } from './technical-summary';
 import { initializeFullWebUiToggle, type FullWebUiRuntime } from './full-webui';
+import { initializeFollowWebUi } from '../ui/follow-webui';
 import {
   resolvePresetCleanup,
   resolvePresetSelection,
@@ -268,6 +269,14 @@ initializeFullWebUiToggle({
     return document.createElement('taskflow-ui') as FullWebUiRuntime;
   },
 });
+
+initializeFollowWebUi({
+  home: element('home-view'),
+  panel: element('follow-full-panel'),
+  button: element<HTMLButtonElement>('open-follow-webui'),
+  frame: element<HTMLIFrameElement>('follow-webui-frame'),
+}, async () => (await background<SettingsSummary>('settings.get')).followBaseUrl,
+message => status(message, Boolean(message)));
 
 async function background<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
   const response = await chrome.runtime.sendMessage({ target: 'background', action, ...data }) as RuntimeResponse<T>;
@@ -806,7 +815,7 @@ function settingsFeedback(message: string, error = false): void {
 }
 
 function applySettingsSummary({ followToken, ...summary }: SettingsSummary): void {
-  element<HTMLAnchorElement>('open-follow-webui').href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
+  element<HTMLAnchorElement>('open-follow-webui-tab').href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
   fillSettingsFields({
     ...summary,
     followBaseUrl: summary.followBaseUrl ?? '',

@@ -48,8 +48,11 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `followCollaborator` | Optional collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
 
-**Apri WebUI Follow** opens Follow in a new tab from the sidebar and Global Search.
+**Apri WebUI Follow** shows Follow inside the sidebar or Global Search.
+**Torna a JSpider** restores the previous view. To open Follow in a new tab, use
+the JSpider icon’s right-click menu or the Follow section of Settings.
 Sign in with the Follow service's `FOLLOW_WEB_USERNAME` and `FOLLOW_WEB_PASSWORD`.
+If the embedded view shows “Authentication required”, sign in from a new tab and reopen the embedded view.
 
 All settings fields, including Emby, the log path and protected execution, read
 the JSON. **Save settings** writes the linked file first, then mirrors its values

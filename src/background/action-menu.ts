@@ -1,7 +1,12 @@
 import config from './action-menu.config.json';
 import { isSupportedOverlayUrl } from './sidepanel';
+import { loadSettings } from './settings';
+import { DEFAULT_FOLLOW_WEBUI_URL } from '../domain/follow-url';
 
-export function installActionSearchMenu(api = chrome): void {
+export function installActionSearchMenu(
+  api = chrome,
+  readFollowSettings: () => Promise<{ followBaseUrl: string }> = loadSettings,
+): void {
   if (!api.contextMenus) return;
   const add = (properties: chrome.contextMenus.CreateProperties) => {
     api.contextMenus.create(properties, () => { void api.runtime.lastError; });
@@ -15,6 +20,7 @@ export function installActionSearchMenu(api = chrome): void {
     add({ id: 'jspider-action-separator', type: 'separator', contexts: ['action'] });
     add({ id: config.logId, title: 'Log JSON', contexts: ['action'] });
     add({ id: config.settingsId, title: 'Impostazioni', contexts: ['action'] });
+    add({ id: config.followId, title: 'Apri WebUI Follow', contexts: ['action'] });
     add({ id: config.widthId, title: 'Larghezza pagina', contexts: ['action'] });
     for (const width of config.widths) add({
       id: `${config.widthId}-${width}`,
@@ -32,6 +38,12 @@ export function installActionSearchMenu(api = chrome): void {
     if (id === config.id) {
       void api.tabs.create({ url: api.runtime.getURL(config.page) })
         .catch(error => console.error('Apertura Ricerca globale non riuscita:', error));
+      return;
+    }
+    if (id === config.followId) {
+      void readFollowSettings()
+        .then(({ followBaseUrl }) => api.tabs.create({ url: followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL }))
+        .catch(error => console.error('Apertura WebUI Follow non riuscita:', error));
       return;
     }
     if (id === config.settingsId && (!tab?.url || !isSupportedOverlayUrl(tab.url))) {

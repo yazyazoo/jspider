@@ -4,6 +4,7 @@
   "page": "search.html",
   "logId": "jspider-quick-log",
   "settingsId": "jspider-settings",
+  "followId": "jspider-follow-webui",
   "widthId": "jspider-width",
   "widthStorageKey": "jspider.overlayWidth",
   "widths": [420, 520, 650, 780, 900]

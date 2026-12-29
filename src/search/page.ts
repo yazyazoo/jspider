@@ -23,7 +23,7 @@ import { loadCandidateEnrichments } from '../sidebar/controller';
 import { EmbyPanelController, type EmbySeasonFilesResult } from '../sidebar/emby-status';
 import type { EmbyLookupInput, EmbyPresenceResult } from '../domain/emby';
 import type { SettingsSummary } from '../background/settings';
-import { DEFAULT_FOLLOW_WEBUI_URL } from '../domain/follow-url';
+import { initializeFollowWebUi } from '../ui/follow-webui';
 import { installSearchDiagnostics } from './diagnostics';
 import { renderSearchResults } from './results';
 import { normalizePresentation } from './presentation';
@@ -154,25 +154,29 @@ function showError(message: string): void {
 let globalSettings:Promise<SettingsSummary>|null=null;
 const loadGlobalSettings=()=>globalSettings??=background<SettingsSummary>('settings.get',{});
 
-for (const [id, setting, fallback] of [
-  ['open-taskflow-webui', 'taskflowBaseUrl', ''],
-  ['open-follow-webui', 'followBaseUrl', DEFAULT_FOLLOW_WEBUI_URL],
-] as const) {
-  const button = element<HTMLButtonElement>(id);
-  const webUiError = element('webui-error');
-  button.addEventListener('click', async () => {
-    webUiError.hidden = true;
-    try {
-      const settings = await background<SettingsSummary>('settings.get', {});
-      const url = settings[setting] || fallback;
-      if (!url) throw new Error('Configura l’URL del servizio nelle Impostazioni di JSpider.');
-      await chrome.tabs.create({ url });
-    } catch (reason) {
-      webUiError.textContent = reason instanceof Error ? reason.message : 'Impossibile aprire la WebUI.';
-      webUiError.hidden = false;
-    }
-  });
+const webUiError = element('webui-error');
+function reportWebUiError(message: string): void {
+  webUiError.textContent = message;
+  webUiError.hidden = !message;
 }
+
+element('open-taskflow-webui').addEventListener('click', async () => {
+  reportWebUiError('');
+  try {
+    const settings = await background<SettingsSummary>('settings.get', {});
+    if (!settings.taskflowBaseUrl) throw new Error('Configura l’URL TaskFlow nelle Impostazioni di JSpider.');
+    await chrome.tabs.create({ url: settings.taskflowBaseUrl });
+  } catch (reason) {
+    reportWebUiError(reason instanceof Error ? reason.message : 'Impossibile aprire la WebUI TaskFlow.');
+  }
+});
+
+initializeFollowWebUi({
+  home: element('search-home'),
+  panel: element('follow-full-panel'),
+  button: element<HTMLButtonElement>('open-follow-webui'),
+  frame: element<HTMLIFrameElement>('follow-webui-frame'),
+}, async () => (await background<SettingsSummary>('settings.get', {})).followBaseUrl, reportWebUiError);
 
 const embyPanel=new EmbyPanelController(
   element('global-emby-status'),

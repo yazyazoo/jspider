@@ -2988,6 +2988,32 @@ var EmbyPanelController = class {
 // src/domain/follow-url.ts
 var DEFAULT_FOLLOW_WEBUI_URL = "https://follow.redprimrose.mov/";
 
+// src/ui/follow-webui.ts
+function initializeFollowWebUi({ home, panel, button, frame }, loadBaseUrl, reportError) {
+  button.addEventListener("click", async () => {
+    if (!panel.hidden) {
+      panel.hidden = true;
+      frame.removeAttribute("src");
+      home.hidden = false;
+      button.textContent = "Apri WebUI Follow";
+      return;
+    }
+    button.disabled = true;
+    try {
+      reportError("");
+      frame.src = await loadBaseUrl() || DEFAULT_FOLLOW_WEBUI_URL;
+      home.hidden = true;
+      panel.hidden = false;
+      button.textContent = "Torna a JSpider";
+    } catch (reason) {
+      const message2 = reason instanceof Error ? reason.message : "Configurazione non disponibile.";
+      reportError(`WebUI Follow non disponibile: ${message2}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 // src/diagnostics/page.ts
 var sensitiveControl = (element2) => {
   if (element2.closest("[data-secret]")) return true;
@@ -3911,25 +3937,27 @@ function showError(message2) {
 }
 var globalSettings = null;
 var loadGlobalSettings = () => globalSettings ??= background("settings.get", {});
-for (const [id, setting, fallback] of [
-  ["open-taskflow-webui", "taskflowBaseUrl", ""],
-  ["open-follow-webui", "followBaseUrl", DEFAULT_FOLLOW_WEBUI_URL]
-]) {
-  const button = element(id);
-  const webUiError = element("webui-error");
-  button.addEventListener("click", async () => {
-    webUiError.hidden = true;
-    try {
-      const settings = await background("settings.get", {});
-      const url = settings[setting] || fallback;
-      if (!url) throw new Error("Configura l\u2019URL del servizio nelle Impostazioni di JSpider.");
-      await chrome.tabs.create({ url });
-    } catch (reason) {
-      webUiError.textContent = reason instanceof Error ? reason.message : "Impossibile aprire la WebUI.";
-      webUiError.hidden = false;
-    }
-  });
+var webUiError = element("webui-error");
+function reportWebUiError(message2) {
+  webUiError.textContent = message2;
+  webUiError.hidden = !message2;
 }
+element("open-taskflow-webui").addEventListener("click", async () => {
+  reportWebUiError("");
+  try {
+    const settings = await background("settings.get", {});
+    if (!settings.taskflowBaseUrl) throw new Error("Configura l\u2019URL TaskFlow nelle Impostazioni di JSpider.");
+    await chrome.tabs.create({ url: settings.taskflowBaseUrl });
+  } catch (reason) {
+    reportWebUiError(reason instanceof Error ? reason.message : "Impossibile aprire la WebUI TaskFlow.");
+  }
+});
+initializeFollowWebUi({
+  home: element("search-home"),
+  panel: element("follow-full-panel"),
+  button: element("open-follow-webui"),
+  frame: element("follow-webui-frame")
+}, async () => (await background("settings.get", {})).followBaseUrl, reportWebUiError);
 var embyPanel = new EmbyPanelController(
   element("global-emby-status"),
   (seriesId, seasonId) => background("emby.season", { seriesId, seasonId })

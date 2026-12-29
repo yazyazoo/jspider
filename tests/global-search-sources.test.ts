@@ -38,7 +38,7 @@ it('prefills a normal page without starting any motor',async()=>{
  expect(send).not.toHaveBeenCalled();expect(fetch).not.toHaveBeenCalled();
 });
 
-it('opens Follow below TaskFlow with the configured origins and public Follow fallback', async () => {
+it('opens Follow inside Global Search and preserves the search page on return', async () => {
  const createTab = vi.fn(async () => ({}));
  Object.assign(chrome, {tabs: {create: createTab}});
  send.mockResolvedValueOnce({ok: true, data: {taskflowBaseUrl: 'https://taskflow.example'}});
@@ -47,13 +47,24 @@ it('opens Follow below TaskFlow with the configured origins and public Follow fa
  await import('../src/search/page');
  const taskflow = document.querySelector<HTMLButtonElement>('#open-taskflow-webui')!;
  const follow = document.querySelector<HTMLButtonElement>('#open-follow-webui')!;
+ const frame = document.querySelector<HTMLIFrameElement>('#follow-webui-frame')!;
+ const home = document.querySelector<HTMLElement>('#search-home')!;
+ const panel = document.querySelector<HTMLElement>('#follow-full-panel')!;
  expect(taskflow.nextElementSibling).toBe(follow);
  taskflow.click();
  await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(1, {url: 'https://taskflow.example'}));
  follow.click();
- await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(2, {url: 'https://follow.example'}));
+ await vi.waitFor(() => expect(frame.src).toBe('https://follow.example/'));
+ expect(home.hidden).toBe(true);
+ expect(panel.hidden).toBe(false);
+ expect(follow.textContent).toBe('Torna a JSpider');
  follow.click();
- await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(3, {url: 'https://follow.redprimrose.mov/'}));
+ expect(home.hidden).toBe(false);
+ expect(panel.hidden).toBe(true);
+ expect(frame.hasAttribute('src')).toBe(false);
+ follow.click();
+ await vi.waitFor(() => expect(frame.src).toBe('https://follow.redprimrose.mov/'));
+ expect(createTab).toHaveBeenCalledTimes(1);
  expect(fetch).not.toHaveBeenCalled();
 });
 

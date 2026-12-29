@@ -1876,6 +1876,32 @@ function initializeFullWebUiToggle(view, dependencies) {
   return () => view.button.removeEventListener("click", toggle);
 }
 
+// src/ui/follow-webui.ts
+function initializeFollowWebUi({ home, panel, button, frame }, loadBaseUrl, reportError) {
+  button.addEventListener("click", async () => {
+    if (!panel.hidden) {
+      panel.hidden = true;
+      frame.removeAttribute("src");
+      home.hidden = false;
+      button.textContent = "Apri WebUI Follow";
+      return;
+    }
+    button.disabled = true;
+    try {
+      reportError("");
+      frame.src = await loadBaseUrl() || DEFAULT_FOLLOW_WEBUI_URL;
+      home.hidden = true;
+      panel.hidden = false;
+      button.textContent = "Torna a JSpider";
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Configurazione non disponibile.";
+      reportError(`WebUI Follow non disponibile: ${message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 // src/sidebar/preset-cleanup.ts
 var DEFAULT_QUICK_WORKFLOW_PRESET = "default-with-cleanup";
 function resolvePresetSelection(previousCode, presets) {
@@ -2439,6 +2465,16 @@ initializeFullWebUiToggle({
     return document.createElement("taskflow-ui");
   }
 });
+initializeFollowWebUi(
+  {
+    home: element("home-view"),
+    panel: element("follow-full-panel"),
+    button: element("open-follow-webui"),
+    frame: element("follow-webui-frame")
+  },
+  async () => (await background("settings.get")).followBaseUrl,
+  (message) => status(message, Boolean(message))
+);
 async function background(action, data = {}) {
   const response = await chrome.runtime.sendMessage({ target: "background", action, ...data });
   if (!response.ok) {
@@ -2966,7 +3002,7 @@ function settingsFeedback(message, error = false) {
   element("settings-state").classList.toggle("error", error);
 }
 function applySettingsSummary({ followToken, ...summary }) {
-  element("open-follow-webui").href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
+  element("open-follow-webui-tab").href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
   fillSettingsFields({
     ...summary,
     followBaseUrl: summary.followBaseUrl ?? "",

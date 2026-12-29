@@ -139,8 +139,10 @@ taskflow-ui { display: block; min-height: 520px; --tf-bg: #111d27; --tf-surface:
 .collector-error { color: #ffc1b8; }
 .collector-unlock-result { margin: 12px 0 0; color: var(--accent); overflow-wrap: anywhere; }
 .webui-actions { display: grid; gap: 8px; padding-top: 18px; }
-.webui-actions a { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 11px 16px; font: 600 13px system-ui; text-align: center; text-decoration: none; }
-#taskflow-full-panel { padding: 18px 0 0; border: 0; }
+#taskflow-full-panel, #follow-full-panel { padding: 18px 0 0; border: 0; }
+#follow-webui-frame { display: block; width: 100%; height: max(360px, calc(100dvh - 190px)); border: 0; border-radius: 8px; }
+#follow-full-panel:not([hidden]) ~ .webui-actions #open-taskflow-webui,
+#taskflow-full-panel:not([hidden]) ~ .webui-actions #open-follow-webui { display: none; }
 
 @container (max-width: 480px) { taskflow-ui { font-size: 12px; } }
 @media (max-width: 620px) {
