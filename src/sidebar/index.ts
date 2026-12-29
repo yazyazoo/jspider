@@ -62,7 +62,7 @@ import {
   type SettingsFields,
 } from './settings-form';
 import type { SettingsSummary } from '../background/settings';
-import { followOriginPattern } from '../domain/follow-url';
+import { DEFAULT_FOLLOW_WEBUI_URL, followOriginPattern } from '../domain/follow-url';
 import { renderResolutionAmbiguity, renderTechnicalSummary } from './technical-summary';
 import { initializeFullWebUiToggle, type FullWebUiRuntime } from './full-webui';
 import {
@@ -806,6 +806,7 @@ function settingsFeedback(message: string, error = false): void {
 }
 
 function applySettingsSummary({ followToken, ...summary }: SettingsSummary): void {
+  element<HTMLAnchorElement>('open-follow-webui').href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
   fillSettingsFields({
     ...summary,
     followBaseUrl: summary.followBaseUrl ?? '',

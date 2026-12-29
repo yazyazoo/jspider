@@ -1,5 +1,7 @@
 import { normalizeTaskFlowBaseUrl } from './taskflow-url';
 
+export const DEFAULT_FOLLOW_WEBUI_URL = 'https://follow.redprimrose.mov/';
+
 export function normalizeFollowBaseUrl(value: string): string {
   const origin = value.trim();
   try {

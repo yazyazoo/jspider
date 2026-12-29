@@ -35,6 +35,7 @@ input,select { min-width:0; width:100%; border:1px solid var(--border); border-r
 .field-hint { color:var(--muted); font-weight:400; }
 button { border:1px solid transparent; border-radius:8px; padding:11px 16px; background:var(--accent); color:#10271f; font:600 13px system-ui; cursor:pointer; }
 button.secondary { background:var(--surface); border-color:var(--border); color:var(--text); }
+.webui-actions { display:grid; justify-items:start; gap:8px; margin-top:18px; }
 button:disabled { opacity:.45; cursor:not-allowed; }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 a { color:var(--accent); text-underline-offset:3px; }

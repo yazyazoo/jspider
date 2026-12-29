@@ -43,10 +43,13 @@ Prowlarr API search on the Global Search page needs only `prowlarrBaseUrl` and `
 | `amulePassword` | Visible aMule password; whitespace in the password is preserved |
 | `embyBaseUrl` | HTTPS origin of the Emby server |
 | `embyToken` | Emby API token sent only through the `X-Emby-Token` header |
-| `followBaseUrl` | `https://follow.redprimrose.mov`, without the API path |
-| `followToken` | Dedicated Bearer token for Follow registration; never written to logs |
+| `followBaseUrl` | Origin for the Follow WebUI and API, such as `https://follow.redprimrose.mov` |
+| `followToken` | Bearer token for registration. Matches `JSPIDER_FOLLOW_API_TOKEN` in the Follow environment |
 | `followCollaborator` | Optional collaborator assigned to the show during initial registration |
 | `_logDirectory` | Full `log` folder path, shown in clear text and used as the source of truth during Chromium authorization |
+
+**Apri WebUI Follow** opens Follow in a new tab from the sidebar and Global Search.
+Sign in with the Follow service's `FOLLOW_WEB_USERNAME` and `FOLLOW_WEB_PASSWORD`.
 
 All settings fields, including Emby, the log path and protected execution, read
 the JSON. **Save settings** writes the linked file first, then mirrors its values

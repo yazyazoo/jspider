@@ -2985,6 +2985,9 @@ var EmbyPanelController = class {
   }
 };
 
+// src/domain/follow-url.ts
+var DEFAULT_FOLLOW_WEBUI_URL = "https://follow.redprimrose.mov/";
+
 // src/diagnostics/page.ts
 var sensitiveControl = (element2) => {
   if (element2.closest("[data-secret]")) return true;
@@ -3908,6 +3911,25 @@ function showError(message2) {
 }
 var globalSettings = null;
 var loadGlobalSettings = () => globalSettings ??= background("settings.get", {});
+for (const [id, setting, fallback] of [
+  ["open-taskflow-webui", "taskflowBaseUrl", ""],
+  ["open-follow-webui", "followBaseUrl", DEFAULT_FOLLOW_WEBUI_URL]
+]) {
+  const button = element(id);
+  const webUiError = element("webui-error");
+  button.addEventListener("click", async () => {
+    webUiError.hidden = true;
+    try {
+      const settings = await background("settings.get", {});
+      const url = settings[setting] || fallback;
+      if (!url) throw new Error("Configura l\u2019URL del servizio nelle Impostazioni di JSpider.");
+      await chrome.tabs.create({ url });
+    } catch (reason) {
+      webUiError.textContent = reason instanceof Error ? reason.message : "Impossibile aprire la WebUI.";
+      webUiError.hidden = false;
+    }
+  });
+}
 var embyPanel = new EmbyPanelController(
   element("global-emby-status"),
   (seriesId, seasonId) => background("emby.season", { seriesId, seasonId })

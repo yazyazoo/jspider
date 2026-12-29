@@ -38,6 +38,25 @@ it('prefills a normal page without starting any motor',async()=>{
  expect(send).not.toHaveBeenCalled();expect(fetch).not.toHaveBeenCalled();
 });
 
+it('opens Follow below TaskFlow with the configured origins and public Follow fallback', async () => {
+ const createTab = vi.fn(async () => ({}));
+ Object.assign(chrome, {tabs: {create: createTab}});
+ send.mockResolvedValueOnce({ok: true, data: {taskflowBaseUrl: 'https://taskflow.example'}});
+ send.mockResolvedValueOnce({ok: true, data: {followBaseUrl: 'https://follow.example'}});
+ send.mockResolvedValueOnce({ok: true, data: {followBaseUrl: ''}});
+ await import('../src/search/page');
+ const taskflow = document.querySelector<HTMLButtonElement>('#open-taskflow-webui')!;
+ const follow = document.querySelector<HTMLButtonElement>('#open-follow-webui')!;
+ expect(taskflow.nextElementSibling).toBe(follow);
+ taskflow.click();
+ await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(1, {url: 'https://taskflow.example'}));
+ follow.click();
+ await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(2, {url: 'https://follow.example'}));
+ follow.click();
+ await vi.waitFor(() => expect(createTab).toHaveBeenNthCalledWith(3, {url: 'https://follow.redprimrose.mov/'}));
+ expect(fetch).not.toHaveBeenCalled();
+});
+
 it('hides MD across the site and Prowlarr results until the one global flag is disabled', async () => {
  const titles = ['Silo 2023 1080p ITA MD AC3', 'Silo 2023 1080p ITA AC3'];
  const offers = titles.map((packageName, index) => ({

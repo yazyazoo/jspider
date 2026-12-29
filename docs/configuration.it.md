@@ -45,10 +45,13 @@ Per la ricerca API Prowlarr nella pagina Ricerca globale servono solo `prowlarrB
 | `amulePassword` | Password aMule in chiaro; gli spazi nella password vengono conservati |
 | `embyBaseUrl` | Origine HTTPS del server Emby |
 | `embyToken` | Token API Emby inviato solamente nell’header `X-Emby-Token` |
-| `followBaseUrl` | `https://follow.redprimrose.mov`, senza il suffisso API |
-| `followToken` | Token Bearer dedicato alla registrazione Follow; mai scritto nei log |
+| `followBaseUrl` | Origine per la WebUI e l’API Follow, ad esempio `https://follow.redprimrose.mov` |
+| `followToken` | Token Bearer per la registrazione. Corrisponde a `JSPIDER_FOLLOW_API_TOKEN` nell’env di Follow |
 | `followCollaborator` | Collaboratore facoltativo assegnato alla serie durante la prima registrazione |
 | `_logDirectory` | Percorso completo della cartella `log`, mostrato in chiaro e usato come oracolo durante l’autorizzazione Chromium |
+
+**Apri WebUI Follow** apre Follow in una nuova scheda dalla sidebar e dalla Ricerca globale.
+Per il login usa `FOLLOW_WEB_USERNAME` e `FOLLOW_WEB_PASSWORD` del servizio Follow.
 
 I campi delle impostazioni, inclusi Emby, percorso log ed esecuzione protetta,
 leggono il JSON. **Salva impostazioni** aggiorna prima il file collegato e poi

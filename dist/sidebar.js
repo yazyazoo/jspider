@@ -1741,6 +1741,7 @@ function readSettingsFields(fields) {
 }
 
 // src/domain/follow-url.ts
+var DEFAULT_FOLLOW_WEBUI_URL = "https://follow.redprimrose.mov/";
 function normalizeFollowBaseUrl(value) {
   const origin = value.trim();
   try {
@@ -2965,6 +2966,7 @@ function settingsFeedback(message, error = false) {
   element("settings-state").classList.toggle("error", error);
 }
 function applySettingsSummary({ followToken, ...summary }) {
+  element("open-follow-webui").href = summary.followBaseUrl || DEFAULT_FOLLOW_WEBUI_URL;
   fillSettingsFields({
     ...summary,
     followBaseUrl: summary.followBaseUrl ?? "",

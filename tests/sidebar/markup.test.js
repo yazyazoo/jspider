@@ -184,6 +184,10 @@ describe('sidebar fallback action', () => {
     const webui = document.querySelector('#open-taskflow-webui');
     expect(webui?.textContent).toBe('Apri WebUI TaskFlow');
     expect(webui?.tagName).toBe('BUTTON');
+    const followWebui = webui?.nextElementSibling;
+    expect(followWebui?.textContent).toBe('Apri WebUI Follow');
+    expect(followWebui?.getAttribute('href')).toBe('https://follow.redprimrose.mov/');
+    expect(followWebui?.getAttribute('target')).toBe('_blank');
     expect(document.querySelector('#taskflow-full-panel')?.hasAttribute('hidden')).toBe(true);
     expect(document.querySelector('#home-view')).not.toBeNull();
     expect(document.querySelector('footer')?.textContent).not.toContain('Dati TMDB');
