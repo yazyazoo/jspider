@@ -104,10 +104,12 @@ describe('sidebar fallback action', () => {
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.tel/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.dad/*');
     expect(manifest.host_permissions).toContain('https://oltreilparadiso.foo/*');
+    expect(manifest.host_permissions).toContain('https://oltreilparadiso.eu/*');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.fans/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.tel/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.dad/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.foo/*.html');
+    expect(manifest.content_scripts[0].matches).toContain('https://oltreilparadiso.eu/*.html');
     expect(manifest.content_scripts[0].matches).toContain('https://www.ddlitalia.biz/*.html');
     expect(manifest.host_permissions).not.toContain('https://www.rottentomatoes.com/*');
     expect(manifest.icons).toEqual({
@@ -122,6 +124,7 @@ describe('sidebar fallback action', () => {
 
   it('keeps every Paradiso origin available to the overlay', () => {
     const expected = [
+      'https://oltreilparadiso.eu',
       'https://oltreilparadiso.foo',
       'https://oltreilparadiso.dad',
       'https://oltreilparadiso.tel',

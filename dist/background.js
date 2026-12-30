@@ -63,6 +63,7 @@ var init_catalog = __esm({
         siteId: "oltreilparadiso",
         siteName: "Oltre il Paradiso",
         origins: [
+          "https://oltreilparadiso.eu",
           "https://oltreilparadiso.foo",
           "https://oltreilparadiso.dad",
           "https://oltreilparadiso.tel",
@@ -70,6 +71,7 @@ var init_catalog = __esm({
           "https://oltreilparadiso.fans"
         ],
         articleMatches: [
+          "https://oltreilparadiso.eu/*.html",
           "https://oltreilparadiso.foo/*.html",
           "https://oltreilparadiso.dad/*.html",
           "https://oltreilparadiso.tel/*.html",
@@ -77,6 +79,7 @@ var init_catalog = __esm({
           "https://oltreilparadiso.fans/*.html"
         ],
         searchMatches: [
+          "https://oltreilparadiso.eu/*",
           "https://oltreilparadiso.foo/*",
           "https://oltreilparadiso.dad/*",
           "https://oltreilparadiso.tel/*",
